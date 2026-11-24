@@ -1,0 +1,122 @@
+"""Opcoes padrao, parsers e formatadores puros de perfil de busca e temporada (Zero-GUI)."""
+from __future__ import annotations
+
+from datetime import datetime
+import re
+from typing import Optional
+
+from ..domain.formatadores import ESTACOES_ANO, obter_estacao_e_ano_atuais
+from .contracts import SearchProfileDTO
+
+RESOLUCOES_PERFIL: tuple[str, ...] = ("1080p", "720p", "2160p")
+RESOLUCOES_SELECAO_DOWNLOAD: tuple[str, ...] = ("1080p", "720p", "480p")
+CODECS_PERFIL: tuple[str, ...] = ("Qualquer", "H.264", "H.265", "x264", "x265")
+CODECS_SELECAO_DOWNLOAD: tuple[str, ...] = ("Qualquer", "x264", "HEVC", "x265", "AV1")
+IDIOMAS_LEGENDA: tuple[str, ...] = ("pt-br", "en", "es")
+POLITICAS_RECAP: tuple[str, ...] = ("ignorar", "baixar_separado")
+MODOS_DOWNLOAD: tuple[str, ...] = ("ON_DEMAND", "FAIXA", "PADRAO")
+OPCOES_EPISODIO_INICIAL: tuple[str, ...] = tuple(str(i) for i in range(1, 26))
+
+
+def parse_lista_csv(texto: str) -> tuple[str, ...]:
+    """Converte string separada por virgulas em tupla limpa sem itens vazios."""
+    return tuple(item.strip() for item in str(texto or "").split(",") if item.strip())
+
+
+def parse_episodio_inicial(texto: str, padrao: int = 1) -> int:
+    """Extrai o primeiro inteiro positivo de uma string de episodio inicial."""
+    match = re.search(r"\d+", str(texto or ""))
+    if not match:
+        return max(1, int(padrao))
+    return max(1, int(match.group(0)))
+
+
+def parse_inteiro_opcional(texto: str, minimo: Optional[int] = None) -> Optional[int]:
+    """Converte texto em inteiro opcional respeitando limite inferior quando informado."""
+    limpo = str(texto or "").strip()
+    if not limpo:
+        return None
+    try:
+        valor = int(limpo)
+    except ValueError:
+        return None
+    return max(minimo, valor) if minimo is not None else valor
+
+
+def construir_perfil_edicao(
+    base: Optional[SearchProfileDTO],
+    grupos_texto: str,
+    resolucao: str,
+    codec: str,
+    idioma_legenda: str,
+    politica_recap: str,
+    whisper_ativo: bool,
+    aliases_texto: str,
+    episodio_inicial_texto: str,
+) -> SearchProfileDTO:
+    """Constroi SearchProfileDTO preservando configuracoes de modo do perfil inicial."""
+    inicial = base or SearchProfileDTO()
+    return SearchProfileDTO(
+        preferred_groups=parse_lista_csv(grupos_texto),
+        resolution=resolucao,
+        codec=codec,
+        target_subtitle_lang=idioma_legenda,
+        recap_policy=politica_recap,
+        enable_whisper=bool(whisper_ativo),
+        custom_aliases=parse_lista_csv(aliases_texto),
+        start_from_episode=parse_episodio_inicial(episodio_inicial_texto),
+        modo_download=inicial.modo_download,
+        on_demand_janela=inicial.on_demand_janela,
+        faixa_inicio=inicial.faixa_inicio,
+        faixa_fim=inicial.faixa_fim,
+    )
+
+
+def construir_perfil_selecao_download(
+    base: Optional[SearchProfileDTO],
+    modo: str,
+    faixa_inicio_texto: str,
+    faixa_fim_texto: str,
+    resolucao: str,
+    codec: str,
+) -> SearchProfileDTO:
+    """Constroi SearchProfileDTO para selecao de acompanhamento (On Demand, Faixa ou Padrao)."""
+    inicial = base or SearchProfileDTO()
+    ini = parse_inteiro_opcional(faixa_inicio_texto, minimo=1) or 1
+    fim = parse_inteiro_opcional(faixa_fim_texto)
+    return SearchProfileDTO(
+        preferred_groups=inicial.preferred_groups,
+        resolution=resolucao,
+        codec=codec,
+        target_subtitle_lang=inicial.target_subtitle_lang,
+        recap_policy=inicial.recap_policy,
+        enable_whisper=inicial.enable_whisper,
+        custom_aliases=inicial.custom_aliases,
+        start_from_episode=ini if modo == "FAIXA" else inicial.start_from_episode,
+        modo_download=modo,
+        on_demand_janela=3,
+        faixa_inicio=ini,
+        faixa_fim=fim,
+    )
+
+
+def obter_temporada_atual(referencia: Optional[datetime] = None) -> tuple[str, int]:
+    """Retorna a estacao atual ('Winter', 'Spring', 'Summer', 'Fall') e o ano corrente."""
+    return obter_estacao_e_ano_atuais(referencia=referencia or datetime.now())
+
+
+def gerar_opcoes_temporada(ano: Optional[int] = None) -> list[str]:
+    """Gera a lista de opcoes de temporada para o ano informado ou corrente."""
+    ano_ref = ano if ano is not None else datetime.now().year
+    return [f"{estacao} {ano_ref}" for estacao in ESTACOES_ANO]
+
+
+def parsear_temporada_selecionada(
+    texto: str, referencia: Optional[datetime] = None
+) -> tuple[str, int]:
+    """Converte rotulo 'Spring 2026' no par ('SPRING', 2026) com fallback na temporada atual."""
+    partes = str(texto or "").split()
+    if len(partes) == 2 and partes[1].isdigit():
+        return partes[0].upper(), int(partes[1])
+    estacao, ano = obter_temporada_atual(referencia=referencia)
+    return estacao.upper(), ano

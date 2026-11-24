@@ -1,0 +1,78 @@
+"""Duble em memoria de InterfaceGraficaPort para testes sem GUI."""
+from __future__ import annotations
+
+import threading
+from typing import Any, Callable, Optional
+
+from omnime.contratos_ui import (
+    AnimeSeasonCardDTO,
+    ControladorViewPort,
+    EpisodeViewDTO,
+    LibraryMigrationResultDTO,
+    SystemStatusDTO,
+    TrackedAnimeDTO,
+)
+
+
+class FakeView:
+    """View falsa sincrona para validar ControladorApp e MockControladorApp sem Tk."""
+
+    def __init__(self) -> None:
+        self.controller: Optional[ControladorViewPort] = None
+        self.season_cards: list[AnimeSeasonCardDTO] = []
+        self.watchlist: list[TrackedAnimeDTO] = []
+        self.episode_updates: list[EpisodeViewDTO] = []
+        self.covers: dict[int, str] = {}
+        self.statuses: list[SystemStatusDTO] = []
+        self.logs: list[str] = []
+        self.progress: list[tuple[int, int, Optional[str]]] = []
+        self.migration_notices: list[LibraryMigrationResultDTO] = []
+        self.dev_mode: bool = False
+        self.destroyed: bool = False
+        self.closed: bool = False
+        self.running: bool = False
+        self.evento_ep = threading.Event()
+
+    def set_controller(self, controller: ControladorViewPort) -> None:
+        self.controller = controller
+
+    def render_season_schedule(self, cards: list[AnimeSeasonCardDTO]) -> None:
+        self.season_cards = list(cards)
+
+    def render_watchlist(self, animes: list[TrackedAnimeDTO]) -> None:
+        self.watchlist = list(animes)
+
+    def update_episode_card(self, episode: EpisodeViewDTO) -> None:
+        self.episode_updates.append(episode)
+        self.evento_ep.set()
+
+    def update_cover_image(self, anilist_id: int, image_path: str) -> None:
+        self.covers[anilist_id] = image_path
+
+    def update_system_status(self, status: SystemStatusDTO) -> None:
+        self.statuses.append(status)
+
+    def log(self, msg: str) -> None:
+        self.logs.append(msg)
+
+    def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None:
+        self.progress.append((current, total, status_msg))
+
+    def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:
+        self.migration_notices.append(result)
+
+    def set_dev_mode(self, enabled: bool) -> None:
+        self.dev_mode = bool(enabled)
+
+    def dispatch(self, callback: Callable[[], None]) -> None:
+        callback()
+
+    def schedule(self, delay_ms: int, callback: Callable[[], None]) -> Any:
+        return callback()
+
+    def run(self) -> None:
+        self.running = True
+
+    def close(self) -> None:
+        self.destroyed = True
+        self.closed = True

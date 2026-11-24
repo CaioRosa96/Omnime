@@ -1,0 +1,376 @@
+"""Prototipo desktop standalone do Omnime usando MockControladorApp."""
+from __future__ import annotations
+
+from dataclasses import replace
+import threading
+import time
+from typing import Any, Callable, Optional
+
+from omnime import __version__
+from omnime.contratos_ui import (
+    TOOL_MPCHC,
+    AnimeSeasonCardDTO,
+    AppConfigDTO,
+    CacheCleanupResultDTO,
+    DiagnosticoSistemaDTO,
+    EpisodeViewDTO,
+    InterfaceGraficaPort,
+    LibraryMigrationResultDTO,
+    ReleaseCandidateDTO,
+    SearchProfileDTO,
+    SystemStatusDTO,
+    ToolActionResultDTO,
+    TrackedAnimeDTO,
+)
+
+
+def _criar_dados_iniciais() -> tuple[list[AnimeSeasonCardDTO], list[TrackedAnimeDTO]]:
+    season_cards = [
+        AnimeSeasonCardDTO(
+            anilist_id=139587, canonical_title="Tensei Shitara Ken Deshita",
+            subtitle_romaji="Reincarnated as a Sword", studio="C2C", weekday_index=2,
+            airing_time_local="11:30", next_episode_number=6, total_episodes=12,
+            cover_local_path=None, is_tracked=True,
+            synopsis_short="Aventura de Fran e da espada inteligente em mundo de fantasia.",
+        ),
+        AnimeSeasonCardDTO(
+            anilist_id=154587, canonical_title="Sousou no Frieren",
+            subtitle_romaji="Frieren: Beyond Journey's End", studio="Madhouse", weekday_index=4,
+            airing_time_local="12:00", next_episode_number=14, total_episodes=28,
+            cover_local_path=None, is_tracked=False,
+            synopsis_short="Jornada contemplativa apos a derrota do Rei Demonio.",
+        ),
+    ]
+    eps = (
+        EpisodeViewDTO(
+            episode_id="139587:ep04", anilist_id=139587, episode_number=4.0, title="Episodio 04",
+            airing_at_local_str="Qua 05/11 11:30", status="ASSISTIDO", download_progress=1.0,
+            playback_position_ms=1380000, duration_ms=1420000, is_watched=True,
+            processed_file_path="Biblioteca\\TenKen\\Ep04_PT-BR.mkv",
+        ),
+        EpisodeViewDTO(
+            episode_id="139587:ep05", anilist_id=139587, episode_number=5.0, title="Episodio 05",
+            airing_at_local_str="Qua 12/11 11:30", status="EM_ANDAMENTO", download_progress=1.0,
+            playback_position_ms=702000, duration_ms=1420000, is_watched=False,
+            processed_file_path="Biblioteca\\TenKen\\Ep05_PT-BR.mkv",
+        ),
+        EpisodeViewDTO(
+            episode_id="139587:ep06", anilist_id=139587, episode_number=6.0, title="Episodio 06",
+            airing_at_local_str="Qua 19/11 11:30", status="TRADUZINDO", download_progress=1.0,
+        ),
+    )
+    watchlist = [
+        TrackedAnimeDTO(
+            anilist_id=139587, canonical_title="Tensei Shitara Ken Deshita",
+            cover_local_path=None, total_episodes=12, profile=SearchProfileDTO(), episodes=eps,
+        )
+    ]
+    return season_cards, watchlist
+
+
+class MockControladorApp:
+    """Simula o Back-end para validar a interface CustomTkinter isoladamente."""
+
+    def __init__(self, view: InterfaceGraficaPort) -> None:
+        self._view = view
+        self._view.set_controller(self)
+        self._scheduler_ativo = True
+        self._config = AppConfigDTO(
+            library_dir="Biblioteca",
+            tradutor_exe_path="bin\\TradutorLegendas\\TradutorLegendas.exe",
+            mpchc_exe_path="C:\\Program Files\\MPC-HC\\mpc-hc64.exe",
+            qb_url="http://127.0.0.1:8080", qb_username="admin", qb_password="",
+        )
+        self._season_cards, self._watchlist = _criar_dados_iniciais()
+
+    def load_initial_data(self) -> None:
+        self._view.set_dev_mode(self._config.dev_mode)
+        self._view.log("[MOCK] Carregando temporada e watchlist simulada...")
+        self._view.render_season_schedule(self._season_cards)
+        self._view.render_watchlist(self._watchlist)
+        self.refresh_system_status()
+
+    def sync_season(self, season: Optional[str] = None, year: Optional[int] = None) -> None:
+        self._view.log(f"[MOCK] Sincronizando temporada {season or 'atual'} {year or ''}...")
+        self._view.update_progress(1, 1, "Grade sincronizada")
+        self._view.render_season_schedule(self._season_cards)
+
+    def add_to_watchlist(self, anilist_id: int, profile: SearchProfileDTO) -> None:
+        alvo = next((c for c in self._season_cards if c.anilist_id == anilist_id), None)
+        if alvo is not None and not any(w.anilist_id == anilist_id for w in self._watchlist):
+            self._season_cards = [
+                replace(c, is_tracked=True) if c.anilist_id == anilist_id else c for c in self._season_cards
+            ]
+            ep_inicial = EpisodeViewDTO(
+                episode_id=f"{anilist_id}:ep01", anilist_id=anilist_id, episode_number=1.0,
+                title="Episodio 01", airing_at_local_str="Sex 12:00", status="PRONTO",
+                download_progress=1.0, processed_file_path=f"{self._config.library_dir}\\Ep01.mkv",
+            )
+            self._watchlist.append(
+                TrackedAnimeDTO(
+                    anilist_id=alvo.anilist_id, canonical_title=alvo.canonical_title,
+                    cover_local_path=alvo.cover_local_path, total_episodes=alvo.total_episodes,
+                    profile=profile, episodes=(ep_inicial,),
+                )
+            )
+            self._view.render_season_schedule(self._season_cards)
+            self._view.render_watchlist(self._watchlist)
+        self._view.log(f"[MOCK] Anime {anilist_id} adicionado a Watchlist ({profile.resolution}).")
+
+    def update_search_profile(self, anilist_id: int, profile: SearchProfileDTO) -> None:
+        self._watchlist = [replace(a, profile=profile) if a.anilist_id == anilist_id else a for a in self._watchlist]
+        self._view.render_watchlist(self._watchlist)
+        self._view.log(f"[MOCK] Perfil de busca do anime {anilist_id} atualizado.")
+
+    def remove_from_watchlist(self, anilist_id: int) -> None:
+        self._watchlist = [a for a in self._watchlist if a.anilist_id != anilist_id]
+        self._season_cards = [
+            replace(c, is_tracked=False) if c.anilist_id == anilist_id else c for c in self._season_cards
+        ]
+        self._view.render_season_schedule(self._season_cards)
+        self._view.render_watchlist(self._watchlist)
+        self._view.log(f"[MOCK] Anime {anilist_id} removido da Watchlist.")
+
+    def trigger_episode_search(self, episode_id: str, forcar_futuro: bool = False) -> None:
+        prefixo = "[MOCK][DEV]" if forcar_futuro else "[MOCK]"
+        self._view.log(f"{prefixo} Busca manual disparada para {episode_id} (forcar_futuro={forcar_futuro}).")
+
+    def resetar_erro_episodio(self, episode_id: str) -> None:
+        self._atualizar_episodio_local(episode_id, error_message=None, retry_count=0)
+        self._view.log(f"[MOCK][DEV] Erro resetado para {episode_id}.")
+
+    def force_episode_translation(self, episode_id: str) -> None:
+        self._atualizar_episodio_local(episode_id, status="PRONTO", error_message=None)
+        self._view.log(f"[MOCK] Retraducao forcada executada para {episode_id}.")
+
+    def trigger_scheduler_cycle(self) -> None:
+        self._view.log("[MOCK] Ciclo manual do scheduler executado.")
+        self._view.update_progress(1, 1, "Ciclo concluido sem pendencias.")
+
+    def toggle_scheduler(self, enabled: bool) -> None:
+        self._scheduler_ativo = enabled
+        self._view.log(f"[MOCK] Scheduler {'retomado' if enabled else 'pausado'}.")
+        self.refresh_system_status()
+
+    def play_episode(self, episode_id: str, from_beginning: bool = False) -> None:
+        inicio = "00:00" if from_beginning else "ponto salvo"
+        self._view.log(f"[MOCK] Abrindo {episode_id} no MPC-HC a partir de {inicio}...")
+
+        def _simular_reproducao() -> None:
+            time.sleep(1.5)
+            self._atualizar_episodio_local(
+                episode_id, status="ASSISTIDO", playback_position_ms=1320000, duration_ms=1420000, is_watched=True
+            )
+            self._view.log(f"[MOCK] Episodio {episode_id} atingiu 92% e foi marcado como ASSISTIDO.")
+
+        threading.Thread(target=_simular_reproducao, daemon=True).start()
+
+    def _atualizar_episodio_local(self, episode_id: str, **alteracoes) -> None:
+        ep_atualizado: Optional[EpisodeViewDTO] = None
+        for idx, anime in enumerate(self._watchlist):
+            if any(ep.episode_id == episode_id for ep in anime.episodes):
+                novos_eps = []
+                for ep in anime.episodes:
+                    if ep.episode_id == episode_id:
+                        ep_atualizado = replace(ep, **alteracoes)
+                        novos_eps.append(ep_atualizado)
+                    else:
+                        novos_eps.append(ep)
+                self._watchlist[idx] = replace(anime, episodes=tuple(novos_eps))
+                break
+        if ep_atualizado is not None:
+            self._view.update_episode_card(ep_atualizado)
+
+    def toggle_episode_watched(self, episode_id: str, watched: bool) -> None:
+        self._atualizar_episodio_local(episode_id, is_watched=watched, status="ASSISTIDO" if watched else "PRONTO")
+        self._view.log(f"[MOCK] Episodio {episode_id} -> assistido={watched}.")
+
+    def concluir_episodio(self, episode_id: str, excluir_video: bool = False, sempre_excluir: bool = False) -> None:
+        if sempre_excluir:
+            self._config = replace(self._config, auto_delete_watched_video=True)
+        alteracoes: dict[str, object] = {"is_watched": True, "status": "ASSISTIDO"}
+        if excluir_video:
+            alteracoes["processed_file_path"] = None
+        self._atualizar_episodio_local(episode_id, **alteracoes)
+        self._view.log(f"[MOCK] Concluir episodio {episode_id} (excluir={excluir_video}, sempre={sempre_excluir}).")
+
+    def open_episode_folder(self, episode_id: str) -> None:
+        self._view.log(f"[MOCK] Abrindo pasta do episodio {episode_id}.")
+
+    def save_settings(self, config: AppConfigDTO) -> None:
+        anterior = self._config.library_dir
+        self._config = config
+        self._view.set_dev_mode(bool(getattr(config, "dev_mode", False)))
+        self._view.log(f"[MOCK] Configuracoes salvas (Biblioteca: {config.library_dir}).")
+        if anterior != config.library_dir:
+            self._view.show_library_migration_notice(
+                LibraryMigrationResultDTO(
+                    success=True,
+                    has_enough_space=True,
+                    old_library_dir=anterior,
+                    new_library_dir=config.library_dir,
+                    moved_files_count=0,
+                    required_bytes=0,
+                    available_bytes=1024 * 1024 * 1024,
+                    temp_downloads_dir=f"{config.library_dir}\\_temp_downloads",
+                    message=f"Pasta da Biblioteca atualizada para '{config.library_dir}'.",
+                )
+            )
+
+    def get_current_settings(self) -> AppConfigDTO:
+        return self._config
+
+    def refresh_system_status(self) -> None:
+        self._view.update_system_status(
+            SystemStatusDTO(
+                qbittorrent_online=True, tradutor_disponivel=True,
+                mpchc_disponivel=True, scheduler_ativo=self._scheduler_ativo,
+            )
+        )
+
+    def detectar_ferramenta(
+        self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
+    ) -> None:
+        caminho = (
+            self._config.mpchc_exe_path
+            if tipo == TOOL_MPCHC
+            else self._config.tradutor_exe_path
+        )
+        if callable(ao_concluir):
+            ao_concluir(
+                ToolActionResultDTO(sucesso=bool(caminho), caminho=caminho, mensagem="Detectado (simulado)")
+            )
+
+    def salvar_tema(self, tema: str) -> None:
+        self._view.log(f"[MOCK] Tema salvo: {tema}")
+
+    def registrar_caminho_ferramenta(
+        self, tipo: str, caminho: str, python_path: Optional[str] = None
+    ) -> None:
+        if tipo == TOOL_MPCHC:
+            self._config = replace(self._config, mpchc_exe_path=caminho)
+        else:
+            self._config = replace(
+                self._config,
+                tradutor_exe_path=caminho,
+                tradutor_python_path=python_path if python_path is not None else self._config.tradutor_python_path,
+            )
+
+    def abrir_url_externa(self, url: str) -> None:
+        self._view.log(f"[MOCK] URL externa: {url}")
+
+    def open_logs_folder(self) -> None:
+        self._view.log("[INFO] Pasta de logs aberta (simulado).")
+
+    def abrir_pasta_banco(self) -> None:
+        self._view.log("[MOCK][DEV] Pasta do banco aberta (simulado).")
+
+    def abrir_pasta_cache(self) -> None:
+        self._view.log("[MOCK][DEV] Pasta de cache aberta (simulado).")
+
+    def definir_nivel_log(self, nivel: str) -> None:
+        self._view.log(f"[MOCK][DEV] Nivel de log alterado para {str(nivel).upper()}.")
+
+    def obter_diagnostico_sistema(
+        self, ao_concluir: Optional[Callable[[DiagnosticoSistemaDTO], None]] = None
+    ) -> None:
+        self._view.log("[MOCK][DEV] Coletando diagnostico simulado do sistema...")
+        if callable(ao_concluir):
+            ao_concluir(
+                DiagnosticoSistemaDTO(
+                    versao_app=__version__,
+                    sistema_operacional="MockOS",
+                    python_versao="3.11",
+                    dev_mode=self._config.dev_mode,
+                    nivel_log="INFO",
+                    caminhos={
+                        "library_dir": self._config.library_dir,
+                        "qb_url": self._config.qb_url,
+                    },
+                    arquivos_config={
+                        "env_existe": False,
+                        "preferencias_existe": False,
+                        "banco_existe": False,
+                        "banco_bytes": 0,
+                        "cache_temporada_existe": False,
+                    },
+                    integracoes={
+                        "qbittorrent_online": True,
+                        "tradutor_disponivel": True,
+                        "mpchc_disponivel": True,
+                        "scheduler_ativo": self._scheduler_ativo,
+                    },
+                    banco={
+                        "total_obras": len(self._watchlist),
+                        "total_episodios": sum(len(a.episodes) for a in self._watchlist),
+                        "episodios_por_status": {},
+                    },
+                    cache_disco={"capas_arquivos": 0, "capas_bytes": 0},
+                )
+            )
+
+    def limpar_cache_temporada_e_capas(
+        self, ao_concluir: Optional[Callable[[CacheCleanupResultDTO], None]] = None
+    ) -> None:
+        self._view.log("[MOCK][DEV] Cache limpo (simulado).")
+        if callable(ao_concluir):
+            ao_concluir(CacheCleanupResultDTO(capas_removidas=0, cache_temporada_removido=0))
+
+    def buscar_versao_pt(
+        self,
+        episode_id: str,
+        ao_concluir: Optional[Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]] = None,
+    ) -> None:
+        self._view.log(f"[MOCK] Buscando versao PT para {episode_id}...")
+        if callable(ao_concluir):
+            ao_concluir(None, "Nenhum release PT encontrado (simulado).")
+
+    def confirmar_substituicao_pt(self, episode_id: str, candidato: ReleaseCandidateDTO) -> None:
+        self._view.log(f"[MOCK] Confirmada substituicao PT para {episode_id}.")
+
+    def cancelar_substituicao_pt(self, episode_id: str) -> None:
+        self._view.log(f"[MOCK] Cancelada substituicao PT para {episode_id}.")
+
+    def buscar_animes_por_texto(
+        self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+    ) -> None:
+        self._view.log(f"[MOCK] Busca textual por '{query}'...")
+        if callable(ao_concluir):
+            ao_concluir([c for c in self._season_cards if query.lower() in c.canonical_title.lower()])
+
+    def obter_ferramenta(
+        self,
+        tipo: str,
+        modo: str,
+        ao_progredir: Callable[[float, str], None],
+        ao_concluir: Callable[[ToolActionResultDTO], None],
+    ) -> None:
+        caminho = (
+            self._config.mpchc_exe_path
+            if tipo == TOOL_MPCHC
+            else self._config.tradutor_exe_path
+        )
+        ao_progredir(1.0, "Concluido (simulado)")
+        if callable(ao_concluir):
+            ao_concluir(
+                ToolActionResultDTO(
+                    sucesso=True, caminho=caminho, mensagem=f"{tipo} configurado com sucesso (simulado)."
+                )
+            )
+
+    def on_closing(self) -> None:
+        self._view.close()
+
+
+def main() -> None:
+    """Inicia a janela principal do Omnime conectada ao controlador simulado."""
+    from omnime.ui.factory import criar_interface
+
+    view = criar_interface(backend="ctk")
+    controller = MockControladorApp(view)
+    controller.load_initial_data()
+    view.run()
+
+
+if __name__ == "__main__":
+    main()

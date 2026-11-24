@@ -1,0 +1,114 @@
+"""Controlador mediador de deteccao e instalacao em background de ferramentas externas."""
+from __future__ import annotations
+
+import os
+from typing import Callable, Optional
+
+from .contratos_ui import (
+    TOOL_MODE_PORTATIL,
+    TOOL_MODE_WINGET,
+    TOOL_MPCHC,
+    TOOL_TRADUTOR,
+    ResultadoAcaoFerramenta,
+)
+from .detector_ferramentas import DetectorFerramentas
+from .infra.instalador_dependencias import InstaladorDependencias
+from .ports.tool_installer_port import ToolInstallerPort
+
+
+class ControladorFerramentas:
+    """Media a interacao entre a interface e os servicos de instalacao em background."""
+
+    TIPO_MPCHC = TOOL_MPCHC
+    TIPO_TRADUTOR = TOOL_TRADUTOR
+    MODO_PORTATIL = TOOL_MODE_PORTATIL
+    MODO_WINGET = TOOL_MODE_WINGET
+
+    def __init__(
+        self,
+        executar_tarefa: Callable[[Callable[[], None], str], None],
+        detector: DetectorFerramentas,
+        instalador: Optional[ToolInstallerPort] = None,
+        log: Optional[Callable[[str], None]] = None,
+    ) -> None:
+        self._executar_tarefa = executar_tarefa
+        self._detector = detector
+        self._instalador: ToolInstallerPort = instalador or InstaladorDependencias(detector)
+        self._log = log or (lambda msg: None)
+
+    def detectar(
+        self, tipo: str, ao_concluir: Callable[[ResultadoAcaoFerramenta], None]
+    ) -> None:
+        """Executa a auto-deteccao rapida da ferramenta em segundo plano."""
+        def _tarefa() -> None:
+            if tipo == self.TIPO_MPCHC:
+                det = self._detector.detectar_mpchc()
+            elif tipo == self.TIPO_TRADUTOR:
+                det = self._detector.detectar_tradutor()
+            else:
+                ao_concluir(ResultadoAcaoFerramenta(sucesso=False, mensagem=f"Tipo desconhecido: {tipo}"))
+                return
+
+            if det.encontrado:
+                self._log(f"[INFO] {tipo} detectado ({det.origem}): {det.caminho}")
+                ao_concluir(
+                    ResultadoAcaoFerramenta(
+                        sucesso=True, caminho=det.caminho, mensagem=f"Detectado ({det.origem})",
+                        python_path=det.python_path,
+                    )
+                )
+            else:
+                self._log(f"[AVISO] {tipo} nao localizado no sistema ou bin/.")
+                ao_concluir(
+                    ResultadoAcaoFerramenta(
+                        sucesso=False, mensagem="Ferramenta nao localizada nos caminhos padrao."
+                    )
+                )
+
+        self._executar_tarefa(_tarefa, f"detectar {tipo}")
+
+    def obter(
+        self,
+        tipo: str,
+        modo: str,
+        ao_progredir: Callable[[float, str], None],
+        ao_concluir: Callable[[ResultadoAcaoFerramenta], None],
+    ) -> None:
+        """Executa download ou instalacao da ferramenta delegada a thread pool."""
+        def _tarefa() -> None:
+            try:
+                caminho = ""
+                if tipo == self.TIPO_TRADUTOR:
+                    self._log("[INFO] Iniciando download do Tradutor de Legendas...")
+                    caminho = self._instalador.baixar_tradutor(ao_progredir=ao_progredir)
+                    msg = "Tradutor baixado com sucesso."
+                elif tipo == self.TIPO_MPCHC and modo == self.MODO_PORTATIL:
+                    self._log("[INFO] Iniciando download do MPC-HC portatil...")
+                    caminho = self._instalador.baixar_mpchc_portatil(ao_progredir=ao_progredir)
+                    msg = "MPC-HC portatil configurado com sucesso."
+                elif tipo == self.TIPO_MPCHC and modo == self.MODO_WINGET:
+                    self._log("[INFO] Solicitando instalacao silenciosa do MPC-HC via winget...")
+                    ao_progredir(0.3, "Instalando via winget...")
+                    ok = self._instalador.instalar_via_winget(self._instalador.WINGET_ID_MPCHC)
+                    if ok:
+                        det = self._detector.detectar_mpchc()
+                        caminho = det.caminho
+                        msg = "MPC-HC instalado com sucesso via winget."
+                    else:
+                        raise RuntimeError("A instalacao do MPC-HC via winget falhou ou nao foi concluida.")
+                else:
+                    raise ValueError(f"Parametros invalidos de instalacao: {tipo} ({modo})")
+
+                if not (caminho and os.path.isfile(caminho)):
+                    msg_ausente = f"Executavel de {tipo} nao foi localizado apos a instalacao."
+                    self._log(f"[ERRO] {msg_ausente}")
+                    ao_concluir(ResultadoAcaoFerramenta(sucesso=False, caminho="", mensagem=msg_ausente))
+                    return
+
+                self._log(f"[INFO] {msg} -> {caminho}")
+                ao_concluir(ResultadoAcaoFerramenta(sucesso=True, caminho=caminho, mensagem=msg))
+            except Exception as exc:
+                self._log(f"[ERRO] Falha ao obter {tipo}: {exc}")
+                ao_concluir(ResultadoAcaoFerramenta(sucesso=False, mensagem=str(exc)))
+
+        self._executar_tarefa(_tarefa, f"obter {tipo} ({modo})")

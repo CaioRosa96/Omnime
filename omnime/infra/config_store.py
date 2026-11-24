@@ -1,0 +1,224 @@
+"""Armazenamento desacoplado de configuracoes (.env + preferencias.json) sem mutar os.environ."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+import sys
+from typing import Any, Mapping, Optional
+
+from ..detector_ferramentas import DetectorFerramentas, resolver_python_venv
+from ..ports.config_store_port import ConfigStorePort
+from ..preferencias_portateis import PreferenciasPortateis
+from .paths import (
+    obter_capas_dir_padrao,
+    obter_db_path_padrao,
+    obter_diretorio_execucao,
+    obter_library_dir_padrao,
+    obter_log_dir_padrao,
+)
+
+
+def ler_arquivo_env(diretorio_base: str) -> dict[str, str]:
+    """Le pares chave=valor de .env no diretorio informado sem alterar os.environ."""
+    caminho_env = os.path.join(diretorio_base, ".env")
+    dados: dict[str, str] = {}
+    if not os.path.isfile(caminho_env):
+        return dados
+    try:
+        with open(caminho_env, "r", encoding="utf-8") as f:
+            for linha in f:
+                limpa = linha.strip()
+                if not limpa or limpa.startswith("#") or "=" not in limpa:
+                    continue
+                chave, valor = limpa.split("=", 1)
+                chave_limpa = chave.strip()
+                valor_limpo = valor.strip().strip("\"'")
+                if chave_limpa and chave_limpa not in dados:
+                    dados[chave_limpa] = valor_limpo
+    except Exception:
+        pass
+    return dados
+
+
+@dataclass(frozen=True, slots=True)
+class ConfiguracaoSistema:
+    """Value object contendo as configuracoes ativas do sistema."""
+
+    library_dir: str
+    db_path: str
+    log_dir: str
+    capas_dir: str
+    tradutor_exe_path: str
+    tradutor_python_path: Optional[str]
+    mpchc_exe_path: str
+    qb_url: str
+    qb_username: str
+    qb_password: str
+    qb_category: str
+    anilist_api_url: str
+    nyaa_rss_url: str
+    animeschedule_api_key: Optional[str]
+    auto_delete_watched_video: bool = False
+    dev_mode: bool = False
+
+
+class EnvJsonConfigStore(ConfigStorePort):
+    """Gerencia leitura/escrita de .env e preferencias.json mantendo snapshot isolado."""
+
+    def __init__(
+        self,
+        diretorio_execucao: Optional[str] = None,
+        diretorio_projeto: Optional[str] = None,
+    ) -> None:
+        base = diretorio_execucao or obter_diretorio_execucao()
+        self._dir_execucao = base
+        self._dir_projeto = diretorio_projeto or base
+        self._overrides: dict[str, str] = {}
+
+    def obter_diretorio_execucao(self) -> str:
+        return self._dir_execucao
+
+    def obter_diretorio_projeto(self) -> str:
+        return self._dir_projeto
+
+    def criar_detector(self) -> DetectorFerramentas:
+        return DetectorFerramentas(self._dir_execucao)
+
+    def resetar(self) -> None:
+        """Limpa cache/overrides em memoria para reler preferencias.json e .env na proxima carga."""
+        self._overrides.clear()
+
+    def _montar_mapa_efetivo(self) -> dict[str, str]:
+        mapa: dict[str, str] = {}
+        diretorios = [self._dir_projeto]
+        if getattr(sys, "frozen", False):
+            pai_dev = os.path.dirname(os.path.dirname(self._dir_execucao))
+            if pai_dev != self._dir_projeto:
+                diretorios.append(pai_dev)
+
+        for pasta in reversed(diretorios):
+            for k, v in ler_arquivo_env(pasta).items():
+                mapa[k] = v
+            pref = PreferenciasPortateis.carregar(PreferenciasPortateis.caminho_no_diretorio(pasta))
+            for k, v in pref.items():
+                mapa[k] = v
+
+        # Precedencia maior: overrides locais salvos em memoria + ambiente externo explicito
+        for k, v in os.environ.items():
+            mapa[k] = v
+        mapa.update(self._overrides)
+        return mapa
+
+    def obter_db_path(self) -> str:
+        return obter_db_path_padrao(self._dir_projeto, env=self._montar_mapa_efetivo())
+
+    def obter_capas_dir(self) -> str:
+        pasta = obter_capas_dir_padrao(self._dir_projeto)
+        os.makedirs(pasta, exist_ok=True)
+        return pasta
+
+    def obter_log_dir(self) -> str:
+        return obter_log_dir_padrao(self._dir_projeto, env=self._montar_mapa_efetivo())
+
+    def _resolver_tradutor(self, mapa: Mapping[str, str]) -> tuple[str, Optional[str]]:
+        exe = mapa.get("TRADUTOR_EXE_PATH", "").strip()
+        py_venv = mapa.get("TRADUTOR_PYTHON_PATH", "").strip() or None
+        if not exe or not os.path.isfile(exe):
+            deteccao = self.criar_detector().detectar_tradutor()
+            if deteccao.encontrado:
+                exe = deteccao.caminho
+                if not py_venv and deteccao.python_path:
+                    py_venv = deteccao.python_path
+        if not exe.lower().endswith(".py"):
+            return exe, None
+        if not py_venv:
+            py_venv = resolver_python_venv(exe)
+        return exe, py_venv
+
+    def _resolver_mpchc(self, mapa: Mapping[str, str]) -> str:
+        mpc_env = mapa.get("MPCHC_EXE_PATH", "").strip()
+        if mpc_env and os.path.isfile(mpc_env):
+            return os.path.abspath(mpc_env)
+        deteccao = self.criar_detector().detectar_mpchc()
+        if deteccao.encontrado:
+            return deteccao.caminho
+        return mpc_env or ""
+
+    @staticmethod
+    def _parse_bool(valor: str) -> bool:
+        return valor.strip().lower() in ("1", "true", "sim", "yes")
+
+    def carregar(self) -> ConfiguracaoSistema:
+        """Retorna ConfiguracaoSistema completa sem mutar os.environ."""
+        mapa = self._montar_mapa_efetivo()
+        tradutor_exe, tradutor_py = self._resolver_tradutor(mapa)
+        return ConfiguracaoSistema(
+            library_dir=obter_library_dir_padrao(self._dir_projeto, env=mapa),
+            db_path=obter_db_path_padrao(self._dir_projeto, env=mapa),
+            log_dir=obter_log_dir_padrao(self._dir_projeto, env=mapa),
+            capas_dir=self.obter_capas_dir(),
+            tradutor_exe_path=tradutor_exe,
+            tradutor_python_path=tradutor_py,
+            mpchc_exe_path=self._resolver_mpchc(mapa),
+            qb_url=mapa.get("QBITTORRENT_URL", "http://127.0.0.1:8080"),
+            qb_username=mapa.get("QBITTORRENT_USERNAME", "admin"),
+            qb_password=mapa.get("QBITTORRENT_PASSWORD", "adminadmin"),
+            qb_category=mapa.get("QBITTORRENT_CATEGORY", "omnime"),
+            anilist_api_url=mapa.get("ANILIST_API_URL", "https://graphql.anilist.co"),
+            nyaa_rss_url=mapa.get("NYAA_RSS_URL", "https://nyaa.si/?page=rss&c=1_2&f=0"),
+            animeschedule_api_key=mapa.get("ANIMESCHEDULE_API_KEY") or None,
+            auto_delete_watched_video=self._parse_bool(mapa.get("OMNIME_AUTO_DELETE_WATCHED", "false")),
+            dev_mode=self._parse_bool(mapa.get("OMNIME_DEV_MODE", "false")),
+        )
+
+    @staticmethod
+    def _serializar_atualizacoes(config: Any) -> dict[str, str]:
+        exe_trad = str(getattr(config, "tradutor_exe_path", "")).strip()
+        py_trad = getattr(config, "tradutor_python_path", None)
+        if exe_trad.lower().endswith(".py") and not py_trad:
+            py_trad = resolver_python_venv(exe_trad)
+        py_trad_str = str(py_trad or "").strip() if exe_trad.lower().endswith(".py") else ""
+        return {
+            "OMNIME_LIBRARY_DIR": str(getattr(config, "library_dir", "")).strip(),
+            "TRADUTOR_EXE_PATH": exe_trad,
+            "TRADUTOR_PYTHON_PATH": py_trad_str,
+            "MPCHC_EXE_PATH": str(getattr(config, "mpchc_exe_path", "")).strip(),
+            "QBITTORRENT_URL": str(getattr(config, "qb_url", "")).strip(),
+            "QBITTORRENT_USERNAME": str(getattr(config, "qb_username", "")).strip(),
+            "QBITTORRENT_PASSWORD": str(getattr(config, "qb_password", "")),
+            "OMNIME_AUTO_DELETE_WATCHED": "true" if getattr(config, "auto_delete_watched_video", False) else "false",
+            "OMNIME_DEV_MODE": "true" if getattr(config, "dev_mode", False) else "false",
+        }
+
+    def salvar(self, caminho_env: str, config: Any) -> None:
+        """Persiste configuracoes em .env, preferencias.json e snapshot interno sem mutar os.environ."""
+        atualizacoes = self._serializar_atualizacoes(config)
+        self._overrides.update(atualizacoes)
+
+        linhas_existentes: list[str] = []
+        if os.path.isfile(caminho_env):
+            with open(caminho_env, "r", encoding="utf-8") as arq:
+                linhas_existentes = arq.read().splitlines()
+
+        chaves_gravadas, novas_linhas = set(), []
+        for linha in linhas_existentes:
+            bruta = linha.strip()
+            if bruta and not bruta.startswith("#") and "=" in linha:
+                chave = linha.split("=", 1)[0].strip()
+                if chave in atualizacoes:
+                    novas_linhas.append(f"{chave}={atualizacoes[chave]}")
+                    chaves_gravadas.add(chave)
+                    continue
+            novas_linhas.append(linha)
+
+        for chave, valor in atualizacoes.items():
+            if chave not in chaves_gravadas:
+                novas_linhas.append(f"{chave}={valor}")
+
+        pasta_pai = os.path.dirname(os.path.abspath(caminho_env))
+        if pasta_pai:
+            os.makedirs(pasta_pai, exist_ok=True)
+        with open(caminho_env, "w", encoding="utf-8") as arq:
+            arq.write("\n".join(novas_linhas) + "\n")
+
+        PreferenciasPortateis.salvar(PreferenciasPortateis.caminho_no_diretorio(pasta_pai), atualizacoes)

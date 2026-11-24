@@ -1,0 +1,86 @@
+# Contexto e Instrucoes para Agentes de IA (AGENTS.md)
+
+Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de dominio e convencoes operacionais para desenvolvedores e agentes atuando no repositorio **Omnime**.
+
+---
+
+## 1. Decisoes Arquiteturais (ADRs Resumidas)
+
+- **Padrao Arquitetural:** Camada de apresentacao MVC desacoplada de toolkit (`omnime/presentation/` Zero-GUI + `ControladorApp` e subcontroladores + `omnime/ui/factory.py` plugavel via `--ui {ctk,pyside6}`, com implementacao atual em `omnime/ui/ctk/`) combinada a Arquitetura Hexagonal (Portas e Adaptadores em `omnime/ports/`, `omnime/adapters/`, `omnime/infra/`, `omnime/repositories/` e Composition Root em `omnime/bootstrap.py`) no nucleo (`OrquestradorOmnime`).
+- **Stack Tecnologica:** Python 3.11+, CustomTkinter (extra `[ctk]`, preparado para futuro `[pyside6]`), Pillow (`CTkImage`), SQLite 3 em modo WAL com migracoes versionadas (`PRAGMA user_version`), `qbittorrent-api`, `pytest`, `ruff` e `mypy`.
+- **Desacoplamento de Front-end (`presentation/` vs `ui/`):**
+  - `omnime/presentation/`: 100% Zero-GUI e sem I/O (`contracts.py` com protocolos `InterfaceGraficaPort` usando `dispatch`/`schedule`/`run`/`close`, sub-protocolos de controlador, DTOs e `EpisodeUiStatus`; `mappers.py`; `theme_tokens.py`; `profile_options.py`; `episode_card_presenter.py`; `anime_card_presenter.py`; `watchlist_state.py`; `sidebar_counters.py`; `season_grid_state.py`; `geometria.py`; `diagnostic_formatter.py`).
+  - `omnime/ui/ctk/`: implementacao Humble View em CustomTkinter (`app.py`, paineis, cards e modais). `omnime/interface.py` e `omnime/ui/__init__.py` atuam apenas como fachadas/shims lazy de retrocompatibilidade.
+  - `Omnime.py --check` executa diagnostico sem importar `customtkinter`.
+- **Desacoplamento de Motores, Infraestrutura e Ferramentas:**
+  - **Arquitetura Sidecar de Dependencias Externas (Mera Agregacao GPL / LGPLv3):** O executavel principal e empacotado limpo sem `--add-binary`. Utilitarios externos (MPC-HC, TradutorLegendas, MKVToolNix) residem exclusivamente na pasta `bin/` externa ou no sistema operacional. Em builds `pyside6`, `--onefile` e bloqueado e `LICENSES/` e preservado.
+  - **Infraestrutura Isolada (`omnime/infra/`):** `paths.py`, `config_store.py` (`EnvJsonConfigStore` sem mutar `os.environ` em runtime, mantendo `.env` + `preferencias.json` sincronizados sem vazar segredos), `season_cache_store.py`, `mpchc_ini.py`, `system_launcher.py`, `baixador_releases.py` e `instalador_dependencias.py`. `omnime/config.py` e mantido apenas como fachada retrocompatível.
+  - **Eventos e Composition Root:** `omnime/events.py` define `AppEvent` tipado (`LogEmitido`, `WatchlistAlterada`, `EpisodioAtualizado`, `CicloConcluido`) e `omnime/bootstrap.py` centraliza a montagem de adaptadores, `ConfigStorePort` e `AdapterFactoryPort`.
+  - O **TradutorLegendas26** roda como processo filho isolado via CLI Headless (`subprocess.run` com `CREATE_NO_WINDOW`).
+  - O **qBittorrent** e gerenciado exclusivamente via WebUI API (`DownloaderPort`). Nunca embutir `libtorrent`.
+  - O **MPC-HC (`clsid2/mpc-hc`)** e acionado via `subprocess.Popen` com flags nativas `/play /start <ms>`, e seu progresso e monitorado via Web Interface local `127.0.0.1:13579/variables.html` com fallback no Registro do Windows (`winreg`) ou INI portatil (`mpchc_ini.py`).
+- **Performance de UI, Capas e Rede:**
+  - `CarregadorCapas` (`omnime/ui/carregador_capas.py`): decodificacao e resize `LANCZOS` ajustado ao fator DPI em `ThreadPoolExecutor` dedicado (`max_workers=2`), com deduplicacao concorrente e cache LRU (`250` entradas) para `PIL.Image` e `CTkImage` (`light_image` unico).
+  - `AniListAdapter` + `CoverCacheAdapter` (`omnime/adapters/cover_cache_adapter.py`) e `ControladorCatalogo`: `requests.Session` thread-local (HTTP Keep-Alive), gravacao atomica (`.tmp` + `os.replace`), pool de `4` workers para capas com deduplicacao em voo (`_capas_em_download`) e carga inicial do cache em background.
+  - `PainelGradeSemanalView`, `HeaderView`, `FooterView`, `RepositorioSqlite` e `QBittorrentAdapter`: diff in-place por `anilist_id`, pool de reciclagem de cards (`_LIMITE_POOL_CARDS = 36`), paginacao de `24` itens com botao **Carregar mais**, debounce de busca (`200ms`), limite de `400` linhas no console do rodape, consulta em lote (`obter_status_torrents_em_lote`) e carregamento O(1) da watchlist (`listar_episodios_agrupados`).
+  - **Geometria Inicial Dinamica:** `calcular_geometria_janela_principal` (`omnime/presentation/geometria.py`) ajusta a janela principal conforme resolucao e escala DPI (`_get_window_scaling`) para manter o `FooterView` visivel acima da barra de tarefas sem depender de tela cheia.
+- **Modo Desenvolvedor (`OMNIME_DEV_MODE`):**
+  - Configuravel via switch em **Config -> Geral** (`ModalConfiguracoes` com abas `Geral`, `Integrações` rolavel e `Sobre`, apontando para `https://github.com/CaioRosa96/Omnime`), persistido em `.env` e `preferencias.json` (padrao `false`) e aplicado ao vivo via `set_dev_mode()`.
+  - Desabilitado por padrao: oculta botoes de log (`Console de Logs`, `Pasta de Logs`), `Ferramentas Dev` (`ModalFerramentasDev`), atalhos de banco/cache, limpeza de cache com confirmacao inline, diagnostico sem segredos, nivel `INFO`/`DEBUG`, metadados tecnicos (`AniList ID`, `ID`, `Retries`, `UTC`, `Hash`), `Resetar Erro` e `Forçar Busca (Dev)` (`forcar_futuro=True`).
+- **O que NAO fazer (guardado por Fitness Functions AST em `tests/unit/test_arquitetura_hexagonal_dry.py`):**
+  - Nao importar `tkinter`, `customtkinter` ou `PySide6` fora de `omnime/ui/ctk/`.
+  - Nao importar `omnime.adapters`, `omnime.repositories`, `GerenciadorConfig` ou mutar `os.environ` em `presentation/`, `ui/`, `controlador*.py`, `services/` ou `orquestrador.py`.
+  - Nao chamar rede, SQLite ou subprocessos em `presentation/` ou `ui/`.
+  - Nao copiar `.env` em `packaging/build.py`.
+  - Nao sobrescrever arquivos em seeding na pasta do qBittorrent.
+  - Nao utilizar `pip install` global; usar apenas o `venv/` local.
+
+---
+
+## 2. Conceitos e Regras de Dominio (Glossario Vivo)
+
+- **Value Objects de Dominio (`omnime/domain/models.py` e `catalog_models.py`):** `MediaIdentity`, `SearchProfile`, `ReleaseCandidate`, `TrackedEpisode`, `TorrentStatus`, `TrackedMedia`, `SeasonCatalogEntry`, `PostProcessRequest`, `PostProcessResult`, `PlayerSessionStatus`, `ResultadoMigracaoBiblioteca` — imutaveis (`@dataclass(frozen=True, slots=True)`) com colecoes congeladas defensivamente (`MappingProxyType` e `tuple`).
+- **Anime Title Hell:** Titulos em Romaji, Ingles e sinonimos mapeados a partir do AniList e aliases locais.
+- **Politica de Recaps (.5):** Episodios `.5` sao ignorados por padrao na numeracao sequencial do cour, evitando adiantar falsamente a contagem principal.
+- **Maquina de Estados do Episodio:**
+  `AGUARDANDO_EXIBICAO` -> `NA_JANELA_DE_BUSCA` -> `BAIXANDO` -> `TRADUZINDO_LEGENDA` -> `PRONTO_PARA_ASSISTIR` -> `EM_ANDAMENTO` -> `ASSISTIDO`.
+- **Regra de Check-in de Reproducao:** Progresso >= 85% (`LIMIAR_ASSISTIDO_RATIO`) marca automaticamente o episodio como assistido (`is_watched = True`).
+- **Regra de Carencia Pos-Exibicao (30 min) e Bloqueio de Futuros:** Um episodio so e liberado para busca quando `airing_at_utc + CARENCIA_POS_EXIBICAO_MINUTOS (30)` <= `agora_utc` (`episodio_liberado_para_busca` em `omnime/domain/formatadores.py`). A regra rege `PADRAO`, `FAIXA` e `ON_DEMAND` (`GerenciadorOnDemand`), guarda e rebaixa episodios prematuros no `PipelineEpisodiosService` e ao desmarcar assistido no `GerenciadorPlayerService`, aplica auto-cura de datas na sincronizacao (`CatalogoWatchlistService`, incluindo obras de 2 cours via `AniListAdapter.obter_calendario_obra`) e mantem o botao desabilitado como **"Aguardando Exibição"** no `CardEpisodio`.
+
+---
+
+## 3. Gotchas e Armadilhas Superadas (Anti-Fragilidade)
+
+1. **Concorrencia no SQLite WAL:**
+   Conexoes isoladas com `PRAGMA busy_timeout=30000;`, `PRAGMA journal_mode=WAL;`, `PRAGMA synchronous=NORMAL;`, protecao de escrita com `threading.RLock()` e controle de esquema via `PRAGMA user_version` (`SCHEMA_VERSION`).
+2. **File Lock de Torrents em Seed no Windows:**
+   O arquivo so pode ser inspecionado ou traduzido quando o torrent alcancar `progress == 1.0` e estado em seed (`uploading`, `stalledUP`, `queuedUP`, `pausedUP`). O arquivo remuxado final e gravado no diretorio de destino da biblioteca, nunca substituindo o arquivo original em seed.
+3. **Thread-Safety e Backoff da Fila no CustomTkinter:**
+   Atualizacoes vindas de threads em segundo plano atravessam `InterfaceGraficaPort.dispatch(callback)` e `schedule(delay_ms, callback)` implementados por `InterfaceGrafica` (`omnime/ui/ctk/app.py`). O dreno `_drenar_fila_ui` aplica orcamento por tick (`12` callbacks / `8ms`) e backoff adaptativo (`20ms` ativo <-> `120ms` ocioso apos `5` ticks vazios).
+4. **Isolamento e Encoding UTF-8 de Processos e Logs:**
+   Todas as chamadas `subprocess` para executaveis externos (`TradutorLegendas26.exe`, `mkvmerge`, etc.) contem `creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0`. No `TradutorLegendasCliAdapter`, o ambiente filho recebe `PYTHONUTF8="1"` e `PYTHONIOENCODING="utf-8"`. O `logger.py` usa `NullHandler()` no import e ativa arquivos de log somente via `setup_logger()` no boot.
+5. **Convencoes de Codificacao e Documentacao (`perfil_caio`):**
+   Docstrings, comentarios e documentacao em Portugues do Brasil, sem emojis, com classes coesas e arquivos com teto recomendado de ~200 linhas.
+
+---
+
+## 4. Convencoes e Comandos Uteis
+
+- **Ativacao do Ambiente Virtual:**
+  ```powershell
+  .\venv\Scripts\Activate.ps1
+  ```
+- **Execucao dos Testes Unitarios:**
+  ```powershell
+  .\venv\Scripts\pytest.exe tests\unit -v
+  ```
+- **Validacao Estatica (Lint e Tipos):**
+  ```powershell
+  .\venv\Scripts\ruff.exe check omnime tests packaging Omnime.py
+  .\venv\Scripts\mypy.exe omnime
+  ```
+- **Inicializacao e Diagnostico da Aplicacao:**
+  ```powershell
+  .\venv\Scripts\python.exe Omnime.py --check
+  .\venv\Scripts\python.exe Omnime.py --ui ctk
+  ```

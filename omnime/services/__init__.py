@@ -1,0 +1,48 @@
+"""Subpacote de servicos de aplicacao do nucleo do Omnime."""
+from __future__ import annotations
+
+from .agendador_ciclos import AgendadorCiclos
+from .baixador_releases import BaixadorReleasesGithub, ErroDownloadPermanente
+from .catalogo_watchlist import CatalogoWatchlistService
+from .diagnostico_sistema import DiagnosticoSistemaService, coletar_diagnostico_sistema
+from .gerenciador_player import GerenciadorPlayerService
+from .gerenciador_on_demand import GerenciadorOnDemand
+from .instalador_dependencias import InstaladorDependencias
+from .migracao_biblioteca import (
+    MigradorBibliotecaService,
+    formatar_tamanho_bytes,
+    obter_espaco_livre_destino,
+)
+from .pipeline_episodios import (
+    NOME_PASTA_TEMP_DOWNLOADS,
+    PipelineEpisodiosService,
+    obter_pasta_temp_downloads,
+    sanitizar_nome_pasta,
+)
+from .processador_legendas import ProcessadorLegendasService
+from .retradutor_legendas import RetradutorLegendasService
+from .seletor_releases import SeletorReleasesService
+from .substituicao_pt_service import SubstituicaoPtService
+
+__all__ = [
+    "AgendadorCiclos",
+    "BaixadorReleasesGithub",
+    "CatalogoWatchlistService",
+    "DiagnosticoSistemaService",
+    "ErroDownloadPermanente",
+    "GerenciadorOnDemand",
+    "GerenciadorPlayerService",
+    "InstaladorDependencias",
+    "MigradorBibliotecaService",
+    "NOME_PASTA_TEMP_DOWNLOADS",
+    "PipelineEpisodiosService",
+    "ProcessadorLegendasService",
+    "RetradutorLegendasService",
+    "SeletorReleasesService",
+    "SubstituicaoPtService",
+    "coletar_diagnostico_sistema",
+    "formatar_tamanho_bytes",
+    "obter_espaco_livre_destino",
+    "obter_pasta_temp_downloads",
+    "sanitizar_nome_pasta",
+]

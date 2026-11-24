@@ -1,0 +1,64 @@
+"""Servico de auditoria de integridade e reprocessamento de episodios prontos ausentes."""
+from __future__ import annotations
+
+from dataclasses import replace
+import os
+from typing import Callable
+
+from ..domain.enums import EpisodeStatus
+from ..domain.models import TrackedEpisode
+from ..logger import app_logger
+from ..ports.downloader_port import DownloaderPort
+from ..ports.repository_port import RepositoryPort
+
+
+class AuditoriaBibliotecaService:
+    """Verifica episodios marcados como PRONTO_PARA_ASSISTIR cujo arquivo sumiu e os reprocessa."""
+
+    def __init__(self, repo: RepositoryPort, downloader: DownloaderPort) -> None:
+        self._repo = repo
+        self._downloader = downloader
+
+    def definir_downloader(self, downloader: DownloaderPort) -> None:
+        """Atualiza a referencia do adaptador de downloads apos alteracao de configuracoes."""
+        self._downloader = downloader
+
+    def auditar_e_reprocessar(
+        self,
+        processados_ids: set[str],
+        executar_pos_processamento: Callable[[TrackedEpisode, str], TrackedEpisode],
+    ) -> list[TrackedEpisode]:
+        """Recupera arquivos brutos originais quando o arquivo final da biblioteca foi apagado."""
+        reprocessados: list[TrackedEpisode] = []
+        for ep in self._repo.listar_episodios(status=EpisodeStatus.PRONTO_PARA_ASSISTIR):
+            if ep.episode_id in processados_ids:
+                continue
+            if ep.processed_file_path and os.path.isfile(ep.processed_file_path):
+                continue
+            raw_rec = ep.raw_file_path if (ep.raw_file_path and os.path.isfile(ep.raw_file_path)) else None
+            if raw_rec is None and ep.torrent_hash:
+                cand_raw = self._downloader.obter_arquivo_principal(ep.torrent_hash)
+                if cand_raw and os.path.isfile(cand_raw):
+                    raw_rec = cand_raw
+            if raw_rec:
+                app_logger.warning(
+                    "[AUDITORIA] %s estava PRONTO sem arquivo fisico (%s). Reprocessando %s.",
+                    ep.episode_id,
+                    ep.processed_file_path,
+                    raw_rec,
+                )
+                ep_trad = replace(
+                    ep,
+                    status=EpisodeStatus.TRADUZINDO_LEGENDA,
+                    raw_file_path=raw_rec,
+                    error_message=None,
+                )
+                self._repo.salvar_episodio(ep_trad)
+                processados_ids.add(ep.episode_id)
+                reprocessados.append(executar_pos_processamento(ep_trad, raw_rec))
+            else:
+                app_logger.error(
+                    "[AUDITORIA] %s esta PRONTO sem arquivo na biblioteca nem bruto localizado.",
+                    ep.episode_id,
+                )
+        return reprocessados

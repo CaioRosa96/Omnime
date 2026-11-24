@@ -1,0 +1,181 @@
+"""Subcontrolador responsavel pela grade de animes da temporada, Watchlist e download de capas."""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from datetime import datetime
+import threading
+from typing import Any, Callable, Mapping, Optional, Sequence
+
+from .contratos_ui import AnimeSeasonCardDTO, InterfaceGraficaPort, SearchProfileDTO
+from .domain.models import SeasonCatalogEntry
+from .mapeadores_ui import converter_item_temporada_para_dto, converter_perfil_dto_para_dominio
+from .orquestrador import OrquestradorOmnime
+
+
+class ControladorCatalogo:
+    """Gerencia a sincronizacao da grade da temporada, capas e operacoes de Watchlist."""
+
+    def __init__(
+        self,
+        orquestrador: OrquestradorOmnime,
+        view: InterfaceGraficaPort,
+        pool_capas: ThreadPoolExecutor,
+        executar_tarefa: Callable[[Callable[[], None], str], None],
+        renderizar_watchlist_ui: Callable[[], None],
+        log_ui: Callable[[str], None],
+        refresh_system_status: Callable[[], None],
+        assincrono: bool = True,
+        esta_encerrando: Optional[Callable[[], bool]] = None,
+    ) -> None:
+        self._orquestrador = orquestrador
+        self._view = view
+        self._pool_capas = pool_capas
+        self._executar_tarefa = executar_tarefa
+        self._renderizar_watchlist_ui = renderizar_watchlist_ui
+        self._log_ui = log_ui
+        self._refresh_system_status = refresh_system_status
+        self._assincrono = assincrono
+        self._esta_encerrando = esta_encerrando or (lambda: False)
+        self.season_cards_cache: list[AnimeSeasonCardDTO] = []
+        self._cache_lock = threading.Lock()
+        self._capas_em_download: set[int] = set()
+        self._capas_lock = threading.Lock()
+
+    def atualizar_flag_card(self, anilist_id: int, **alteracoes: Any) -> list[AnimeSeasonCardDTO]:
+        """Atualiza campos de um card no cache em memoria de forma thread-safe."""
+        with self._cache_lock:
+            self.season_cards_cache = [
+                replace(c, **alteracoes) if c.anilist_id == anilist_id else c for c in self.season_cards_cache
+            ]
+            return list(self.season_cards_cache)
+
+    def agendar_download_capas(
+        self,
+        itens: Sequence[SeasonCatalogEntry | Mapping[str, Any]],
+        dia_prioritario: Optional[int] = None,
+    ) -> None:
+        """Enfileira o download assincrono de capas priorizando titulos seguidos e do dia, sem duplicar."""
+        dia_hoje = datetime.now().weekday() if dia_prioritario is None else dia_prioritario
+        normalizados = [
+            item if isinstance(item, SeasonCatalogEntry) else SeasonCatalogEntry.from_dict(item)
+            for item in itens
+        ]
+        itens_ordenados = sorted(
+            normalizados,
+            key=lambda i: (0 if i.is_tracked else 1, 0 if i.weekday_index == dia_hoje else 1),
+        )
+        for item in itens_ordenados:
+            url = item.cover_url
+            if item.cover_local_path or not url:
+                continue
+            aid = item.anilist_id
+            with self._capas_lock:
+                if aid in self._capas_em_download:
+                    continue
+                self._capas_em_download.add(aid)
+
+            def _baixar(anime_id: int = aid, cover_url: str = str(url)) -> None:
+                try:
+                    if self._esta_encerrando():
+                        return
+                    caminho = self._orquestrador.baixar_capa(anime_id, cover_url)
+                    if caminho:
+                        self.atualizar_flag_card(anime_id, cover_local_path=caminho)
+                        self._view.update_cover_image(anime_id, caminho)
+                finally:
+                    with self._capas_lock:
+                        self._capas_em_download.discard(anime_id)
+
+            if not self._assincrono:
+                _baixar()
+            elif self._esta_encerrando():
+                with self._capas_lock:
+                    self._capas_em_download.discard(aid)
+            else:
+                try:
+                    self._pool_capas.submit(_baixar)
+                except RuntimeError:
+                    with self._capas_lock:
+                        self._capas_em_download.discard(aid)
+
+    def load_initial_data(self) -> None:
+        """Carrega cache local de grade/watchlist em background e sincroniza temporada."""
+        def _carregar_inicial() -> None:
+            self._renderizar_watchlist_ui()
+            cache_itens = self._orquestrador.carregar_temporada_cache()
+            if cache_itens:
+                cards_cache = [converter_item_temporada_para_dto(i) for i in cache_itens]
+                renderizar_cache = False
+                with self._cache_lock:
+                    if not self.season_cards_cache:
+                        self.season_cards_cache = cards_cache
+                        renderizar_cache = True
+                if renderizar_cache:
+                    self._view.render_season_schedule(cards_cache)
+                    self.agendar_download_capas(cache_itens)
+
+        self._executar_tarefa(_carregar_inicial, "carga inicial local")
+        self._orquestrador.iniciar_scheduler()
+        self._executar_tarefa(self._refresh_system_status, "status inicial")
+        self.sync_season()
+
+    def sync_season(self, season: Optional[str] = None, year: Optional[int] = None) -> None:
+        """Consulta a grade da temporada no AniList em background e atualiza a UI."""
+        def _tarefa() -> None:
+            self._view.update_progress(0, 1, f"Sincronizando temporada {season or 'atual'} {year or ''}...")
+            itens = self._orquestrador.sincronizar_temporada(season=season, year=year)
+            cards = [converter_item_temporada_para_dto(i) for i in itens]
+            with self._cache_lock:
+                mudou = cards != self.season_cards_cache
+                if mudou:
+                    self.season_cards_cache = cards
+            if mudou:
+                self._view.render_season_schedule(cards)
+            self._renderizar_watchlist_ui()
+            self._view.update_progress(1, 1, f"Grade atualizada ({len(cards)} obras)")
+            self.agendar_download_capas(itens)
+
+        self._executar_tarefa(_tarefa, "sincronizar temporada")
+
+    def add_to_watchlist(self, anilist_id: int, profile: SearchProfileDTO) -> None:
+        """Adiciona um anime a Watchlist com perfil de busca e atualiza grade/lista."""
+        def _tarefa() -> None:
+            self._orquestrador.adicionar_a_watchlist(anilist_id, converter_perfil_dto_para_dominio(profile))
+            self._view.render_season_schedule(self.atualizar_flag_card(anilist_id, is_tracked=True))
+            self._log_ui(f"[INFO] Obra {anilist_id} adicionada a Watchlist ({profile.resolution}).")
+
+        self._executar_tarefa(_tarefa, "adicionar a watchlist")
+
+    def update_search_profile(self, anilist_id: int, profile: SearchProfileDTO) -> None:
+        """Atualiza o perfil de qualidade/aliases de um anime acompanhado."""
+        def _tarefa() -> None:
+            if self._orquestrador.atualizar_perfil_busca(anilist_id, converter_perfil_dto_para_dominio(profile)):
+                self._renderizar_watchlist_ui()
+                self._log_ui(f"[INFO] Perfil da obra {anilist_id} atualizado ({profile.resolution}).")
+
+        self._executar_tarefa(_tarefa, "atualizar perfil de busca")
+
+    def remove_from_watchlist(self, anilist_id: int) -> None:
+        """Remove a obra do banco mantendo arquivos ja baixados na biblioteca."""
+        def _tarefa() -> None:
+            if self._orquestrador.remover_da_watchlist(anilist_id):
+                self._view.render_season_schedule(self.atualizar_flag_card(anilist_id, is_tracked=False))
+                self._renderizar_watchlist_ui()
+                self._log_ui(f"[INFO] Obra {anilist_id} removida da Watchlist.")
+
+        self._executar_tarefa(_tarefa, "remover da watchlist")
+
+    def buscar_animes_por_texto(
+        self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+    ) -> None:
+        """Busca animes por texto livre no AniList em qualquer epoca (temporada, concluidos, classicos)."""
+        def _tarefa() -> None:
+            self._log_ui(f"[INFO] Buscando obras no AniList por termo: {query}...")
+            itens = self._orquestrador.buscar_animes_por_texto(query)
+            cards = [converter_item_temporada_para_dto(i) for i in itens]
+            self.agendar_download_capas(itens)
+            if ao_concluir:
+                ao_concluir(cards)
+
+        self._executar_tarefa(_tarefa, f"buscar animes {query}")

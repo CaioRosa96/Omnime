@@ -1,0 +1,18 @@
+# Omnime - Dependencias do Projeto (requirements.txt)
+
+# Requisicoes HTTP e APIs
+requests>=2.31.0
+
+# Cliente qBittorrent WebUI
+qbittorrent-api>=2024.1.0
+
+# Interface Grafica (Desktop)
+customtkinter>=5.2.0
+pillow>=10.2.0
+
+# Configuracoes e Variaveis de Ambiente
+python-dotenv>=1.0.0
+
+# Suite de Testes Automatizados
+pytest>=8.0.0
+pytest-mock>=3.12.0
