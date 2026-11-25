@@ -134,11 +134,16 @@ class FakeRepository:
         )
         return True
 
-    def limpar_arquivo_processado(self, episode_id: str) -> bool:
+    def limpar_arquivo_processado(self, episode_id: str, limpar_raw: bool = False) -> bool:
         ep = self.episodios.get(episode_id)
         if ep is None:
             return False
-        self.episodios[episode_id] = replace(ep, processed_file_path=None)
+        if limpar_raw:
+            self.episodios[episode_id] = replace(
+                ep, processed_file_path=None, raw_file_path=None, torrent_hash=None
+            )
+        else:
+            self.episodios[episode_id] = replace(ep, processed_file_path=None)
         return True
 
     def checkpoint_wal(self) -> None:

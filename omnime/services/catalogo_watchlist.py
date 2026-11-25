@@ -3,15 +3,19 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timezone
+import os
 from typing import Any, Mapping, Optional, Sequence
 
 from ..domain.enums import EpisodeStatus, RecapPolicy
 from ..domain.formatadores import episodio_liberado_para_busca
 from ..domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpisode, TrackedMedia
 from ..infra.season_cache_store import SeasonCacheStore
+from ..ports.downloader_port import DownloaderPort
 from ..ports.metadata_port import MetadataPort
 from ..ports.repository_port import RepositoryPort
+from .caminhos_pipeline import listar_raizes_temp_downloads, sanitizar_nome_pasta
 from .gerenciador_on_demand import GerenciadorOnDemand
+from .limpeza_downloads import limpar_pastas_vazias_temp, remover_torrent_e_temp_se_exclusivo
 
 
 class CatalogoWatchlistService:
@@ -24,13 +28,31 @@ class CatalogoWatchlistService:
         cache_file_path: Optional[str] = None,
         capas_dir: Optional[str] = None,
         season_cache: Optional[SeasonCacheStore] = None,
+        downloader: Optional[DownloaderPort] = None,
+        library_dir: str = "",
+        temp_downloads_dir: Optional[str] = None,
     ) -> None:
         self._repo = repo
         self._metadata = metadata
+        self._downloader = downloader
+        self._library_dir = library_dir
+        self._temp_downloads_dir = temp_downloads_dir
         self._season_cache = season_cache or SeasonCacheStore(
             cache_file_path=cache_file_path,
             capas_dir=capas_dir,
         )
+
+    def definir_downloader(self, downloader: Optional[DownloaderPort]) -> None:
+        """Atualiza a referencia do cliente de downloads."""
+        self._downloader = downloader
+
+    def definir_library_dir(self, novo_dir: str) -> None:
+        """Atualiza o diretorio da biblioteca."""
+        self._library_dir = novo_dir
+
+    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+        """Atualiza o diretorio customizado de downloads temporarios."""
+        self._temp_downloads_dir = novo_dir
 
     def definir_capas_dir(self, capas_dir: str) -> None:
         """Atualiza o diretorio de cache de capas e temporada em disco."""
@@ -318,8 +340,39 @@ class CatalogoWatchlistService:
         )
         return True
 
-    def remover_da_watchlist(self, anilist_id: int) -> bool:
-        """Remove a obra e seu historico do banco preservando arquivos na biblioteca."""
+    def remover_da_watchlist(self, anilist_id: int, remover_torrents_temp: bool = True) -> bool:
+        """Remove a obra do banco e limpa torrents/_temp_downloads exclusivos preservando a Biblioteca."""
+        obra = self._repo.obter_obra(anilist_id)
+        if remover_torrents_temp and self._library_dir:
+            hashes_removidos: set[str] = set()
+            raws_processados: set[str] = set()
+            for ep in self._repo.listar_episodios(anilist_id=anilist_id):
+                th_norm = (ep.torrent_hash or "").strip().lower()
+                raw_norm = os.path.normcase(os.path.abspath(ep.raw_file_path)) if ep.raw_file_path else ""
+                th_para_limpar = ep.torrent_hash if (th_norm and th_norm not in hashes_removidos) else None
+                raw_para_limpar = ep.raw_file_path if (raw_norm and raw_norm not in raws_processados) else None
+                if not th_para_limpar and not raw_para_limpar:
+                    continue
+                limpou, bloqueado = remover_torrent_e_temp_se_exclusivo(
+                    self._repo,
+                    self._downloader,
+                    th_para_limpar or ep.torrent_hash,
+                    raw_para_limpar,
+                    self._library_dir,
+                    self._temp_downloads_dir,
+                    ignorar_anilist_id=anilist_id,
+                    downloader_ja_acionado=th_norm in hashes_removidos,
+                )
+                if not bloqueado and limpou:
+                    if th_norm:
+                        hashes_removidos.add(th_norm)
+                    if raw_norm:
+                        raws_processados.add(raw_norm)
+            if obra is not None:
+                raizes_temp = listar_raizes_temp_downloads(self._library_dir, self._temp_downloads_dir)
+                pasta_sanitizada = sanitizar_nome_pasta(obra.canonical_title)
+                for raiz in raizes_temp:
+                    limpar_pastas_vazias_temp(os.path.join(raiz, pasta_sanitizada), raizes_temp)
         return self._repo.remover_obra(anilist_id)
 
     def limpar_cache_disco(self) -> dict[str, int]:

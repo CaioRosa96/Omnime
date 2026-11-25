@@ -9,13 +9,16 @@ from typing import Any, Callable, Optional, Sequence
 
 import qbittorrentapi
 
-from ..domain.models import TorrentStatus
+from ..domain.models import TorrentFileEntry, TorrentStatus
 from ..logger import app_logger
 from ..ports.downloader_port import DownloaderPort
+from ..services.resolvedor_arquivos_batch import (
+    EXTENSOES_VIDEO_SUPORTADAS,
+    ResolvedorArquivosBatchService,
+)
 
 _RE_BTIH = re.compile(r"(?:^|[?&])xt=urn:btih:([A-Za-z0-9]+)", re.IGNORECASE)
 _ESTADOS_SEED_SEGUROS = frozenset({"uploading", "stalledUP", "queuedUP", "pausedUP", "stoppedUP", "forcedUP"})
-_EXTENSOES_VIDEO = frozenset({".mkv", ".mp4", ".avi", ".m4v"})
 
 
 def extrair_hash_de_magnet(magnet_url: str) -> Optional[str]:
@@ -89,8 +92,7 @@ class QBittorrentAdapter(DownloaderPort):
         """Verifica se a WebUI do qBittorrent esta acessivel e autenticavel."""
         with self._lock:
             try:
-                cliente = self._obter_cliente()
-                cliente.app_version()
+                self._obter_cliente().app_version()
                 return True
             except Exception as exc:
                 app_logger.warning("[QBITTORRENT] Falha ao verificar status online: %s", exc, exc_info=True)
@@ -147,8 +149,7 @@ class QBittorrentAdapter(DownloaderPort):
             return None
         with self._lock:
             try:
-                cliente = self._obter_cliente()
-                lista = cliente.torrents_info(torrent_hashes=hash_norm)
+                lista = self._obter_cliente().torrents_info(torrent_hashes=hash_norm)
                 if not lista:
                     return None
                 return self._serializar_status_torrent(lista[0], hash_norm)
@@ -164,67 +165,140 @@ class QBittorrentAdapter(DownloaderPort):
             return {}
         with self._lock:
             try:
-                cliente = self._obter_cliente()
-                lista = cliente.torrents_info(torrent_hashes="|".join(hashes_unicos)) or []
-                resultado: dict[str, TorrentStatus] = {}
-                for t in lista:
-                    info = self._serializar_status_torrent(t)
-                    if info.hash:
-                        resultado[info.hash] = info
-                return resultado
+                lista = self._obter_cliente().torrents_info(torrent_hashes="|".join(hashes_unicos)) or []
+                return {
+                    info.hash: info
+                    for t in lista
+                    if (info := self._serializar_status_torrent(t)).hash
+                }
             except Exception as exc:
-                app_logger.warning("[QBITTORRENT] Falha ao obter status em lote (%d torrents): %s", len(hashes_unicos), exc, exc_info=True)
+                app_logger.warning("[QBITTORRENT] Falha ao obter status em lote (%d): %s", len(hashes_unicos), exc, exc_info=True)
                 self._resetar_cliente()
                 return {}
+
+    def listar_arquivos_torrent(self, torrent_hash: str) -> list[TorrentFileEntry]:
+        """Lista todos os arquivos individuais de um torrent convertidos em TorrentFileEntry."""
+        status = self.obter_status_torrent(torrent_hash)
+        if status is None:
+            return []
+        with self._lock:
+            try:
+                arquivos = self._obter_cliente().torrents_files(torrent_hash=status.hash) or []
+            except Exception as exc:
+                app_logger.warning("[QBITTORRENT] Falha ao listar arquivos do torrent %s: %s", status.hash, exc, exc_info=True)
+                self._resetar_cliente()
+                return []
+
+        resultado: list[TorrentFileEntry] = []
+        for idx_enum, arq in enumerate(arquivos):
+            rel = str(_ler_campo(arq, "name", ""))
+            if not rel:
+                continue
+            full = os.path.normpath(os.path.join(status.save_path, rel)) if status.save_path else os.path.normpath(rel)
+            resultado.append(
+                TorrentFileEntry(
+                    index=int(_ler_campo(arq, "index", idx_enum)),
+                    relative_path=rel,
+                    full_path=full,
+                    size_bytes=int(_ler_campo(arq, "size", 0)),
+                    progress=float(_ler_campo(arq, "progress", status.progress)),
+                    priority=int(_ler_campo(arq, "priority", 1)),
+                )
+            )
+        return resultado
+
+    def definir_prioridade_arquivos(
+        self, torrent_hash: str, file_ids: Sequence[int], priority: int
+    ) -> bool:
+        """Define a prioridade de download de arquivos especificos (0 = nao baixar, 1 = normal)."""
+        hash_norm = (torrent_hash or "").strip().lower()
+        ids = [int(i) for i in file_ids]
+        if not hash_norm:
+            return False
+        if not ids:
+            return True
+        with self._lock:
+            try:
+                self._obter_cliente().torrents_file_priority(
+                    torrent_hash=hash_norm, file_ids=ids, priority=int(priority)
+                )
+                return True
+            except Exception as exc:
+                app_logger.warning(
+                    "[QBITTORRENT] Falha ao definir prioridade (%d) no torrent %s: %s",
+                    priority, hash_norm, exc, exc_info=True,
+                )
+                self._resetar_cliente()
+                return False
 
     def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]:
         """Identifica o maior arquivo de video do torrent resolvido para caminho local."""
         status = self.obter_status_torrent(torrent_hash)
         if status is None:
             return None
-        hash_norm = status.hash
-        save_path = status.save_path
-        with self._lock:
-            try:
-                arquivos = self._obter_cliente().torrents_files(torrent_hash=hash_norm) or []
-            except Exception as exc:
-                app_logger.warning("[QBITTORRENT] Falha ao obter arquivos do torrent %s: %s", hash_norm, exc, exc_info=True)
-                self._resetar_cliente()
-                arquivos = []
-
-        melhor_nome: Optional[str] = None
-        melhor_tamanho = -1
-        for arq in arquivos:
-            nome = str(_ler_campo(arq, "name", ""))
-            tamanho = int(_ler_campo(arq, "size", 0))
-            ext = os.path.splitext(nome)[1].lower()
-            if ext in _EXTENSOES_VIDEO and tamanho > melhor_tamanho:
-                melhor_tamanho = tamanho
-                melhor_nome = nome
-
-        if melhor_nome:
-            if save_path:
-                return os.path.normpath(os.path.join(save_path, melhor_nome))
-            return os.path.normpath(melhor_nome)
-
-        content_path = status.content_path
-        if content_path and os.path.splitext(content_path)[1].lower() in _EXTENSOES_VIDEO:
-            return os.path.normpath(content_path)
+        arquivos = self.listar_arquivos_torrent(status.hash)
+        videos = [a for a in arquivos if os.path.splitext(a.relative_path)[1].lower() in EXTENSOES_VIDEO_SUPORTADAS]
+        if videos:
+            return max(videos, key=lambda a: a.size_bytes).full_path
+        if status.content_path and os.path.splitext(status.content_path)[1].lower() in EXTENSOES_VIDEO_SUPORTADAS:
+            return os.path.normpath(status.content_path)
         return None
 
-    def esta_concluido_para_processamento(self, torrent_hash: str) -> bool:
-        """Garante conclusao total em seed e arquivo integro antes de acionar o tradutor."""
+    def obter_arquivo_episodio(
+        self,
+        torrent_hash: str,
+        episode_number: float,
+        season_number: Optional[int] = None,
+    ) -> Optional[str]:
+        """Resolve com seguranca o caminho local do arquivo correspondente a um episodio especifico."""
         status = self.obter_status_torrent(torrent_hash)
         if status is None:
+            return None
+        arquivos = self.listar_arquivos_torrent(status.hash)
+        if arquivos:
+            entry = ResolvedorArquivosBatchService.resolver_arquivo_episodio(
+                arquivos, episode_number=episode_number, season_number=season_number
+            )
+            return entry.full_path if entry is not None else None
+        if status.content_path and os.path.splitext(status.content_path)[1].lower() in EXTENSOES_VIDEO_SUPORTADAS:
+            caminho_unico = os.path.normpath(status.content_path)
+            entry_unica = TorrentFileEntry(
+                index=0,
+                relative_path=os.path.basename(caminho_unico),
+                full_path=caminho_unico,
+                size_bytes=os.path.getsize(caminho_unico) if os.path.isfile(caminho_unico) else 0,
+                progress=status.progress,
+            )
+            res = ResolvedorArquivosBatchService.resolver_arquivo_episodio(
+                [entry_unica], episode_number=episode_number, season_number=season_number
+            )
+            return res.full_path if res is not None else None
+        return None
+
+    def esta_concluido_para_processamento(
+        self, torrent_hash: str, episode_number: Optional[float] = None
+    ) -> bool:
+        """Valida conclusao em estado seguro de seed e integridade do arquivo (global ou por episodio)."""
+        status = self.obter_status_torrent(torrent_hash)
+        if status is None or status.state not in _ESTADOS_SEED_SEGUROS:
             return False
+
+        if episode_number is not None:
+            arquivos = self.listar_arquivos_torrent(status.hash)
+            if arquivos:
+                entry = ResolvedorArquivosBatchService.resolver_arquivo_episodio(arquivos, episode_number)
+                if entry is None or entry.priority <= 0 or entry.progress < 1.0:
+                    return False
+                return os.path.isfile(entry.full_path) and os.path.getsize(entry.full_path) > 0
+
         if status.progress < 1.0 or status.amount_left != 0:
             return False
-        if status.state not in _ESTADOS_SEED_SEGUROS:
-            return False
-        caminho = self.obter_arquivo_principal(torrent_hash)
-        if not caminho or not os.path.isfile(caminho):
-            return False
-        return os.path.getsize(caminho) > 0
+        caminho = (
+            self.obter_arquivo_episodio(status.hash, episode_number)
+            if episode_number is not None
+            else self.obter_arquivo_principal(status.hash)
+        )
+        return bool(caminho and os.path.isfile(caminho) and os.path.getsize(caminho) > 0)
 
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool:
         """Atualiza o diretorio de armazenamento de um torrent no qBittorrent."""
@@ -234,8 +308,7 @@ class QBittorrentAdapter(DownloaderPort):
             return False
         with self._lock:
             try:
-                cliente = self._obter_cliente()
-                cliente.torrents_set_location(location=destino, torrent_hashes=hash_norm)
+                self._obter_cliente().torrents_set_location(location=destino, torrent_hashes=hash_norm)
                 return True
             except Exception as exc:
                 app_logger.warning("[QBITTORRENT] Falha ao mover torrent %s para %s: %s", hash_norm, destino, exc, exc_info=True)
@@ -249,12 +322,9 @@ class QBittorrentAdapter(DownloaderPort):
             return False
         with self._lock:
             try:
-                cliente = self._obter_cliente()
-                cliente.torrents_delete(delete_files=bool(apagar_dados), torrent_hashes=hash_norm)
+                self._obter_cliente().torrents_delete(delete_files=bool(apagar_dados), torrent_hashes=hash_norm)
                 return True
             except Exception as exc:
-                app_logger.warning(
-                    "[QBITTORRENT] Falha ao remover torrent %s: %s", hash_norm, exc, exc_info=True
-                )
+                app_logger.warning("[QBITTORRENT] Falha ao remover torrent %s: %s", hash_norm, exc, exc_info=True)
                 self._resetar_cliente()
                 return False

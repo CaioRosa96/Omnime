@@ -7,9 +7,18 @@ from datetime import datetime
 import threading
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from .contratos_ui import AnimeSeasonCardDTO, InterfaceGraficaPort, SearchProfileDTO
+from .contratos_ui import (
+    AnimeSeasonCardDTO,
+    BatchReconciliationResultDTO,
+    InterfaceGraficaPort,
+    SearchProfileDTO,
+)
 from .domain.models import SeasonCatalogEntry
-from .mapeadores_ui import converter_item_temporada_para_dto, converter_perfil_dto_para_dominio
+from .mapeadores_ui import (
+    converter_item_temporada_para_dto,
+    converter_perfil_dto_para_dominio,
+    mapear_resultado_reconciliacao_para_dto,
+)
 from .orquestrador import OrquestradorOmnime
 
 
@@ -179,3 +188,19 @@ class ControladorCatalogo:
                 ao_concluir(cards)
 
         self._executar_tarefa(_tarefa, f"buscar animes {query}")
+
+    def reconciliar_batch_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+    ) -> None:
+        """Reconcilia arquivos de Batch locais ja baixados para a obra sem tocar em seeding."""
+        def _tarefa() -> None:
+            self._log_ui(f"[INFO] Reconciliando pacote Batch local para obra {anilist_id}...")
+            res = self._orquestrador.reconciliar_batch_local(anilist_id)
+            dto = mapear_resultado_reconciliacao_para_dto(res)
+            self._renderizar_watchlist_ui()
+            if callable(ao_concluir):
+                ao_concluir(dto)
+
+        self._executar_tarefa(_tarefa, f"reconciliar batch {anilist_id}")

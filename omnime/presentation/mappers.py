@@ -1,6 +1,7 @@
 """Funcoes puras de mapeamento entre modelos de dominio e DTOs da camada de apresentacao."""
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any, Mapping, Optional, Sequence
 
 from ..domain.enums import EpisodeStatus, RecapPolicy
@@ -8,6 +9,8 @@ from ..domain.formatadores import DIAS_SEMANA_ABREV, parse_iso_utc
 from ..domain.models import (
     ReleaseCandidate,
     ResultadoMigracaoBiblioteca,
+    ResultadoOtimizacaoBiblioteca,
+    ResultadoReconciliacaoBatch,
     SearchProfile,
     SeasonCatalogEntry,
     TrackedEpisode,
@@ -15,10 +18,12 @@ from ..domain.models import (
 )
 from .contracts import (
     AnimeSeasonCardDTO,
+    BatchReconciliationResultDTO,
     DiagnosticoSistemaDTO,
     EpisodeUiStatus,
     EpisodeViewDTO,
     LibraryMigrationResultDTO,
+    LibraryOptimizationResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     TrackedAnimeDTO,
@@ -65,6 +70,7 @@ def converter_perfil_dto_para_dominio(dto: SearchProfileDTO) -> SearchProfile:
         on_demand_janela=dto.on_demand_janela,
         faixa_inicio=dto.faixa_inicio,
         faixa_fim=dto.faixa_fim,
+        preferir_batch=dto.preferir_batch,
     )
 
 
@@ -83,6 +89,7 @@ def converter_perfil_dominio_para_dto(profile: SearchProfile) -> SearchProfileDT
         on_demand_janela=profile.on_demand_janela,
         faixa_inicio=profile.faixa_inicio,
         faixa_fim=profile.faixa_fim,
+        preferir_batch=profile.preferir_batch,
     )
 
 
@@ -100,6 +107,13 @@ def converter_release_dominio_para_dto(cand: ReleaseCandidate) -> ReleaseCandida
         torrent_hash=cand.torrent_hash,
         pub_date_utc=cand.pub_date_utc,
         size_bytes=cand.size_bytes,
+        is_batch=cand.is_batch,
+        episode_start=cand.episode_start,
+        episode_end=cand.episode_end,
+        season_number=cand.season_number,
+        has_multi_sub=cand.has_multi_sub,
+        has_pt_sub=cand.has_pt_sub,
+        is_english_dub_only=cand.is_english_dub_only,
     )
 
 
@@ -121,6 +135,13 @@ def converter_release_dto_para_dominio(
         torrent_hash=dto.torrent_hash,
         pub_date_utc=dto.pub_date_utc,
         size_bytes=dto.size_bytes,
+        is_batch=dto.is_batch,
+        episode_start=dto.episode_start,
+        episode_end=dto.episode_end,
+        season_number=dto.season_number,
+        has_multi_sub=dto.has_multi_sub,
+        has_pt_sub=dto.has_pt_sub,
+        is_english_dub_only=dto.is_english_dub_only,
     )
 
 
@@ -133,7 +154,11 @@ def formatar_horario_exibicao_local(iso_utc: Optional[str]) -> str:
     return f"{DIAS_SEMANA_ABREV[dt_local.weekday()]} {dt_local.strftime('%d/%m %H:%M')}"
 
 
-def converter_episodio_para_dto(ep: TrackedEpisode, download_progress: float = 0.0) -> EpisodeViewDTO:
+def converter_episodio_para_dto(
+    ep: TrackedEpisode,
+    download_progress: float = 0.0,
+    em_batch: bool = False,
+) -> EpisodeViewDTO:
     """Converte um TrackedEpisode de dominio no DTO exibido pelo card de episodio."""
     progresso = 1.0 if ep.status in _STATUS_CONCLUIDO_DL else max(0.0, min(1.0, float(download_progress)))
     num = float(ep.episode_number)
@@ -164,6 +189,7 @@ def converter_episodio_para_dto(ep: TrackedEpisode, download_progress: float = 0
         retry_count=ep.retry_count,
         torrent_hash=ep.torrent_hash,
         airing_at_utc=ep.airing_at_utc or "",
+        em_batch=bool(em_batch),
     )
 
 
@@ -231,15 +257,35 @@ def montar_watchlist_dtos(
     for obra in obras:
         aid = obra.anilist_id if isinstance(obra, TrackedMedia) else int(obra["anilist_id"])
         eps_raw = eps_map.get(aid, ())
+        contagem_hashes = Counter(
+            ep.torrent_hash.strip().lower()
+            for ep in eps_raw
+            if ep.torrent_hash and ep.torrent_hash.strip()
+        )
         eps = tuple(
             converter_episodio_para_dto(
                 ep,
                 download_progress=prog_map.get(ep.episode_id, prog_map.get(ep.torrent_hash or "", 0.0)),
+                em_batch=bool(ep.torrent_hash and contagem_hashes.get(ep.torrent_hash.strip().lower(), 0) >= 2),
             )
             for ep in eps_raw
         )
         resultado.append(mapear_obra_para_dto(obra, eps))
     return resultado
+
+
+def mapear_resultado_reconciliacao_para_dto(
+    resultado: ResultadoReconciliacaoBatch,
+) -> BatchReconciliationResultDTO:
+    """Converte ResultadoReconciliacaoBatch de dominio em DTO da apresentacao."""
+    return BatchReconciliationResultDTO(
+        anilist_id=resultado.anilist_id,
+        arquivos_mapeados=resultado.arquivos_mapeados,
+        episodios_corrigidos=resultado.episodios_corrigidos,
+        episodios_atualizados_pt=resultado.episodios_atualizados_pt,
+        episodios_vinculados=resultado.episodios_vinculados,
+        mensagem=resultado.mensagem,
+    )
 
 
 def mapear_resultado_migracao_para_dto(
@@ -257,6 +303,21 @@ def mapear_resultado_migracao_para_dto(
         temp_downloads_dir=resultado.temp_downloads_dir,
         message=resultado.message,
         errors=resultado.errors,
+    )
+
+
+def mapear_resultado_otimizacao_para_dto(
+    resultado: ResultadoOtimizacaoBiblioteca,
+) -> LibraryOptimizationResultDTO:
+    """Converte o resultado de deduplicacao de hardlinks em DTO da camada visual."""
+    return LibraryOptimizationResultDTO(
+        arquivos_verificados=resultado.arquivos_verificados,
+        hardlinks_criados=resultado.hardlinks_criados,
+        bytes_economizados=resultado.bytes_economizados,
+        ja_hardlinks=resultado.ja_hardlinks,
+        ignorados_diferentes=resultado.ignorados_diferentes,
+        erros=resultado.erros,
+        mensagem=resultado.mensagem,
     )
 
 

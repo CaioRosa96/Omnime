@@ -60,6 +60,7 @@ class ConfiguracaoSistema:
     animeschedule_api_key: Optional[str]
     auto_delete_watched_video: bool = False
     dev_mode: bool = False
+    temp_downloads_dir: str = ""
 
 
 class EnvJsonConfigStore(ConfigStorePort):
@@ -169,6 +170,7 @@ class EnvJsonConfigStore(ConfigStorePort):
             animeschedule_api_key=mapa.get("ANIMESCHEDULE_API_KEY") or None,
             auto_delete_watched_video=self._parse_bool(mapa.get("OMNIME_AUTO_DELETE_WATCHED", "false")),
             dev_mode=self._parse_bool(mapa.get("OMNIME_DEV_MODE", "false")),
+            temp_downloads_dir=mapa.get("OMNIME_TEMP_DOWNLOADS_DIR", "").strip(),
         )
 
     @staticmethod
@@ -180,6 +182,7 @@ class EnvJsonConfigStore(ConfigStorePort):
         py_trad_str = str(py_trad or "").strip() if exe_trad.lower().endswith(".py") else ""
         return {
             "OMNIME_LIBRARY_DIR": str(getattr(config, "library_dir", "")).strip(),
+            "OMNIME_TEMP_DOWNLOADS_DIR": str(getattr(config, "temp_downloads_dir", "")).strip(),
             "TRADUTOR_EXE_PATH": exe_trad,
             "TRADUTOR_PYTHON_PATH": py_trad_str,
             "MPCHC_EXE_PATH": str(getattr(config, "mpchc_exe_path", "")).strip(),

@@ -8,9 +8,12 @@ from typing import Any, Callable, Optional
 from .contratos_ui import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
+    BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     DiagnosticoSistemaDTO,
     InterfaceGraficaPort,
+    LibraryMigrationResultDTO,
+    LibraryOptimizationResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     ToolActionResultDTO,
@@ -145,7 +148,10 @@ class ControladorApp:
             self._renderizar_watchlist_ui()
         elif isinstance(evento, EpisodioAtualizado):
             prog = self._orquestrador.obter_progresso_download(evento.episodio)
-            self._view.update_episode_card(converter_episodio_para_dto(evento.episodio, download_progress=prog))
+            em_batch = self._orquestrador.episodio_esta_em_batch(evento.episodio)
+            self._view.update_episode_card(
+                converter_episodio_para_dto(evento.episodio, download_progress=prog, em_batch=em_batch)
+            )
         elif isinstance(evento, CicloConcluido):
             msg = f"Ciclo: {evento.resumo.get('buscados', 0)} busca(s), {evento.resumo.get('processados', 0)} proc."
             app_logger.info("[CORE] %s", msg)
@@ -254,6 +260,21 @@ class ControladorApp:
 
         self._controlador_catalogo.buscar_animes_por_texto(query, _cb)
 
+    def reconciliar_batch_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+    ) -> None:
+        """Dispara reconciliacao local de Batch da obra e entrega DTO na thread da UI."""
+        def _cb(res: BatchReconciliationResultDTO) -> None:
+            if callable(ao_concluir):
+                def _entregar() -> None:
+                    ao_concluir(res)
+
+                self._view.dispatch(_entregar)
+
+        self._controlador_catalogo.reconciliar_batch_obra(anilist_id, _cb)
+
     def open_episode_folder(self, episode_id: str) -> None:
         self._controlador_config.open_episode_folder(episode_id)
 
@@ -321,6 +342,16 @@ class ControladorApp:
 
     def save_settings(self, config: AppConfigDTO) -> None:
         self._controlador_config.save_settings(config)
+
+    def otimizar_hardlinks_biblioteca(
+        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+    ) -> None:
+        self._controlador_config.otimizar_hardlinks_biblioteca(ao_concluir)
+
+    def migrar_temp_downloads_legado(
+        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+    ) -> None:
+        self._controlador_config.migrar_temp_downloads_legado(ao_concluir)
 
     def get_current_settings(self) -> AppConfigDTO:
         return self._controlador_config.get_current_settings()

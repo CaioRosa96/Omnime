@@ -3,33 +3,39 @@ from __future__ import annotations
 
 import re
 from typing import Optional, Sequence
+
 from .enums import RecapPolicy
 from .models import ReleaseCandidate, SearchProfile
+from .release_sanitizacao import (
+    RE_GRUPO_INICIAL,
+    extrair_flags_idioma,
+    extrair_metadados_batch,
+    extrair_temporada_de_titulo_obra,
+    extrair_temporada_obra,
+    extrair_temporadas_release,
+    limpar_titulo_batch_ou_episodio,
+    obter_cabecalho_antes_pipe,
+    remover_tokens_tecnicos,
+)
 
 
 class ReleaseParser:
     """Extrai metadados estruturados de titulos de torrents e realiza matching com a Watchlist."""
 
-    # Regex para grupo inicial [SubsPlease], [Erai-raws], etc.
-    _RE_GRUPO = re.compile(r"^\[([a-zA-Z0-9_\-\.\s]+)\]")
-
-    # Regex para resolucao (1080p, 720p, 2160p, 480p)
+    _RE_GRUPO = RE_GRUPO_INICIAL
     _RE_RESOLUCAO = re.compile(r"(?i)\b(2160p|1080p|720p|480p)\b")
-
-    # Regex para codec (x264, x265, H.264, H264, H.265, H265, hevc, avc)
     _RE_CODEC = re.compile(r"(?i)\b(x264|x265|h\.?264|h\.?265|hevc|avc)\b")
-
-    # Regex para episodio no formato S01E05, S02E12
-    _RE_TEMPORADA_EP = re.compile(r"(?i)\bS\d+\s*E(\d+(?:\.\d+)?)(?:v\d+)?\b")
-
-    # Regex para episodio simples com traco ou espaco: " - 05", " - 06.5", " - 14v2", " 05 (1080p)"
+    _RE_TEMPORADA_EP = re.compile(r"(?i)\bS\d+\s*E(\d+(?:\.\d+)?)(?:v\d+)?\b(?!\s*(?:[-~]|to)\s*(?:S\d+\s*)?E?\d)")
     _RE_EPISODIO_SIMPLES = re.compile(r"(?:[-_\s]+|^)(\d+(?:\.\d+)?)(?:v\d+)?(?=[\s\(\[_]|\.mkv|\.mp4|$)")
-
-    # Regex para identificar recaps explicitos
     _RE_RECAP = re.compile(r"(?i)\b(recap|special|sp)\b|\.5\b")
-    _RE_SUFIXO_TEMPORADA = re.compile(r"(?i)(?:\bseason\s+(\d+)|(\d+)(?:st|nd|rd|th)\s+season)\b")
-    _RE_ENGLISH_DUB = re.compile(r"(?i)\benglish\s+dub\b")
-    _RE_MULTI_AUDIO_SUB = re.compile(r"(?i)\b(multi[-\s]?sub|dual[-\s]?audio)\b")
+    _RE_TEMPORADA_ISOLADA = re.compile(
+        r"(?i)(?:\bS0?\d{1,2}\b(?!\s*E\d)|\bSeasons?\s*0?\d{1,2}(?:\s*[-~]\s*0?\d{1,2})?\b"
+        r"|\b\d{1,2}(?:st|nd|rd|th)\s+Season\b)"
+    )
+
+    extrair_temporada_obra = staticmethod(extrair_temporada_obra)
+    extrair_temporadas_release = staticmethod(extrair_temporadas_release)
+    extrair_temporada_de_titulo_obra = staticmethod(extrair_temporada_de_titulo_obra)
 
     @classmethod
     def normalizar_texto(cls, texto: str) -> str:
@@ -67,51 +73,48 @@ class ReleaseParser:
         return cls.normalizar_codec(match.group(1)) if match else None
 
     @classmethod
-    def extrair_numero_episodio(cls, raw_title: str) -> Optional[float]:
-        """Extrai o numero do episodio, suportando notacoes absolutas (05), recaps (06.5) e S01E05."""
-        # 1. Tenta formato de temporada SxxExx
-        match_s_e = cls._RE_TEMPORADA_EP.search(raw_title)
+    def _extrair_episodio_bruto(cls, raw_title: str) -> Optional[float]:
+        cabecalho = obter_cabecalho_antes_pipe(raw_title)
+        match_s_e = cls._RE_TEMPORADA_EP.search(cabecalho)
         if match_s_e:
             try:
                 return float(match_s_e.group(1))
             except ValueError:
                 pass
 
-        # 2. Remove grupo inicial para nao confundir numeros do nome do grupo
-        sem_grupo = cls._RE_GRUPO.sub("", raw_title).strip()
+        sem_grupo = cls._RE_GRUPO.sub("", cabecalho).strip()
+        sem_tags = re.sub(r"\[.*?\]|\(.*?\)", " ", sem_grupo)
+        sem_temp = cls._RE_TEMPORADA_ISOLADA.sub(" ", sem_tags)
+        limpo = remover_tokens_tecnicos(sem_temp)
 
-        # Remove sufixos de resolucao/hash [1080p] [CRC32]
-        sem_tags = re.sub(r"\[.*?\]|\(.*?\)", "", sem_grupo).strip()
-
-        # Procura ocorrencias de numeros no corpo do texto
-        candidatos = []
-        for match in cls._RE_EPISODIO_SIMPLES.finditer(sem_tags):
+        candidatos: list[float] = []
+        for match in cls._RE_EPISODIO_SIMPLES.finditer(limpo):
             try:
-                num = float(match.group(1))
-                candidatos.append(num)
+                candidatos.append(float(match.group(1)))
             except ValueError:
                 continue
-
-        # Retorna o ultimo numero encontrado antes da extensao (padrao de animes)
         return candidatos[-1] if candidatos else None
 
     @classmethod
-    def extrair_titulo_limpo(cls, raw_title: str) -> str:
-        """Remove tags de grupo, resolucao, hash e numero de episodio, deixando o nome do anime."""
-        sem_grupo = cls._RE_GRUPO.sub("", raw_title).strip()
-        sem_tags = re.sub(r"\[.*?\]|\(.*?\)", "", sem_grupo).strip()
+    def extrair_numero_episodio(cls, raw_title: str) -> Optional[float]:
+        """Extrai o numero do episodio individual; retorna None se o titulo for um Batch ou sem episodio."""
+        ep_cand = cls._extrair_episodio_bruto(raw_title)
+        eh_batch, _, _, _ = extrair_metadados_batch(raw_title, possui_episodio_unico=ep_cand is not None)
+        if eh_batch:
+            return None
+        return ep_cand
 
-        # Remove marcadores de episodio no final
-        limpo = cls._RE_TEMPORADA_EP.sub("", sem_tags)
-        limpo = re.sub(r"(?:[-_\s]+)\d+(?:\.\d+)?(?:v\d+)?.*$", "", limpo)
-        limpo = limpo.replace("_", " ").strip(" -_")
-        return re.sub(r"\s+", " ", limpo).strip()
+    @classmethod
+    def extrair_titulo_limpo(cls, raw_title: str) -> str:
+        """Remove tags de grupo, resolucao, hash, batch e episodio, deixando o nome do anime."""
+        sem_grupo = cls._RE_GRUPO.sub("", raw_title).strip()
+        return limpar_titulo_batch_ou_episodio(sem_grupo)
 
     @classmethod
     def is_recap(cls, raw_title: str, episode_number: Optional[float] = None) -> bool:
         if episode_number is not None and (episode_number % 1.0) == 0.5:
             return True
-        return bool(cls._RE_RECAP.search(raw_title))
+        return bool(cls._RE_RECAP.search(obter_cabecalho_antes_pipe(raw_title)))
 
     @classmethod
     def parse_release(
@@ -122,16 +125,21 @@ class ReleaseParser:
         pub_date_utc: str = "",
         size_bytes: int = 0,
     ) -> Optional[ReleaseCandidate]:
-        """Realiza o parse completo de uma string de release do Nyaa."""
-        ep_num = cls.extrair_numero_episodio(raw_title)
-        if ep_num is None:
+        """Realiza o parse completo de uma string de release do Nyaa (episodio unico ou Batch)."""
+        ep_bruto = cls._extrair_episodio_bruto(raw_title)
+        eh_batch, ep_ini, ep_fim, season_num = extrair_metadados_batch(
+            raw_title, possui_episodio_unico=ep_bruto is not None
+        )
+        if not eh_batch and ep_bruto is None:
             return None
 
+        ep_num = 0.0 if eh_batch else float(ep_bruto or 0.0)
         parsed_title = cls.extrair_titulo_limpo(raw_title)
         group = cls.extrair_grupo(raw_title)
         resolution = cls.extrair_resolucao(raw_title)
         codec = cls.extrair_codec(raw_title)
-        recap = cls.is_recap(raw_title, ep_num)
+        recap = False if eh_batch else cls.is_recap(raw_title, ep_num)
+        tem_pt, tem_multi, _, _, eng_dub_only = extrair_flags_idioma(raw_title)
 
         return ReleaseCandidate(
             raw_title=raw_title,
@@ -145,6 +153,13 @@ class ReleaseParser:
             torrent_hash=torrent_hash,
             pub_date_utc=pub_date_utc,
             size_bytes=size_bytes,
+            is_batch=eh_batch,
+            episode_start=ep_ini,
+            episode_end=ep_fim,
+            season_number=season_num,
+            has_multi_sub=tem_multi,
+            has_pt_sub=tem_pt,
+            is_english_dub_only=eng_dub_only,
         )
 
     @classmethod
@@ -155,9 +170,16 @@ class ReleaseParser:
         aliases: Sequence[str] = (),
         raw_title: str = "",
     ) -> bool:
-        """Verifica se o titulo do release corresponde ao anime, aliases ou temporada."""
-        textos_cand = [t for t in (cls.normalizar_texto(candidate_title), cls.normalizar_texto(raw_title)) if t]
+        """Verifica se o titulo corresponde ao anime/aliases validando estritamente a temporada."""
         fonte_marcador = raw_title or candidate_title
+        temps_rel = extrair_temporadas_release(fonte_marcador)
+        temp_obra = extrair_temporada_obra(canonical_title, aliases)
+        if temps_rel:
+            temp_esperada = temp_obra if temp_obra is not None else 1
+            if temp_esperada not in temps_rel:
+                return False
+
+        textos_cand = [t for t in (cls.normalizar_texto(candidate_title), cls.normalizar_texto(raw_title)) if t]
         for alvo_bruto in (canonical_title, *aliases):
             alvo = cls.normalizar_texto(alvo_bruto)
             if not alvo:
@@ -165,15 +187,11 @@ class ReleaseParser:
             padrao_alvo = rf"\b{re.escape(alvo)}\b"
             if any(t == alvo or re.search(padrao_alvo, t) for t in textos_cand):
                 return True
-            m_temp = cls._RE_SUFIXO_TEMPORADA.search(alvo)
-            if m_temp:
-                num_temp = int(m_temp.group(1) or m_temp.group(2))
-                base_alvo = cls.normalizar_texto(cls._RE_SUFIXO_TEMPORADA.sub("", alvo))
-                padrao_temp = (
-                    rf"(?i)(?:\bS0?{num_temp}(?:E\d+|\b)|\bSeason\s*{num_temp}\b"
-                    rf"|\b{num_temp}(?:st|nd|rd|th)\s+Season\b)"
-                )
-                if base_alvo and re.search(padrao_temp, fonte_marcador):
+
+            num_temp, base_bruta = extrair_temporada_de_titulo_obra(alvo_bruto)
+            if num_temp is not None and base_bruta:
+                base_alvo = cls.normalizar_texto(base_bruta)
+                if base_alvo and num_temp in temps_rel:
                     padrao_base = rf"\b{re.escape(base_alvo)}\b"
                     if any(t == base_alvo or re.search(padrao_base, t) for t in textos_cand):
                         return True
@@ -210,7 +228,7 @@ class ReleaseParser:
         candidate: ReleaseCandidate,
         profile: SearchProfile,
     ) -> int:
-        """Pontua candidato tratando fansubs e codec como preferencias com fallback."""
+        """Pontua candidato priorizando PT-BR/Multi-Sub e penalizando English-Sub/English Dub."""
         if not cls.atende_perfil(candidate, profile, estrito=False):
             return -1
 
@@ -233,9 +251,22 @@ class ReleaseParser:
             elif cand_codec is None:
                 score += 10
 
-        if cls._RE_MULTI_AUDIO_SUB.search(candidate.raw_title):
-            score += 5
-        elif cls._RE_ENGLISH_DUB.search(candidate.raw_title):
-            score -= 15
+        tem_pt, tem_multi, tem_dual, eng_sub_only, eng_dub_only = extrair_flags_idioma(candidate.raw_title)
+        tem_pt = tem_pt or candidate.has_pt_sub
+        tem_multi = tem_multi or candidate.has_multi_sub
+        eng_dub_only = eng_dub_only or candidate.is_english_dub_only
+        alvo_pt = str(profile.target_subtitle_lang or "").strip().lower().startswith("pt")
+
+        if tem_pt and alvo_pt:
+            score += 35
+        elif tem_multi:
+            score += 25
+        elif tem_dual and not eng_dub_only:
+            score += 3
+
+        if eng_sub_only and alvo_pt:
+            score -= 10
+        if eng_dub_only:
+            score -= 30
 
         return max(1, score)

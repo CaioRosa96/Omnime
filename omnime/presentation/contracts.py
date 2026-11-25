@@ -44,6 +44,7 @@ class SearchProfileDTO:
     on_demand_janela: int = 3
     faixa_inicio: int = 1
     faixa_fim: Optional[int] = None
+    preferir_batch: Optional[bool] = None
 
     def __post_init__(self) -> None:
         norm = normalizar_campos_perfil(
@@ -54,6 +55,7 @@ class SearchProfileDTO:
             on_demand_janela=self.on_demand_janela,
             faixa_inicio=self.faixa_inicio,
             faixa_fim=self.faixa_fim,
+            preferir_batch=self.preferir_batch,
         )
         for campo, val in norm.items():
             object.__setattr__(self, campo, val)
@@ -92,6 +94,13 @@ class ReleaseCandidateDTO:
     torrent_hash: str
     pub_date_utc: str
     size_bytes: int = 0
+    is_batch: bool = False
+    episode_start: Optional[float] = None
+    episode_end: Optional[float] = None
+    season_number: Optional[int] = None
+    has_multi_sub: bool = False
+    has_pt_sub: bool = False
+    is_english_dub_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +126,7 @@ class EpisodeViewDTO:
     retry_count: int = 0
     torrent_hash: Optional[str] = None
     airing_at_utc: str = ""
+    em_batch: bool = False
 
     @property
     def playback_ratio(self) -> float:
@@ -162,6 +172,23 @@ class AppConfigDTO:
     auto_delete_watched_video: bool = False
     tradutor_python_path: Optional[str] = None
     dev_mode: bool = False
+    temp_downloads_dir: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class LibraryOptimizationResultDTO:
+    """DTO imutavel com resultado da deduplicacao de hardlinks NTFS na Biblioteca."""
+
+    arquivos_verificados: int = 0
+    hardlinks_criados: int = 0
+    bytes_economizados: int = 0
+    ja_hardlinks: int = 0
+    ignorados_diferentes: int = 0
+    erros: tuple[str, ...] = ()
+    mensagem: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "erros", tuple(self.erros))
 
 
 @dataclass(frozen=True, slots=True)
@@ -227,6 +254,18 @@ class CacheCleanupResultDTO:
     cache_temporada_removido: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class BatchReconciliationResultDTO:
+    """DTO imutavel com o resumo da reconciliacao local de arquivos Batch de uma obra."""
+
+    anilist_id: int
+    arquivos_mapeados: int = 0
+    episodios_corrigidos: int = 0
+    episodios_atualizados_pt: int = 0
+    episodios_vinculados: int = 0
+    mensagem: str = ""
+
+
 @runtime_checkable
 class CatalogoControllerPort(Protocol):
     """Operacoes de catalogo de temporada, busca textual e Watchlist."""
@@ -237,6 +276,11 @@ class CatalogoControllerPort(Protocol):
     def remove_from_watchlist(self, anilist_id: int) -> None: ...
     def buscar_animes_por_texto(
         self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+    ) -> None: ...
+    def reconciliar_batch_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
     ) -> None: ...
 
 
@@ -274,6 +318,12 @@ class ConfiguracaoControllerPort(Protocol):
         self, tipo: str, caminho: str, python_path: Optional[str] = None
     ) -> None: ...
     def abrir_url_externa(self, url: str) -> None: ...
+    def otimizar_hardlinks_biblioteca(
+        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+    ) -> None: ...
+    def migrar_temp_downloads_legado(
+        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+    ) -> None: ...
 
 
 @runtime_checkable

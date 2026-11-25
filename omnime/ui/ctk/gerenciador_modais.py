@@ -68,7 +68,11 @@ class GerenciadorModais:
     def confirmar_remocao(self, anime: TrackedAnimeDTO) -> None:
         """Exibe confirmacao antes de remover anime da Watchlist."""
         ctrl = self._view.controller
-        msg = f"Remover '{anime.canonical_title}' da Watchlist?\nArquivos ja baixados permanecem na biblioteca."
+        msg = (
+            f"Remover '{anime.canonical_title}' da Watchlist?\n"
+            "Torrents exclusivos no qBittorrent e arquivos temporarios da obra serao removidos;\n"
+            "episodios ja salvos na pasta final da Biblioteca permanecem preservados."
+        )
         if messagebox.askyesno("Confirmar Remocao", msg, parent=self._view) and ctrl is not None:
             ctrl.remove_from_watchlist(anime.anilist_id)
 

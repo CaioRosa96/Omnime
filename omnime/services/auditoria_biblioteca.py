@@ -10,6 +10,8 @@ from ..domain.models import TrackedEpisode
 from ..logger import app_logger
 from ..ports.downloader_port import DownloaderPort
 from ..ports.repository_port import RepositoryPort
+from .coordenador_batches import CoordenadorBatchesService
+from .resolvedor_arquivos_batch import consultar_arquivo_episodio
 
 
 class AuditoriaBibliotecaService:
@@ -37,7 +39,11 @@ class AuditoriaBibliotecaService:
                 continue
             raw_rec = ep.raw_file_path if (ep.raw_file_path and os.path.isfile(ep.raw_file_path)) else None
             if raw_rec is None and ep.torrent_hash:
-                cand_raw = self._downloader.obter_arquivo_principal(ep.torrent_hash)
+                obra = self._repo.obter_obra(ep.anilist_id)
+                season_num = CoordenadorBatchesService.obter_temporada_obra(self._repo, obra)
+                cand_raw = consultar_arquivo_episodio(
+                    self._downloader, ep.torrent_hash, ep.episode_number, season_number=season_num
+                )
                 if cand_raw and os.path.isfile(cand_raw):
                     raw_rec = cand_raw
             if raw_rec:

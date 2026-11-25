@@ -132,9 +132,11 @@ def test_ciclo_completo_cenario_a_copia_sem_remover_seeding(tmp_path: Path) -> N
     downloader.adicionar_torrent.return_value = hash_hex
     downloader.esta_concluido_para_processamento.return_value = False
 
+    from omnime.services.caminhos_pipeline import obter_pasta_temp_downloads
+
     resumo1 = orq.executar_ciclo_scheduler(agora_utc=futuro)
     assert resumo1["buscados"] == 1
-    esperado_temp = lib_dir / "_temp_downloads" / "Tensei Shitara Ken Deshita"
+    esperado_temp = Path(obter_pasta_temp_downloads(str(lib_dir), "Tensei Shitara Ken Deshita"))
     assert downloader.adicionar_torrent.call_args.kwargs["save_path"] == str(esperado_temp)
     assert esperado_temp.is_dir()
     ep_baixando = repo.obter_episodio("139587:ep05")

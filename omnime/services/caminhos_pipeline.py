@@ -1,14 +1,17 @@
 """Utilitarios de caminhos, pastas e normalizacao de nomes para o pipeline."""
 from __future__ import annotations
 
+import hashlib
 import os
 import re
 import shutil
+import threading
 from typing import Optional
 
 from ..domain.formatadores import parse_iso_utc as parse_iso_utc
 
 NOME_PASTA_TEMP_DOWNLOADS = "_temp_downloads"
+_CHUNK_HASH_BYTES = 1024 * 1024
 
 
 def esta_dentro_de(caminho: str, diretorio_base: str) -> bool:
@@ -24,7 +27,10 @@ def esta_dentro_de(caminho: str, diretorio_base: str) -> bool:
 
 
 def pode_modificar_arquivo_biblioteca(
-    processed_path: Optional[str], raw_path: Optional[str], library_dir: str
+    processed_path: Optional[str],
+    raw_path: Optional[str],
+    library_dir: str,
+    temp_downloads_dir: Optional[str] = None,
 ) -> tuple[bool, Optional[str]]:
     """Valida se o arquivo processado pode ser excluido/renomeado sem violar seed ou sair da biblioteca.
 
@@ -36,24 +42,92 @@ def pode_modificar_arquivo_biblioteca(
     raw_abs = os.path.normcase(os.path.abspath(raw_path)) if raw_path else None
     if raw_abs and proc_abs == raw_abs:
         return False, "arquivo aponta para o torrent em seed."
+    if esta_em_pasta_temp_downloads(proc_abs, library_dir, temp_downloads_dir):
+        return False, "arquivo dentro da pasta temporaria de downloads."
     if not esta_dentro_de(proc_abs, library_dir):
         return False, "arquivo fora da pasta da Biblioteca."
     return True, None
 
 
-def copiar_video_para_biblioteca(origem_path: str, pasta_destino: str) -> str:
-    """Copia o arquivo de video para a pasta de destino na biblioteca e valida integridade.
+def arquivos_compartilham_inode(caminho_a: Optional[str], caminho_b: Optional[str]) -> bool:
+    """Indica se dois caminhos apontam para o mesmo arquivo fisico/inode em disco."""
+    if not caminho_a or not caminho_b:
+        return False
+    try:
+        return bool(os.path.samefile(caminho_a, caminho_b))
+    except OSError:
+        return False
+
+
+def _validar_arquivo_final(caminho: str) -> None:
+    if not os.path.isfile(caminho) or os.path.getsize(caminho) <= 0:
+        raise OSError(f"Copia nao validada em disco: {caminho}")
+
+
+def _tentar_criar_hardlink_atomico(origem_abs: str, destino_final: str) -> bool:
+    tmp_link: Optional[str] = None
+    try:
+        if not os.path.exists(destino_final):
+            os.link(origem_abs, destino_final)
+            return True
+        tmp_link = f"{destino_final}.{os.getpid()}.{threading.get_ident()}.omnime_hl.tmp"
+        if os.path.exists(tmp_link):
+            os.remove(tmp_link)
+        os.link(origem_abs, tmp_link)
+        os.replace(tmp_link, destino_final)
+        return True
+    except (OSError, NotImplementedError):
+        if tmp_link and os.path.exists(tmp_link):
+            try:
+                os.remove(tmp_link)
+            except OSError:
+                pass
+        return False
+
+
+def vincular_ou_copiar_video_para_biblioteca(
+    origem_path: str,
+    pasta_destino: str,
+    preferir_hardlink: bool = True,
+) -> tuple[str, bool]:
+    """Disponibiliza o video na biblioteca via hardlink NTFS atomico com fallback para copia.
+
+    Retorna (caminho_final, usou_hardlink). Lanca OSError caso falhe ou resulte em arquivo vazio.
+    """
+    os.makedirs(os.path.abspath(pasta_destino), exist_ok=True)
+    origem_abs = os.path.abspath(origem_path)
+    nome_arq = os.path.basename(origem_abs)
+    destino_final = os.path.normpath(os.path.join(os.path.abspath(pasta_destino), nome_arq))
+
+    if os.path.normcase(origem_abs) == os.path.normcase(destino_final):
+        _validar_arquivo_final(destino_final)
+        return destino_final, False
+
+    if os.path.exists(destino_final) and arquivos_compartilham_inode(origem_abs, destino_final):
+        _validar_arquivo_final(destino_final)
+        return destino_final, True
+
+    usou_hardlink = _tentar_criar_hardlink_atomico(origem_abs, destino_final) if preferir_hardlink else False
+    if not usou_hardlink:
+        shutil.copy2(origem_abs, destino_final)
+
+    _validar_arquivo_final(destino_final)
+    return destino_final, usou_hardlink
+
+
+def copiar_video_para_biblioteca(
+    origem_path: str,
+    pasta_destino: str,
+    preferir_hardlink: bool = True,
+) -> str:
+    """Disponibiliza o video na biblioteca (hardlink NTFS ou copia fallback) e valida integridade.
 
     Retorna o caminho final validado em disco. Lanca OSError caso falhe ou resulte em arquivo vazio.
     """
-    os.makedirs(os.path.abspath(pasta_destino), exist_ok=True)
-    nome_arq = os.path.basename(origem_path)
-    destino_copia = os.path.normpath(os.path.join(os.path.abspath(pasta_destino), nome_arq))
-    if os.path.abspath(origem_path) != os.path.abspath(destino_copia):
-        shutil.copy2(origem_path, destino_copia)
-    if not os.path.isfile(destino_copia) or os.path.getsize(destino_copia) <= 0:
-        raise OSError(f"Copia nao validada em disco: {destino_copia}")
-    return destino_copia
+    destino_final, _ = vincular_ou_copiar_video_para_biblioteca(
+        origem_path, pasta_destino, preferir_hardlink=preferir_hardlink
+    )
+    return destino_final
 
 
 def sanitizar_nome_pasta(titulo: str) -> str:
@@ -63,12 +137,107 @@ def sanitizar_nome_pasta(titulo: str) -> str:
     return limpo or "Anime"
 
 
-def obter_pasta_temp_downloads(library_dir: str, titulo_anime: Optional[str] = None) -> str:
-    """Retorna o caminho da pasta temporaria de downloads (geral ou por anime) dentro da Biblioteca."""
+def obter_pasta_temp_downloads_legada(
+    library_dir: str, titulo_anime: Optional[str] = None
+) -> str:
+    """Retorna o caminho legado (<library_dir>/_temp_downloads) para leitura/migracao."""
     base = os.path.join(os.path.abspath(library_dir), NOME_PASTA_TEMP_DOWNLOADS)
     if titulo_anime:
         return os.path.join(base, sanitizar_nome_pasta(titulo_anime))
     return base
+
+
+def obter_pasta_temp_downloads(
+    library_dir: str,
+    titulo_anime: Optional[str] = None,
+    temp_downloads_dir: Optional[str] = None,
+) -> str:
+    """Retorna o caminho da pasta temporaria de downloads (irma da Biblioteca ou customizada)."""
+    custom = str(temp_downloads_dir or "").strip()
+    if custom:
+        base = os.path.abspath(custom)
+    else:
+        lib_abs = os.path.abspath(library_dir)
+        pai = os.path.dirname(lib_abs)
+        nome = os.path.basename(lib_abs)
+        if pai and pai != lib_abs and nome:
+            base = os.path.join(pai, f"{nome}{NOME_PASTA_TEMP_DOWNLOADS}")
+        else:
+            base = os.path.join(lib_abs, NOME_PASTA_TEMP_DOWNLOADS)
+    if titulo_anime:
+        return os.path.join(base, sanitizar_nome_pasta(titulo_anime))
+    return base
+
+
+def listar_raizes_temp_downloads(
+    library_dir: str, temp_downloads_dir: Optional[str] = None
+) -> tuple[str, ...]:
+    """Retorna as raizes temp validas (ativa + legada dentro da Biblioteca) sem duplicatas."""
+    candidatos = (
+        obter_pasta_temp_downloads(library_dir, temp_downloads_dir=temp_downloads_dir),
+        obter_pasta_temp_downloads_legada(library_dir),
+    )
+    vistos: set[str] = set()
+    resultado: list[str] = []
+    for cam in candidatos:
+        chave = os.path.normcase(os.path.abspath(cam))
+        if chave not in vistos:
+            vistos.add(chave)
+            resultado.append(os.path.abspath(cam))
+    return tuple(resultado)
+
+
+def esta_em_pasta_temp_downloads(
+    caminho: Optional[str],
+    library_dir: str,
+    temp_downloads_dir: Optional[str] = None,
+) -> bool:
+    """Indica se um caminho reside em alguma pasta temporaria (irma, customizada ou legada)."""
+    if not caminho:
+        return False
+    return any(
+        esta_dentro_de(caminho, raiz)
+        for raiz in listar_raizes_temp_downloads(library_dir, temp_downloads_dir)
+    )
+
+
+def _sha256_arquivo(caminho: str) -> str:
+    hasher = hashlib.sha256()
+    with open(caminho, "rb") as arq:
+        while bloco := arq.read(_CHUNK_HASH_BYTES):
+            hasher.update(bloco)
+    return hasher.hexdigest()
+
+
+def substituir_por_hardlink_se_identico(
+    origem_raw: str, destino_biblioteca: str
+) -> tuple[bool, int, str]:
+    """Substitui copia duplicada na Biblioteca por hardlink NTFS quando conteudo e identico ao raw."""
+    if not origem_raw or not destino_biblioteca:
+        return False, 0, "diferente"
+    orig_abs = os.path.abspath(origem_raw)
+    dest_abs = os.path.abspath(destino_biblioteca)
+    if os.path.normcase(orig_abs) == os.path.normcase(dest_abs):
+        return False, 0, "diferente"
+    if not os.path.isfile(orig_abs) or not os.path.isfile(dest_abs):
+        return False, 0, "diferente"
+    if arquivos_compartilham_inode(orig_abs, dest_abs):
+        return False, 0, "ja_hardlink"
+    try:
+        tam_orig = os.path.getsize(orig_abs)
+        tam_dest = os.path.getsize(dest_abs)
+    except OSError:
+        return False, 0, "diferente"
+    if tam_orig <= 0 or tam_orig != tam_dest:
+        return False, 0, "diferente"
+    try:
+        if _sha256_arquivo(orig_abs) != _sha256_arquivo(dest_abs):
+            return False, 0, "diferente"
+    except OSError:
+        return False, 0, "diferente"
+    if _tentar_criar_hardlink_atomico(orig_abs, dest_abs) and arquivos_compartilham_inode(orig_abs, dest_abs):
+        return True, int(tam_orig), "hardlink_criado"
+    return False, 0, "falha_hardlink"
 
 
 def gerar_caminho_legenda_errada(caminho_atual: str) -> str:

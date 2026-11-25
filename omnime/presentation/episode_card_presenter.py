@@ -88,7 +88,8 @@ def _calcular_progresso_visual(
     cor_verde = str(paleta["destaque_verde"])
     if status_up == "BAIXANDO":
         pct = int(round(dto.download_progress * 100))
-        return min(1.0, max(0.0, dto.download_progress)), f"Baixando {pct}%", cor_azul
+        rotulo = f"Baixando pacote (Batch) {pct}%" if dto.em_batch else f"Baixando {pct}%"
+        return min(1.0, max(0.0, dto.download_progress)), rotulo, cor_azul
     if status_up in ESTADOS_UI_PROCESSAMENTO:
         return 0.0, status_up.replace("_", " ").title(), cor_azul
     if status_up in ESTADOS_UI_REPRODUCAO or dto.duration_ms > 0 or dto.playback_position_ms > 0:

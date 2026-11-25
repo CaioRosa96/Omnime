@@ -13,6 +13,7 @@ from .migracao_biblioteca import (
     formatar_tamanho_bytes,
     obter_espaco_livre_destino,
 )
+from .otimizador_biblioteca import OtimizadorBibliotecaService
 from .pipeline_episodios import (
     NOME_PASTA_TEMP_DOWNLOADS,
     PipelineEpisodiosService,
@@ -20,6 +21,8 @@ from .pipeline_episodios import (
     sanitizar_nome_pasta,
 )
 from .processador_legendas import ProcessadorLegendasService
+from .reconciliador_batch_local import ReconciliadorBatchLocalService
+from .resolvedor_arquivos_batch import ResolvedorArquivosBatchService
 from .retradutor_legendas import RetradutorLegendasService
 from .seletor_releases import SeletorReleasesService
 from .substituicao_pt_service import SubstituicaoPtService
@@ -35,8 +38,11 @@ __all__ = [
     "InstaladorDependencias",
     "MigradorBibliotecaService",
     "NOME_PASTA_TEMP_DOWNLOADS",
+    "OtimizadorBibliotecaService",
     "PipelineEpisodiosService",
     "ProcessadorLegendasService",
+    "ReconciliadorBatchLocalService",
+    "ResolvedorArquivosBatchService",
     "RetradutorLegendasService",
     "SeletorReleasesService",
     "SubstituicaoPtService",

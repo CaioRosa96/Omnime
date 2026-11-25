@@ -11,6 +11,8 @@ from .domain.enums import EpisodeStatus
 from .domain.models import (
     ReleaseCandidate,
     ResultadoMigracaoBiblioteca,
+    ResultadoOtimizacaoBiblioteca,
+    ResultadoReconciliacaoBatch,
     SearchProfile,
     SeasonCatalogEntry,
     TrackedEpisode,
@@ -41,7 +43,9 @@ from .services import (
     CatalogoWatchlistService,
     GerenciadorPlayerService,
     MigradorBibliotecaService,
+    OtimizadorBibliotecaService,
     PipelineEpisodiosService,
+    ReconciliadorBatchLocalService,
     SubstituicaoPtService,
     coletar_diagnostico_sistema,
 )
@@ -65,6 +69,7 @@ class OrquestradorOmnime:
         config_store: Optional[ConfigStorePort] = None,
         adapter_factory: Optional[AdapterFactoryPort] = None,
         on_event: Optional[Callable[[AppEvent], None]] = None,
+        temp_downloads_dir: Optional[str] = None,
     ) -> None:
         self._config_store: ConfigStorePort = config_store or EnvJsonConfigStore()
         if adapter_factory is not None:
@@ -120,25 +125,64 @@ class OrquestradorOmnime:
             self.player = player
 
         self.library_dir = library_dir or (cfg.library_dir if cfg is not None else "")
+        self._temp_downloads_dir = str(
+            temp_downloads_dir
+            if temp_downloads_dir is not None
+            else (cfg.temp_downloads_dir if cfg is not None else "")
+        ).strip()
         self._capas_dir = capas_dir or (cfg.capas_dir if cfg is not None else self._config_store.obter_capas_dir())
 
         self._on_event_tipado: Optional[Callable[[AppEvent], None]] = on_event
         if self._on_event_tipado is None and on_event_callback is not None:
             self._on_event_tipado = adaptar_callback_legado(on_event_callback)
 
-        self.catalogo = CatalogoWatchlistService(self.repo, self.metadata, capas_dir=self._capas_dir)
-        self.pipeline = PipelineEpisodiosService(
-            self.repo, self.indexer, self.downloader, self.post_processor, self.library_dir,
+        self.catalogo = CatalogoWatchlistService(
+            self.repo,
+            self.metadata,
+            capas_dir=self._capas_dir,
+            downloader=self.downloader,
+            library_dir=self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
         )
-        self.migrador = MigradorBibliotecaService(self.repo, self.downloader)
+        self.pipeline = PipelineEpisodiosService(
+            self.repo,
+            self.indexer,
+            self.downloader,
+            self.post_processor,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
+        self.migrador = MigradorBibliotecaService(
+            self.repo, self.downloader, temp_downloads_dir=self._temp_downloads_dir
+        )
         self.player_mgr = GerenciadorPlayerService(
             self.repo,
             self.player,
             self.library_dir,
             emitir_evento=self._emitir,
             auto_delete_provider=lambda: bool(self._config_store.carregar().auto_delete_watched_video),
+            downloader=self.downloader,
+            temp_downloads_dir=self._temp_downloads_dir,
         )
-        self.substituicao_pt = SubstituicaoPtService(self.repo, self.indexer, self.downloader, self.library_dir)
+        self.substituicao_pt = SubstituicaoPtService(
+            self.repo,
+            self.indexer,
+            self.downloader,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
+        self.reconciliador_batch = ReconciliadorBatchLocalService(
+            self.repo,
+            self.downloader,
+            self.post_processor,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
+        self.otimizador = OtimizadorBibliotecaService(
+            self.repo,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
         self._scheduler = AgendadorCiclos(lambda: self.executar_ciclo_scheduler())
         self._ciclo_lock = threading.Lock()
 
@@ -172,9 +216,36 @@ class OrquestradorOmnime:
         self._capas_dir = capas_dir
         self.catalogo.definir_capas_dir(capas_dir)
 
+    @property
+    def temp_downloads_dir(self) -> str:
+        """Retorna a configuracao customizada de pasta temporaria (vazio = irma automatica)."""
+        return self._temp_downloads_dir
+
     def obter_episodio(self, episode_id: str) -> Optional[TrackedEpisode]:
         """Consulta um episodio no repositorio via fachada do orquestrador."""
         return self.repo.obter_episodio(episode_id)
+
+    def obter_obra(self, anilist_id: int) -> Optional[TrackedMedia]:
+        """Consulta uma obra acompanhada no repositorio via fachada do orquestrador."""
+        return self.repo.obter_obra(anilist_id)
+
+    def episodio_esta_em_batch(self, ep: TrackedEpisode) -> bool:
+        """Indica se >= 2 episodios da mesma obra compartilham o torrent_hash de ep."""
+        th = (ep.torrent_hash or "").strip().lower()
+        if not th:
+            return False
+        eps_obra = self.repo.listar_episodios(anilist_id=ep.anilist_id)
+        return sum(1 for item in eps_obra if (item.torrent_hash or "").strip().lower() == th) >= 2
+
+    def reconciliar_batch_local(self, anilist_id: int) -> ResultadoReconciliacaoBatch:
+        """Reconcilia arquivos de Batch locais para uma obra da Watchlist com seguranca."""
+        with self._ciclo_lock:
+            for ep in self.repo.listar_episodios(anilist_id=anilist_id):
+                self.player_mgr.encerrar_player_ativo_se_episodio(ep.episode_id)
+            resultado = self.reconciliador_batch.reconciliar_obra(anilist_id)
+            self._emitir_evento(WatchlistAlterada(anilist_id))
+            self._emitir_evento(LogEmitido(resultado.mensagem))
+            return resultado
 
     def obter_progresso_download(self, ep: TrackedEpisode) -> float:
         """Consulta o progresso de download (0.0 a 1.0) de um episodio."""
@@ -192,9 +263,20 @@ class OrquestradorOmnime:
         """Baixa e faz cache da imagem de capa via porta de metadados."""
         return self.metadata.baixar_capa(anilist_id, cover_url)
 
-    def possui_arquivos_para_migrar(self, antigo_dir: str, novo_dir: str) -> bool:
-        """Indica se ha arquivos na biblioteca antiga pendentes de migracao."""
-        return self.migrador.possui_arquivos_para_migrar(antigo_dir, novo_dir)
+    def possui_arquivos_para_migrar(
+        self,
+        antigo_dir: str,
+        novo_dir: str,
+        antigo_temp_dir: Optional[str] = None,
+        novo_temp_dir: Optional[str] = None,
+    ) -> bool:
+        """Indica se ha arquivos na biblioteca antiga ou temporaria pendentes de migracao."""
+        return self.migrador.possui_arquivos_para_migrar(
+            antigo_dir,
+            novo_dir,
+            antigo_temp_dir=self._temp_downloads_dir if antigo_temp_dir is None else antigo_temp_dir,
+            novo_temp_dir=self._temp_downloads_dir if novo_temp_dir is None else novo_temp_dir,
+        )
 
     def esta_reproduzindo_episodio(self, episode_id: str) -> bool:
         """Indica se o episodio especificado esta em reproducao no player."""
@@ -231,22 +313,60 @@ class OrquestradorOmnime:
         """Atualiza o perfil de qualidade e aliases de um anime acompanhado."""
         return self.catalogo.atualizar_perfil_busca(anilist_id, profile)
 
-    def remover_da_watchlist(self, anilist_id: int) -> bool:
-        return self.catalogo.remover_da_watchlist(anilist_id)
+    def remover_da_watchlist(self, anilist_id: int, remover_torrents_temp: bool = True) -> bool:
+        """Remove a obra da Watchlist e limpa torrents/_temp_downloads exclusivos preservando a Biblioteca."""
+        for ep in self.repo.listar_episodios(anilist_id=anilist_id):
+            self.player_mgr.encerrar_player_ativo_se_episodio(ep.episode_id)
+        return self.catalogo.remover_da_watchlist(anilist_id, remover_torrents_temp=remover_torrents_temp)
 
     def obter_watchlist_dados(self) -> tuple[list[TrackedMedia], dict[int, list[TrackedEpisode]]]:
         obras = self.repo.listar_obras()
         eps = self.repo.listar_episodios_agrupados()
         return obras, eps
 
+    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+        """Atualiza e cria (se necessario) a pasta temporaria de downloads configurada."""
+        self._temp_downloads_dir = str(novo_dir or "").strip()
+        if self.library_dir:
+            try:
+                os.makedirs(
+                    obter_pasta_temp_downloads(
+                        os.path.abspath(self.library_dir),
+                        temp_downloads_dir=self._temp_downloads_dir,
+                    ),
+                    exist_ok=True,
+                )
+            except OSError:
+                pass
+        for s in (
+            self.catalogo,
+            self.pipeline,
+            self.migrador,
+            self.player_mgr,
+            self.substituicao_pt,
+            self.reconciliador_batch,
+            self.otimizador,
+        ):
+            s.definir_temp_downloads_dir(self._temp_downloads_dir)
+
     def definir_library_dir(self, novo_dir: str) -> None:
         novo_abs = os.path.abspath(novo_dir)
         self.library_dir = novo_abs
         try:
-            os.makedirs(obter_pasta_temp_downloads(novo_abs), exist_ok=True)
+            os.makedirs(
+                obter_pasta_temp_downloads(novo_abs, temp_downloads_dir=self._temp_downloads_dir),
+                exist_ok=True,
+            )
         except OSError:
             pass
-        for s in (self.pipeline, self.player_mgr, self.substituicao_pt):
+        for s in (
+            self.catalogo,
+            self.pipeline,
+            self.player_mgr,
+            self.substituicao_pt,
+            self.reconciliador_batch,
+            self.otimizador,
+        ):
             s.definir_library_dir(novo_abs)
 
     def atualizar_adaptadores(
@@ -257,23 +377,61 @@ class OrquestradorOmnime:
     ) -> None:
         if downloader is not None:
             self.downloader = downloader
-            for s in (self.pipeline, self.migrador, self.substituicao_pt):
+            for s in (
+                self.catalogo,
+                self.pipeline,
+                self.migrador,
+                self.substituicao_pt,
+                self.player_mgr,
+                self.reconciliador_batch,
+            ):
                 s.definir_downloader(downloader)
         if post_processor is not None:
             self.post_processor = post_processor
             self.pipeline.definir_post_processor(post_processor)
+            self.reconciliador_batch.definir_post_processor(post_processor)
         if player is not None:
             self.player = player
             self.player_mgr.definir_player(player)
 
-    def migrar_biblioteca(self, novo_library_dir: str) -> ResultadoMigracaoBiblioteca:
+    def migrar_biblioteca(
+        self,
+        novo_library_dir: str,
+        novo_temp_downloads_dir: Optional[str] = None,
+    ) -> ResultadoMigracaoBiblioteca:
         """Verifica espaco livre no destino, migra arquivos por pasta de anime e atualiza biblioteca."""
         with self._ciclo_lock:
-            resultado = self.migrador.migrar_biblioteca(self.library_dir, novo_library_dir)
+            temp_destino = self._temp_downloads_dir if novo_temp_downloads_dir is None else novo_temp_downloads_dir
+            resultado = self.migrador.migrar_biblioteca(
+                self.library_dir,
+                novo_library_dir,
+                antigo_temp_dir=self._temp_downloads_dir,
+                novo_temp_dir=temp_destino,
+            )
             if resultado.has_enough_space and resultado.success:
+                if novo_temp_downloads_dir is not None:
+                    self.definir_temp_downloads_dir(novo_temp_downloads_dir)
                 self.definir_library_dir(novo_library_dir)
                 self._emitir_evento(WatchlistAlterada(None))
                 self._emitir_evento(LogEmitido(resultado.message))
+            return resultado
+
+    def migrar_temp_downloads_legado(self) -> ResultadoMigracaoBiblioteca:
+        """Move a pasta _temp_downloads legada de dentro da Biblioteca para a pasta irma ou configurada."""
+        with self._ciclo_lock:
+            resultado = self.migrador.migrar_temp_downloads_legado(
+                self.library_dir, temp_downloads_dir=self._temp_downloads_dir
+            )
+            self._emitir_evento(LogEmitido(resultado.message))
+            if resultado.moved_files_count > 0:
+                self._emitir_evento(WatchlistAlterada(None))
+            return resultado
+
+    def otimizar_hardlinks_biblioteca(self) -> ResultadoOtimizacaoBiblioteca:
+        """Deduplica copias identicas ORIGINAL_PT para hardlinks NTFS sem alterar arquivos em seeding."""
+        with self._ciclo_lock:
+            resultado = self.otimizador.deduplicar_hardlinks()
+            self._emitir_evento(LogEmitido(resultado.mensagem))
             return resultado
 
     def executar_ciclo_scheduler(self, agora_utc: Optional[datetime] = None) -> dict[str, int]:

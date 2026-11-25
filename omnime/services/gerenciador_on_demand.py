@@ -9,7 +9,9 @@ from ..domain.enums import EpisodeStatus
 from ..domain.formatadores import CARENCIA_POS_EXIBICAO_MINUTOS, episodio_liberado_para_busca
 from ..domain.models import SearchProfile, TrackedEpisode
 from ..logger import app_logger
+from ..ports.downloader_port import DownloaderPort
 from ..ports.repository_port import RepositoryPort
+from .coordenador_batches import CoordenadorBatchesService
 from .inicializacao_episodios import (
     eh_modo_on_demand as _eh_modo_on_demand,
     inicializar_episodios_obra as _inicializar_episodios_obra,
@@ -68,6 +70,7 @@ class GerenciadorOnDemand:
         anilist_id: int,
         repo: RepositoryPort,
         agora_utc: Optional[datetime] = None,
+        downloader: Optional[DownloaderPort] = None,
     ) -> list[TrackedEpisode]:
         """Avanca a janela On Demand ate o limite, sem promover nem fabricar episodios futuros."""
         obra = repo.obter_obra(anilist_id)
@@ -111,6 +114,10 @@ class GerenciadorOnDemand:
             app_logger.info("[ON_DEMAND] Liberando ep. %g ja exibido para %d.", promovido.episode_number, anilist_id)
 
         if deficit <= 0:
+            if downloader is not None and novos:
+                return CoordenadorBatchesService.vincular_novos_on_demand_ao_batch(
+                    repo, downloader, anilist_id, novos
+                )
             return novos
 
         futuros = [
@@ -121,6 +128,10 @@ class GerenciadorOnDemand:
         ]
         nao_futuros = [e for e in eps if e not in futuros]
         if not nao_futuros:
+            if downloader is not None and novos:
+                return CoordenadorBatchesService.vincular_novos_on_demand_ao_batch(
+                    repo, downloader, anilist_id, novos
+                )
             return novos
 
         max_nao_futuro = max(int(e.episode_number) for e in nao_futuros)
@@ -146,4 +157,8 @@ class GerenciadorOnDemand:
             novos.append(novo_ep)
             app_logger.info("[ON_DEMAND] Avancando janela: enfileirado ep. %d para %d.", prox_num, anilist_id)
 
+        if downloader is not None and novos:
+            return CoordenadorBatchesService.vincular_novos_on_demand_ao_batch(
+                repo, downloader, anilist_id, novos
+            )
         return novos

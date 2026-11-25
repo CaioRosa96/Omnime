@@ -1,7 +1,8 @@
-"""Servico de selecao, ranking e resolucao de releases de episodios."""
+"""Servico de selecao, ranking e resolucao de releases de episodios e batches."""
 from __future__ import annotations
 
 from typing import Callable, Mapping, Optional, Sequence
+
 from ..domain.models import ReleaseCandidate, SearchProfile, TrackedMedia
 from ..domain.release_parser import ReleaseParser
 
@@ -36,16 +37,64 @@ class SeletorReleasesService:
         """Gera lista deduplicada de termos ASCII de busca priorizando titulo canonico e aliases curtos."""
         termos: list[str] = []
         vistos: set[str] = set()
-        for idx, bruto in enumerate((canonical_title, *aliases)):
-            termo = (bruto or "").strip()
+
+        def _registrar(valor: str, exigir_ascii: bool) -> None:
+            termo = (valor or "").strip()
             if not termo:
-                continue
-            if idx > 0 and (not termo.isascii() or len(termo) > 80):
-                continue
+                return
+            if exigir_ascii and (not termo.isascii() or len(termo) > 80):
+                return
             chave = termo.lower()
             if chave not in vistos:
                 vistos.add(chave)
                 termos.append(termo)
+
+        for idx, bruto in enumerate((canonical_title, *aliases)):
+            _registrar(bruto, exigir_ascii=idx > 0)
+            num_temp, base = ReleaseParser.extrair_temporada_de_titulo_obra(bruto)
+            if num_temp is not None and base:
+                _registrar(f"{base} S{num_temp:02d}", exigir_ascii=True)
+        return termos
+
+    @classmethod
+    def gerar_termos_busca_episodio(
+        cls,
+        canonical_title: str,
+        aliases: Sequence[str],
+        episode_number: float,
+        season_number: Optional[int] = None,
+    ) -> list[str]:
+        """Gera queries direcionadas para um episodio especifico (ex.: 'Clevatess S02E01', 'Clevatess II 01')."""
+        ep_num = float(episode_number)
+        ep_str = f"{int(ep_num):02d}" if ep_num.is_integer() else f"{ep_num:g}"
+        temp = season_number if season_number is not None else ReleaseParser.extrair_temporada_obra(canonical_title, aliases)
+
+        termos: list[str] = []
+        vistos: set[str] = set()
+
+        def _add(cand_termo: str) -> None:
+            limpo = cand_termo.strip()
+            if not limpo or len(limpo) > 90:
+                return
+            chave = limpo.lower()
+            if chave not in vistos:
+                vistos.add(chave)
+                termos.append(limpo)
+
+        for idx, bruto in enumerate((canonical_title, *aliases)):
+            txt = (bruto or "").strip()
+            if not txt or (idx > 0 and not txt.isascii()):
+                continue
+            num_local, base = ReleaseParser.extrair_temporada_de_titulo_obra(txt)
+            temp_efetiva = num_local or temp
+            if temp_efetiva and temp_efetiva >= 2 and base and base.isascii():
+                _add(f"{base} S{temp_efetiva:02d}E{ep_str}")
+            if len(txt) <= 65:
+                _add(f"{txt} {ep_str}")
+                if not temp_efetiva or temp_efetiva == 1:
+                    _add(f"{txt} S01E{ep_str}")
+            if len(termos) >= 4:
+                break
         return termos
 
     @staticmethod
@@ -77,10 +126,12 @@ class SeletorReleasesService:
         episode_number: float,
         profile: SearchProfile,
     ) -> tuple[Optional[ReleaseCandidate], int]:
-        """Avalia lista de candidatos e retorna o melhor release com sua pontuacao."""
+        """Avalia lista de candidatos de episodio unico (nunca batches) e retorna o melhor."""
         melhor: Optional[ReleaseCandidate] = None
         melhor_score = -1
         for cand in candidatos:
+            if cand.is_batch:
+                continue
             if abs(cand.episode_number - episode_number) >= 0.001:
                 continue
             if not ReleaseParser.corresponde_ao_anime(
@@ -102,9 +153,64 @@ class SeletorReleasesService:
         episode_number: float,
         profile: SearchProfile,
     ) -> Optional[ReleaseCandidate]:
-        """Atalho que retorna o melhor candidato encontrado ou None."""
+        """Atalho que retorna o melhor candidato de episodio unico encontrado ou None."""
         return cls.ranquear_melhor_release(
             candidatos, canonical_title, aliases, episode_number, profile
+        )[0]
+
+    @staticmethod
+    def batch_cobre_episodio(cand: ReleaseCandidate, episode_number: float) -> bool:
+        """Verifica se um ReleaseCandidate batch cobre o numero de episodio desejado."""
+        if not cand.is_batch:
+            return False
+        if cand.episode_start is not None and cand.episode_end is not None:
+            return (cand.episode_start - 0.001) <= episode_number <= (cand.episode_end + 0.001)
+        return True
+
+    @classmethod
+    def ranquear_melhor_batch(
+        cls,
+        candidatos: Sequence[ReleaseCandidate],
+        canonical_title: str,
+        aliases: Sequence[str],
+        profile: SearchProfile,
+        episodios_desejados: Sequence[float] = (),
+    ) -> tuple[Optional[ReleaseCandidate], int]:
+        """Avalia candidatos de temporada/faixa completa (Batch) e retorna o melhor com pontuacao."""
+        melhor: Optional[ReleaseCandidate] = None
+        melhor_score = -1
+        alvos = tuple(float(ep) for ep in episodios_desejados)
+        for cand in candidatos:
+            if not cand.is_batch:
+                continue
+            if alvos and not any(cls.batch_cobre_episodio(cand, ep) for ep in alvos):
+                continue
+            if not ReleaseParser.corresponde_ao_anime(
+                cand.parsed_title, canonical_title, aliases, raw_title=cand.raw_title
+            ):
+                continue
+            score = ReleaseParser.calcular_pontuacao_perfil(cand, profile)
+            if score < 0:
+                continue
+            if alvos and all(cls.batch_cobre_episodio(cand, ep) for ep in alvos):
+                score += 15
+            if score > melhor_score:
+                melhor = cand
+                melhor_score = score
+        return melhor, melhor_score
+
+    @classmethod
+    def selecionar_melhor_batch(
+        cls,
+        candidatos: Sequence[ReleaseCandidate],
+        canonical_title: str,
+        aliases: Sequence[str],
+        profile: SearchProfile,
+        episodios_desejados: Sequence[float] = (),
+    ) -> Optional[ReleaseCandidate]:
+        """Atalho que retorna o melhor candidato Batch compativel ou None."""
+        return cls.ranquear_melhor_batch(
+            candidatos, canonical_title, aliases, profile, episodios_desejados=episodios_desejados
         )[0]
 
     @staticmethod

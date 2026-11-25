@@ -15,6 +15,8 @@ from .caminhos_pipeline import (
     limpar_nome_pos_retraducao,
     pode_modificar_arquivo_biblioteca,
 )
+from .coordenador_batches import CoordenadorBatchesService
+from .resolvedor_arquivos_batch import consultar_arquivo_episodio
 
 
 class RetradutorLegendasService:
@@ -92,7 +94,11 @@ class RetradutorLegendasService:
         if ep.raw_file_path and os.path.isfile(ep.raw_file_path):
             return ep.raw_file_path, False
         if ep.torrent_hash:
-            cand_raw = self._downloader.obter_arquivo_principal(ep.torrent_hash)
+            obra = self._repo.obter_obra(ep.anilist_id)
+            season_num = CoordenadorBatchesService.obter_temporada_obra(self._repo, obra)
+            cand_raw = consultar_arquivo_episodio(
+                self._downloader, ep.torrent_hash, ep.episode_number, season_number=season_num
+            )
             if cand_raw and os.path.isfile(cand_raw):
                 return cand_raw, False
         if caminho_renomeado and os.path.isfile(caminho_renomeado):

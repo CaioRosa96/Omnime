@@ -12,6 +12,7 @@ from ...presentation.profile_options import (
     POLITICAS_RECAP,
     RESOLUCOES_PERFIL,
     construir_perfil_edicao,
+    resolver_preferir_batch_dto,
 )
 from .base_modal import BaseModalToplevel
 from .fabrica_componentes import (
@@ -40,7 +41,7 @@ class ModalPerfilAnime(BaseModalToplevel):
             master,
             titulo=f"Perfil de Busca - {canonical_title}",
             largura=480,
-            altura=555,
+            altura=595,
             redimensionavel=False,
         )
         self._anilist_id = anilist_id
@@ -91,6 +92,19 @@ class ModalPerfilAnime(BaseModalToplevel):
             valor_inicial=", ".join(self._perfil_inicial.custom_aliases),
         )
 
+        self._var_preferir_batch = ctk.BooleanVar(
+            value=resolver_preferir_batch_dto(self._perfil_inicial)
+        )
+        self.sw_preferir_batch = ctk.CTkSwitch(
+            container,
+            text="Preferir pacote de temporada (Batch)",
+            variable=self._var_preferir_batch,
+            font=(fonte, 11),
+            text_color=str(CORES["texto_principal"]),
+            progress_color=str(CORES["destaque_azul"]),
+        )
+        self.sw_preferir_batch.pack(fill="x", padx=14, pady=(8, 4))
+
         self._var_whisper = ctk.BooleanVar(value=self._perfil_inicial.enable_whisper)
         self.chk_whisper = ctk.CTkCheckBox(
             container,
@@ -101,7 +115,7 @@ class ModalPerfilAnime(BaseModalToplevel):
             fg_color=str(CORES["destaque_azul"]),
             hover_color=str(CORES["destaque_azul_hover"]),
         )
-        self.chk_whisper.pack(fill="x", padx=14, pady=(10, 12))
+        self.chk_whisper.pack(fill="x", padx=14, pady=(4, 12))
 
         rodape = ctk.CTkFrame(container, fg_color="transparent")
         rodape.pack(fill="x", side="bottom", padx=14, pady=(4, 14))
@@ -160,6 +174,7 @@ class ModalPerfilAnime(BaseModalToplevel):
             whisper_ativo=bool(self._var_whisper.get()),
             aliases_texto=self.entry_aliases.get(),
             episodio_inicial_texto=self.combo_start_ep.get(),
+            preferir_batch=bool(self._var_preferir_batch.get()),
         )
 
     def _salvar(self) -> None:

@@ -12,10 +12,12 @@ from ..domain.formatadores import (
     episodio_liberado_para_busca,
 )
 from ..domain.models import TrackedEpisode
+from ..ports.downloader_port import DownloaderPort
 from ..ports.player_port import PlayerPort
 from ..ports.repository_port import RepositoryPort
 from .caminhos_pipeline import pode_modificar_arquivo_biblioteca
 from .gerenciador_on_demand import GerenciadorOnDemand
+from .limpeza_downloads import remover_torrent_e_temp_se_exclusivo
 
 
 class GerenciadorPlayerService:
@@ -28,21 +30,33 @@ class GerenciadorPlayerService:
         library_dir: str,
         emitir_evento: Callable[[str, Any], None],
         auto_delete_provider: Optional[Callable[[], bool]] = None,
+        downloader: Optional[DownloaderPort] = None,
+        temp_downloads_dir: Optional[str] = None,
     ) -> None:
         self._repo = repo
         self._player = player
         self._library_dir = library_dir
         self._emitir = emitir_evento
         self._auto_delete_provider = auto_delete_provider or (lambda: False)
+        self._downloader = downloader
+        self._temp_downloads_dir = temp_downloads_dir
         self.active_player_episode_id: Optional[str] = None
 
     def definir_library_dir(self, novo_dir: str) -> None:
         """Atualiza o diretorio base da biblioteca."""
         self._library_dir = novo_dir
 
+    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+        """Atualiza o diretorio customizado de downloads temporarios."""
+        self._temp_downloads_dir = novo_dir
+
     def definir_player(self, player: PlayerPort) -> None:
         """Atualiza a referencia do adaptador do player externo."""
         self._player = player
+
+    def definir_downloader(self, downloader: DownloaderPort) -> None:
+        """Atualiza a referencia do adaptador de downloads para janela On Demand."""
+        self._downloader = downloader
 
     @staticmethod
     def _arquivo_corresponde_ao_episodio(filepath_player: Optional[str], ep: Optional[TrackedEpisode]) -> bool:
@@ -77,7 +91,9 @@ class GerenciadorPlayerService:
         self.active_player_episode_id = episode_id
         if ep.status == EpisodeStatus.PRONTO_PARA_ASSISTIR:
             self._repo.salvar_episodio(ep.com_status(EpisodeStatus.EM_ANDAMENTO))
-        novos = GerenciadorOnDemand.verificar_e_avancar_janela(ep.anilist_id, self._repo)
+        novos = GerenciadorOnDemand.verificar_e_avancar_janela(
+            ep.anilist_id, self._repo, downloader=self._downloader
+        )
         for n in novos:
             self._emitir("episodio_atualizado", n)
         return True
@@ -122,43 +138,60 @@ class GerenciadorPlayerService:
             self.active_player_episode_id = None
 
     def excluir_video_biblioteca(self, ep: TrackedEpisode) -> bool:
-        """Remove o arquivo remuxado da Biblioteca garantindo nao tocar no torrent em seed."""
-        if not ep.processed_file_path:
-            return True
+        """Remove arquivo na Biblioteca e limpa torrent/_temp_downloads se nao compartilhado."""
+        if ep.processed_file_path:
+            pode, motivo = pode_modificar_arquivo_biblioteca(
+                ep.processed_file_path, ep.raw_file_path, self._library_dir, self._temp_downloads_dir
+            )
+            if not pode:
+                self._emitir("log", f"[SEGURANCA] Exclusao bloqueada: {motivo}")
+                return False
 
-        pode, motivo = pode_modificar_arquivo_biblioteca(ep.processed_file_path, ep.raw_file_path, self._library_dir)
-        if not pode:
-            self._emitir("log", f"[SEGURANCA] Exclusao bloqueada: {motivo}")
-            return False
+            self.encerrar_player_ativo_se_episodio(ep.episode_id)
 
-        self.encerrar_player_ativo_se_episodio(ep.episode_id)
+            try:
+                if os.path.isfile(ep.processed_file_path):
+                    os.remove(ep.processed_file_path)
+                    self._emitir("log", f"Arquivo de video excluido: {ep.processed_file_path}")
+            except OSError as exc:
+                self._emitir("log", f"Aviso: Nao foi possivel excluir o video {ep.processed_file_path}: {exc}")
+                return False
 
-        try:
-            if os.path.isfile(ep.processed_file_path):
-                os.remove(ep.processed_file_path)
-                self._emitir("log", f"Arquivo de video excluido: {ep.processed_file_path}")
-            self._repo.limpar_arquivo_processado(ep.episode_id)
-            return True
-        except OSError as exc:
-            self._emitir("log", f"Aviso: Nao foi possivel excluir o video {ep.processed_file_path}: {exc}")
-            return False
+        limpar_raw = False
+        if ep.torrent_hash or ep.raw_file_path:
+            removido_temp, _ = remover_torrent_e_temp_se_exclusivo(
+                self._repo,
+                self._downloader,
+                ep.torrent_hash,
+                ep.raw_file_path,
+                self._library_dir,
+                self._temp_downloads_dir,
+                ignorar_episode_ids=(ep.episode_id,),
+            )
+            limpar_raw = bool(removido_temp)
+
+        if ep.processed_file_path or limpar_raw:
+            self._repo.limpar_arquivo_processado(ep.episode_id, limpar_raw=limpar_raw)
+        return True
 
     def concluir_episodio(self, episode_id: str, excluir_video: bool = False) -> Optional[TrackedEpisode]:
         """Marca o episodio como assistido e exclui com seguranca o video da biblioteca se solicitado."""
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:
             return None
-        removido = self.excluir_video_biblioteca(ep) if (excluir_video and ep.processed_file_path) else False
-        caminho_final = None if (excluir_video and removido) else ep.processed_file_path
+        if excluir_video and (ep.processed_file_path or ep.raw_file_path or ep.torrent_hash):
+            self.excluir_video_biblioteca(ep)
+        ep_atualizado = self._repo.obter_episodio(episode_id) or ep
         novo = replace(
-            ep,
+            ep_atualizado,
             is_watched=True,
             status=EpisodeStatus.ASSISTIDO,
-            processed_file_path=caminho_final,
         )
         self._repo.salvar_episodio(novo)
         self._emitir("episodio_atualizado", novo)
-        novos = GerenciadorOnDemand.verificar_e_avancar_janela(ep.anilist_id, self._repo)
+        novos = GerenciadorOnDemand.verificar_e_avancar_janela(
+            ep.anilist_id, self._repo, downloader=self._downloader
+        )
         for n in novos:
             self._emitir("episodio_atualizado", n)
         return novo
@@ -183,7 +216,9 @@ class GerenciadorPlayerService:
         self._repo.salvar_episodio(novo)
         self._emitir("episodio_atualizado", novo)
         if watched:
-            novos = GerenciadorOnDemand.verificar_e_avancar_janela(ep.anilist_id, self._repo)
+            novos = GerenciadorOnDemand.verificar_e_avancar_janela(
+            ep.anilist_id, self._repo, downloader=self._downloader
+        )
             for n in novos:
                 self._emitir("episodio_atualizado", n)
         return novo

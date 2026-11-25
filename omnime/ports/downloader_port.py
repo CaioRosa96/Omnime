@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional, Protocol, Sequence, runtime_checkable
 
-from ..domain.models import TorrentStatus
+from ..domain.models import TorrentFileEntry, TorrentStatus
 
 
 @runtime_checkable
@@ -25,9 +25,24 @@ class DownloaderPort(Protocol):
         self, torrent_hashes: Sequence[str]
     ) -> dict[str, TorrentStatus]: ...
 
+    def listar_arquivos_torrent(self, torrent_hash: str) -> list[TorrentFileEntry]: ...
+
+    def definir_prioridade_arquivos(
+        self, torrent_hash: str, file_ids: Sequence[int], priority: int
+    ) -> bool: ...
+
     def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]: ...
 
-    def esta_concluido_para_processamento(self, torrent_hash: str) -> bool: ...
+    def obter_arquivo_episodio(
+        self,
+        torrent_hash: str,
+        episode_number: float,
+        season_number: Optional[int] = None,
+    ) -> Optional[str]: ...
+
+    def esta_concluido_para_processamento(
+        self, torrent_hash: str, episode_number: Optional[float] = None
+    ) -> bool: ...
 
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool: ...
 

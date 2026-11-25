@@ -216,13 +216,16 @@ class RepositorioSqlite:
             """, (position_ms, duration_ms, is_watched_val, is_watched_val, is_watched_val, episode_id))
             return cursor.rowcount > 0
 
-    def limpar_arquivo_processado(self, episode_id: str) -> bool:
-        """Remove a referencia ao arquivo processado do episodio apos exclusao do disco."""
+    def limpar_arquivo_processado(self, episode_id: str, limpar_raw: bool = False) -> bool:
+        """Remove referencias do arquivo processado (e opcionalmente bruto/hash) apos exclusao."""
+        sql = (
+            "UPDATE tracked_episodes SET processed_file_path=NULL, raw_file_path=NULL, "
+            "torrent_hash=NULL, updated_at=CURRENT_TIMESTAMP WHERE episode_id=?"
+            if limpar_raw
+            else "UPDATE tracked_episodes SET processed_file_path=NULL, updated_at=CURRENT_TIMESTAMP WHERE episode_id=?"
+        )
         with self._lock, closing(self._get_connection()) as conn, conn:
-            cursor = conn.execute(
-                "UPDATE tracked_episodes SET processed_file_path=NULL, updated_at=CURRENT_TIMESTAMP WHERE episode_id=?",
-                (episode_id,),
-            )
+            cursor = conn.execute(sql, (episode_id,))
             return cursor.rowcount > 0
 
     def checkpoint_wal(self) -> None:

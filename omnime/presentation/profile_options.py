@@ -6,6 +6,7 @@ import re
 from typing import Optional
 
 from ..domain.formatadores import ESTACOES_ANO, obter_estacao_e_ano_atuais
+from ..domain.models import resolver_preferir_batch
 from .contracts import SearchProfileDTO
 
 RESOLUCOES_PERFIL: tuple[str, ...] = ("1080p", "720p", "2160p")
@@ -43,6 +44,17 @@ def parse_inteiro_opcional(texto: str, minimo: Optional[int] = None) -> Optional
     return max(minimo, valor) if minimo is not None else valor
 
 
+def preferir_batch_padrao_por_modo(modo: str) -> bool:
+    """Retorna o valor padrao coerente de preferir_batch conforme o modo de download."""
+    return resolver_preferir_batch(modo, None)
+
+
+def resolver_preferir_batch_dto(profile: Optional[SearchProfileDTO]) -> bool:
+    """Resolve preferir_batch efetivo de um SearchProfileDTO com fallback por modo."""
+    alvo = profile or SearchProfileDTO()
+    return resolver_preferir_batch(alvo.modo_download, alvo.preferir_batch)
+
+
 def construir_perfil_edicao(
     base: Optional[SearchProfileDTO],
     grupos_texto: str,
@@ -53,9 +65,11 @@ def construir_perfil_edicao(
     whisper_ativo: bool,
     aliases_texto: str,
     episodio_inicial_texto: str,
+    preferir_batch: Optional[bool] = None,
 ) -> SearchProfileDTO:
     """Constroi SearchProfileDTO preservando configuracoes de modo do perfil inicial."""
     inicial = base or SearchProfileDTO()
+    pref_batch_final = inicial.preferir_batch if preferir_batch is None else bool(preferir_batch)
     return SearchProfileDTO(
         preferred_groups=parse_lista_csv(grupos_texto),
         resolution=resolucao,
@@ -69,6 +83,7 @@ def construir_perfil_edicao(
         on_demand_janela=inicial.on_demand_janela,
         faixa_inicio=inicial.faixa_inicio,
         faixa_fim=inicial.faixa_fim,
+        preferir_batch=pref_batch_final,
     )
 
 
@@ -79,11 +94,21 @@ def construir_perfil_selecao_download(
     faixa_fim_texto: str,
     resolucao: str,
     codec: str,
+    preferir_batch: Optional[bool] = None,
 ) -> SearchProfileDTO:
     """Constroi SearchProfileDTO para selecao de acompanhamento (On Demand, Faixa ou Padrao)."""
     inicial = base or SearchProfileDTO()
     ini = parse_inteiro_opcional(faixa_inicio_texto, minimo=1) or 1
     fim = parse_inteiro_opcional(faixa_fim_texto)
+    pref_batch_final = (
+        bool(preferir_batch)
+        if preferir_batch is not None
+        else (
+            inicial.preferir_batch
+            if inicial.preferir_batch is not None
+            else preferir_batch_padrao_por_modo(modo)
+        )
+    )
     return SearchProfileDTO(
         preferred_groups=inicial.preferred_groups,
         resolution=resolucao,
@@ -97,6 +122,7 @@ def construir_perfil_selecao_download(
         on_demand_janela=3,
         faixa_inicio=ini,
         faixa_fim=fim,
+        preferir_batch=pref_batch_final,
     )
 
 

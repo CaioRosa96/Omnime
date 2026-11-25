@@ -10,7 +10,7 @@ from ..domain.models import PostProcessRequest, SearchProfile, TrackedEpisode
 from ..logger import app_logger
 from ..ports.post_processor_port import PostProcessorPort
 from ..ports.repository_port import RepositoryPort
-from .caminhos_pipeline import copiar_video_para_biblioteca, sanitizar_nome_pasta
+from .caminhos_pipeline import sanitizar_nome_pasta, vincular_ou_copiar_video_para_biblioteca
 
 
 class ProcessadorLegendasService:
@@ -66,11 +66,14 @@ class ProcessadorLegendasService:
         )
         if res.skipped_already_exists:
             try:
-                destino_copia = copiar_video_para_biblioteca(raw_path, pasta_destino)
-                app_logger.info("[BIBLIOTECA] Legenda ja existente; copiado para %s", destino_copia)
+                destino_copia, usou_hardlink = vincular_ou_copiar_video_para_biblioteca(
+                    raw_path, pasta_destino
+                )
+                acao_log = "hardlink criado em" if usou_hardlink else "copiado para"
+                app_logger.info("[BIBLIOTECA] Legenda ja existente; %s %s", acao_log, destino_copia)
                 return self.salvar_pronto(ep, raw_para_banco, destino_copia, fonte_legenda="ORIGINAL_PT")
             except OSError as exc:
-                app_logger.error("[BIBLIOTECA] Falha ao copiar %s: %s", ep.episode_id, exc)
+                app_logger.error("[BIBLIOTECA] Falha ao vincular/copiar %s: %s", ep.episode_id, exc)
                 return self.marcar_erro_fatal(ep, f"Falha ao copiar arquivo para a biblioteca: {exc}")
 
         if res.success:

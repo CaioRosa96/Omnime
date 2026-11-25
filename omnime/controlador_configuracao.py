@@ -10,16 +10,26 @@ from .contratos_ui import (
     TOOL_TRADUTOR,
     AppConfigDTO,
     InterfaceGraficaPort,
+    LibraryMigrationResultDTO,
+    LibraryOptimizationResultDTO,
     SystemStatusDTO,
 )
 from .detector_ferramentas import resolver_python_venv
 from .infra.system_launcher import SystemLauncher
 from .logger import definir_nivel_log as aplicar_nivel_logger, escolher_diretorio_logs
-from .mapeadores_ui import mapear_resultado_migracao_para_dto
+from .mapeadores_ui import (
+    mapear_resultado_migracao_para_dto,
+    mapear_resultado_otimizacao_para_dto,
+)
 from .orquestrador import OrquestradorOmnime
 from .ports.config_store_port import ConfigStorePort
 from .ports.system_launcher_port import SystemLauncherPort
 from .preferencias_portateis import PreferenciasPortateis
+from .services.caminhos_pipeline import (
+    esta_em_pasta_temp_downloads,
+    obter_pasta_temp_downloads,
+    sanitizar_nome_pasta,
+)
 
 
 class ControladorConfiguracao:
@@ -51,11 +61,26 @@ class ControladorConfiguracao:
             self._log_ui(f"[AVISO] {descricao} ainda nao existe: {pasta}")
 
     def open_episode_folder(self, episode_id: str) -> None:
-        """Abre o diretorio do arquivo processado (ou biblioteca) no explorador do sistema."""
+        """Abre a pasta do episodio na Biblioteca sem nunca abrir _temp_downloads."""
         ep = self._orquestrador.obter_episodio(episode_id)
-        alvo = (ep.processed_file_path or ep.raw_file_path) if ep else None
-        pasta = os.path.dirname(alvo) if alvo else self._orquestrador.library_dir
-        self.abrir_diretorio_sistema(pasta, "Pasta")
+        lib_dir = self._orquestrador.library_dir
+        temp_dir = self._orquestrador.temp_downloads_dir
+        pasta_alvo: Optional[str] = None
+        if (
+            ep is not None
+            and ep.processed_file_path
+            and not esta_em_pasta_temp_downloads(ep.processed_file_path, lib_dir, temp_dir)
+        ):
+            cand_proc = os.path.dirname(ep.processed_file_path)
+            if os.path.isdir(cand_proc):
+                pasta_alvo = cand_proc
+        if pasta_alvo is None and ep is not None:
+            obra = self._orquestrador.obter_obra(ep.anilist_id)
+            if obra is not None:
+                pasta_obra = os.path.join(lib_dir, sanitizar_nome_pasta(obra.canonical_title))
+                if os.path.isdir(pasta_obra):
+                    pasta_alvo = pasta_obra
+        self.abrir_diretorio_sistema(pasta_alvo or lib_dir, "Pasta")
 
     def open_logs_folder(self) -> None:
         """Abre a pasta de logs de auditoria no explorador do sistema."""
@@ -127,6 +152,7 @@ class ControladorConfiguracao:
             auto_delete_watched_video=c.auto_delete_watched_video,
             tradutor_python_path=c.tradutor_python_path,
             dev_mode=c.dev_mode,
+            temp_downloads_dir=c.temp_downloads_dir,
         )
 
     def refresh_system_status(self) -> None:
@@ -143,15 +169,32 @@ class ControladorConfiguracao:
         )
 
     def save_settings(self, config: AppConfigDTO) -> None:
-        """Persiste configuracoes sem expor credenciais, migra biblioteca e recarrega adaptadores."""
+        """Persiste configuracoes sem expor credenciais, migra biblioteca/temp e recarrega adaptadores."""
         pasta_anterior = os.path.abspath(self._orquestrador.library_dir)
         nova_pasta = os.path.abspath(config.library_dir.strip()) if config.library_dir.strip() else pasta_anterior
+        temp_anterior_cfg = self._orquestrador.temp_downloads_dir
+        novo_temp_cfg = str(getattr(config, "temp_downloads_dir", "") or "").strip()
+        temp_ant_efetivo = os.path.abspath(
+            obter_pasta_temp_downloads(pasta_anterior, temp_downloads_dir=temp_anterior_cfg)
+        )
+        temp_novo_efetivo = os.path.abspath(
+            obter_pasta_temp_downloads(nova_pasta, temp_downloads_dir=novo_temp_cfg)
+        )
         mudou_pasta = (
             os.path.normcase(pasta_anterior) != os.path.normcase(nova_pasta)
-            or self._orquestrador.possui_arquivos_para_migrar(pasta_anterior, nova_pasta)
+            or os.path.normcase(temp_ant_efetivo) != os.path.normcase(temp_novo_efetivo)
+            or self._orquestrador.possui_arquivos_para_migrar(
+                pasta_anterior,
+                nova_pasta,
+                antigo_temp_dir=temp_anterior_cfg,
+                novo_temp_dir=novo_temp_cfg,
+            )
         )
 
-        self._config_store.salvar(self._caminho_env, replace(config, library_dir=pasta_anterior))
+        self._config_store.salvar(
+            self._caminho_env,
+            replace(config, library_dir=pasta_anterior, temp_downloads_dir=temp_anterior_cfg),
+        )
         dev_ativo = bool(getattr(config, "dev_mode", False))
         self._view.set_dev_mode(dev_ativo)
         if not dev_ativo:
@@ -161,13 +204,21 @@ class ControladorConfiguracao:
         if mudou_pasta:
             def _migrar() -> None:
                 self._view.update_progress(0, 1, "Verificando espaco e movendo arquivos da Biblioteca...")
-                resultado = self._orquestrador.migrar_biblioteca(nova_pasta)
+                resultado = self._orquestrador.migrar_biblioteca(
+                    nova_pasta, novo_temp_downloads_dir=novo_temp_cfg
+                )
                 if not resultado.has_enough_space or not resultado.success:
-                    self._config_store.salvar(self._caminho_env, replace(config, library_dir=pasta_anterior))
+                    self._config_store.salvar(
+                        self._caminho_env,
+                        replace(config, library_dir=pasta_anterior, temp_downloads_dir=temp_anterior_cfg),
+                    )
                     self._log_ui(f"[AVISO] {resultado.message}")
                     self._view.update_progress(1, 1, "Migracao da Biblioteca interrompida")
                 else:
-                    self._config_store.salvar(self._caminho_env, replace(config, library_dir=nova_pasta))
+                    self._config_store.salvar(
+                        self._caminho_env,
+                        replace(config, library_dir=nova_pasta, temp_downloads_dir=novo_temp_cfg),
+                    )
                     self._view.update_progress(1, 1, "Biblioteca migrada com sucesso")
                 self._view.show_library_migration_notice(mapear_resultado_migracao_para_dto(resultado))
                 self.refresh_system_status()
@@ -175,6 +226,38 @@ class ControladorConfiguracao:
             self._executar_tarefa(_migrar, "migrar biblioteca")
             return
 
+        if os.path.normcase(temp_anterior_cfg) != os.path.normcase(novo_temp_cfg):
+            self._config_store.salvar(
+                self._caminho_env,
+                replace(config, library_dir=nova_pasta, temp_downloads_dir=novo_temp_cfg),
+            )
+        self._orquestrador.definir_temp_downloads_dir(novo_temp_cfg)
         self._orquestrador.definir_library_dir(nova_pasta)
         self._log_ui(f"[INFO] Configuracoes salvas (Biblioteca: {cfg.library_dir}, qBittorrent: {cfg.qb_url}).")
         self._executar_tarefa(self.refresh_system_status, "revalidar integracoes")
+
+    def otimizar_hardlinks_biblioteca(
+        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+    ) -> None:
+        """Executa deduplicacao de hardlinks NTFS em background e entrega o resultado na UI."""
+        def _tarefa() -> None:
+            self._log_ui("[INFO] Verificando copias identicas para deduplicacao por hardlink NTFS...")
+            dto = mapear_resultado_otimizacao_para_dto(self._orquestrador.otimizar_hardlinks_biblioteca())
+            self._log_ui(f"[INFO] {dto.mensagem}")
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(dto))
+
+        self._executar_tarefa(_tarefa, "otimizar hardlinks da biblioteca")
+
+    def migrar_temp_downloads_legado(
+        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+    ) -> None:
+        """Move _temp_downloads legado de dentro da Biblioteca em background e notifica a UI."""
+        def _tarefa() -> None:
+            self._log_ui("[INFO] Verificando _temp_downloads legado dentro da Biblioteca...")
+            dto = mapear_resultado_migracao_para_dto(self._orquestrador.migrar_temp_downloads_legado())
+            self._log_ui(f"[INFO] {dto.message}")
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(dto))
+
+        self._executar_tarefa(_tarefa, "mover temp legado da biblioteca")

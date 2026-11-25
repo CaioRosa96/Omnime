@@ -11,11 +11,13 @@ from omnime.contratos_ui import (
     TOOL_MPCHC,
     AnimeSeasonCardDTO,
     AppConfigDTO,
+    BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     DiagnosticoSistemaDTO,
     EpisodeViewDTO,
     InterfaceGraficaPort,
     LibraryMigrationResultDTO,
+    LibraryOptimizationResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     SystemStatusDTO,
@@ -259,6 +261,30 @@ class MockControladorApp:
     def abrir_url_externa(self, url: str) -> None:
         self._view.log(f"[MOCK] URL externa: {url}")
 
+    def otimizar_hardlinks_biblioteca(
+        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+    ) -> None:
+        dto = LibraryOptimizationResultDTO(mensagem="Otimizacao concluida (simulada).")
+        if callable(ao_concluir):
+            ao_concluir(dto)
+
+    def migrar_temp_downloads_legado(
+        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+    ) -> None:
+        dto = LibraryMigrationResultDTO(
+            True,
+            True,
+            self._config.library_dir,
+            self._config.library_dir,
+            0,
+            0,
+            0,
+            self._config.temp_downloads_dir,
+            "Nenhuma pasta _temp_downloads legada pendente (simulada).",
+        )
+        if callable(ao_concluir):
+            ao_concluir(dto)
+
     def open_logs_folder(self) -> None:
         self._view.log("[INFO] Pasta de logs aberta (simulado).")
 
@@ -337,6 +363,20 @@ class MockControladorApp:
         self._view.log(f"[MOCK] Busca textual por '{query}'...")
         if callable(ao_concluir):
             ao_concluir([c for c in self._season_cards if query.lower() in c.canonical_title.lower()])
+
+    def reconciliar_batch_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+    ) -> None:
+        self._view.log(f"[MOCK] Reconciliando pacote Batch local para anime {anilist_id}...")
+        if callable(ao_concluir):
+            ao_concluir(
+                BatchReconciliationResultDTO(
+                    anilist_id=anilist_id,
+                    mensagem="Reconciliacao de Batch concluida (simulado).",
+                )
+            )
 
     def obter_ferramenta(
         self,

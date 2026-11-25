@@ -21,6 +21,7 @@ class PreferenciasPortateis:
         "QBITTORRENT_USERNAME",
         "OMNIME_AUTO_DELETE_WATCHED",
         "OMNIME_DEV_MODE",
+        "OMNIME_TEMP_DOWNLOADS_DIR",
         "OMNIME_TEMA",
         "tema",
     })

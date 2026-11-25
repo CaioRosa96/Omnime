@@ -10,6 +10,7 @@ from omnime.domain.models import (
     PostProcessResult,
     ReleaseCandidate,
     SeasonCatalogEntry,
+    TorrentFileEntry,
     TorrentStatus,
 )
 
@@ -103,10 +104,28 @@ class FakeDownloader:
     def obter_status_torrents_em_lote(self, torrent_hashes: Sequence[str]) -> dict[str, TorrentStatus]:
         return {h: TorrentStatus(hash=h, progress=0.5) for h in torrent_hashes}
 
+    def listar_arquivos_torrent(self, torrent_hash: str) -> list[TorrentFileEntry]:
+        return []
+
+    def definir_prioridade_arquivos(
+        self, torrent_hash: str, file_ids: Sequence[int], priority: int
+    ) -> bool:
+        return True
+
     def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]:
         return None
 
-    def esta_concluido_para_processamento(self, torrent_hash: str) -> bool:
+    def obter_arquivo_episodio(
+        self,
+        torrent_hash: str,
+        episode_number: float,
+        season_number: Optional[int] = None,
+    ) -> Optional[str]:
+        return None
+
+    def esta_concluido_para_processamento(
+        self, torrent_hash: str, episode_number: Optional[float] = None
+    ) -> bool:
         return False
 
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool:

@@ -12,6 +12,8 @@ from .presentation.mappers import (
     mapear_diagnostico_para_dto,
     mapear_obra_para_dto,
     mapear_resultado_migracao_para_dto,
+    mapear_resultado_otimizacao_para_dto,
+    mapear_resultado_reconciliacao_para_dto,
     montar_watchlist_dtos,
 )
 
@@ -26,5 +28,7 @@ __all__ = [
     "mapear_diagnostico_para_dto",
     "mapear_obra_para_dto",
     "mapear_resultado_migracao_para_dto",
+    "mapear_resultado_otimizacao_para_dto",
+    "mapear_resultado_reconciliacao_para_dto",
     "montar_watchlist_dtos",
 ]

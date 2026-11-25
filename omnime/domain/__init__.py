@@ -16,12 +16,16 @@ from .models import (
     MediaIdentity,
     SearchProfile,
     ReleaseCandidate,
+    ResultadoOtimizacaoBiblioteca,
+    ResultadoReconciliacaoBatch,
+    TorrentFileEntry,
     TrackedEpisode,
     PostProcessRequest,
     PostProcessResult,
     PlayerSessionStatus,
     ResultadoMigracaoBiblioteca,
     normalizar_campos_perfil,
+    resolver_preferir_batch,
 )
 from .release_parser import ReleaseParser
 
@@ -33,6 +37,9 @@ __all__ = [
     "MediaIdentity",
     "SearchProfile",
     "ReleaseCandidate",
+    "ResultadoOtimizacaoBiblioteca",
+    "ResultadoReconciliacaoBatch",
+    "TorrentFileEntry",
     "TrackedEpisode",
     "PostProcessRequest",
     "PostProcessResult",
@@ -49,4 +56,5 @@ __all__ = [
     "obter_estacao_e_ano_atuais",
     "parse_iso_utc",
     "normalizar_campos_perfil",
+    "resolver_preferir_batch",
 ]

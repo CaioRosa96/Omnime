@@ -184,11 +184,12 @@ def test_controlador_migra_biblioteca_preservando_pastas_por_anime_e_emite_aviso
 
     novo_frieren = bib_nova / "Sousou no Frieren" / "Frieren_Ep01.mkv"
     novo_dandadan = bib_nova / "DanDaDan" / "DanDaDan_Ep01.mkv"
-    novo_temp_dandadan = bib_nova / "_temp_downloads" / "DanDaDan" / "DanDaDan_Ep02.mkv.!qB"
+    novo_temp_dandadan = Path(obter_pasta_temp_downloads(str(bib_nova), "DanDaDan")) / "DanDaDan_Ep02.mkv.!qB"
 
     assert novo_frieren.is_file() and not arq_frieren.exists()
     assert novo_dandadan.is_file() and not arq_dandadan.exists()
     assert novo_temp_dandadan.is_file() and not arq_temp_dandadan.exists()
+    assert not (bib_nova / "_temp_downloads").exists()
     assert not pasta_anime1.exists()
 
     assert orq.library_dir == str(bib_nova)
@@ -203,7 +204,7 @@ def test_controlador_migra_biblioteca_preservando_pastas_por_anime_e_emite_aviso
 
     downloader.mover_torrent.assert_called_once_with(
         hash_ativo,
-        str(bib_nova / "_temp_downloads" / "DanDaDan"),
+        str(Path(obter_pasta_temp_downloads(str(bib_nova), "DanDaDan"))),
     )
 
     assert len(view.migration_notices) == 1
@@ -330,11 +331,12 @@ def test_migracao_delega_torrent_em_seed_e_tolera_file_lock_em_temp_downloads(
 
     resultado = orq.migrar_biblioteca(str(bib_nova))
     assert resultado.success is True
+    esperado_temp_frieren = Path(obter_pasta_temp_downloads(str(bib_nova), "Frieren"))
     downloader.mover_torrent.assert_called_once_with(
-        hash_seed, str(bib_nova / "_temp_downloads" / "Frieren")
+        hash_seed, str(esperado_temp_frieren)
     )
     ep_pos = orq.repo.obter_episodio("154587:ep01")
-    assert ep_pos.raw_file_path == str(bib_nova / "_temp_downloads" / "Frieren" / "Frieren_01.mkv")
+    assert ep_pos.raw_file_path == str(esperado_temp_frieren / "Frieren_01.mkv")
     orq.encerrar()
 
 

@@ -10,7 +10,13 @@ from ..domain.enums import EpisodeStatus, FonteLegenda
 from ..domain.models import ReleaseCandidate, SearchProfile, TrackedEpisode
 from ..logger import app_logger
 from ..ports import DownloaderPort, IndexerPort, RepositoryPort
-from .caminhos_pipeline import copiar_video_para_biblioteca, obter_pasta_temp_downloads, sanitizar_nome_pasta
+from .caminhos_pipeline import (
+    obter_pasta_temp_downloads,
+    sanitizar_nome_pasta,
+    vincular_ou_copiar_video_para_biblioteca,
+)
+from .coordenador_batches import CoordenadorBatchesService
+from .resolvedor_arquivos_batch import consultar_arquivo_episodio, consultar_conclusao_episodio
 from .seletor_releases import SeletorReleasesService
 
 _PADRAO_PT = re.compile(r"(?i)\b(pt[-_]?br|portugu[eê]s|legendado|multi[-_]?sub)\b|\[pt[-_]?br\]|\[legendado\]")
@@ -25,15 +31,20 @@ class SubstituicaoPtService:
         indexer: IndexerPort,
         downloader: DownloaderPort,
         library_dir: str,
+        temp_downloads_dir: Optional[str] = None,
     ) -> None:
         self._repo = repo
         self._indexer = indexer
         self._downloader = downloader
         self._library_dir = library_dir
+        self._temp_downloads_dir = temp_downloads_dir
         self._substituicoes_ativas: dict[str, dict[str, Any]] = {}
 
     def definir_library_dir(self, novo_dir: str) -> None:
         self._library_dir = os.path.abspath(novo_dir)
+
+    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+        self._temp_downloads_dir = novo_dir
 
     def definir_downloader(self, downloader: DownloaderPort) -> None:
         self._downloader = downloader
@@ -88,7 +99,9 @@ class SubstituicaoPtService:
 
         obra = self._repo.obter_obra(ep.anilist_id)
         canonical = obra.canonical_title if obra else f"Anime {ep.anilist_id}"
-        pasta_temp = obter_pasta_temp_downloads(self._library_dir, canonical)
+        pasta_temp = obter_pasta_temp_downloads(
+            self._library_dir, canonical, temp_downloads_dir=self._temp_downloads_dir
+        )
         os.makedirs(pasta_temp, exist_ok=True)
 
         info_hash = self._downloader.adicionar_torrent(release.magnet_url, save_path=pasta_temp)
@@ -99,6 +112,7 @@ class SubstituicaoPtService:
 
         self._substituicoes_ativas[episode_id] = {
             "info_hash": info_hash,
+            "hash_anterior": ep.torrent_hash,
             "release": release,
             "arquivo_antigo": ep.processed_file_path,
         }
@@ -107,20 +121,42 @@ class SubstituicaoPtService:
         app_logger.info("[SUBSTITUICAO_PT] Download PT enfileirado para %s (hash=%s).", episode_id, info_hash)
         return ep_atualizado
 
+    def _hash_compartilhado_por_outro_episodio(self, episode_id: str, torrent_hash: str) -> bool:
+        hash_norm = (torrent_hash or "").strip().lower()
+        if not hash_norm:
+            return False
+        todos = self._repo.listar_episodios()
+        if not isinstance(todos, (list, tuple)):
+            return False
+        return any(
+            outro.episode_id != episode_id
+            and outro.torrent_hash
+            and outro.torrent_hash.strip().lower() == hash_norm
+            for outro in todos
+        )
+
     def cancelar_substituicao(self, episode_id: str) -> Optional[TrackedEpisode]:
-        """Cancela o download da versao PT e restaura o episodio original para reproducao."""
+        """Cancela o download da versao PT protegendo torrents compartilhados em Batch."""
         info = self._substituicoes_ativas.pop(episode_id, None)
         if info and info.get("info_hash"):
-            try:
-                self._downloader.remover_torrent(info["info_hash"], apagar_dados=True)
-            except Exception as exc:
-                app_logger.warning("[SUBSTITUICAO_PT] Falha ao remover torrent temporario: %s", exc)
+            alvo_hash = str(info["info_hash"])
+            if not self._hash_compartilhado_por_outro_episodio(episode_id, alvo_hash):
+                try:
+                    self._downloader.remover_torrent(alvo_hash, apagar_dados=True)
+                except Exception as exc:
+                    app_logger.warning("[SUBSTITUICAO_PT] Falha ao remover torrent temporario: %s", exc)
+            else:
+                app_logger.info(
+                    "[SUBSTITUICAO_PT] Preservando torrent compartilhado %s ao cancelar %s.",
+                    alvo_hash, episode_id,
+                )
 
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:
             return None
 
-        ep_restaurado = replace(ep, em_substituicao=False)
+        hash_restaurado = info["hash_anterior"] if (info and "hash_anterior" in info) else ep.torrent_hash
+        ep_restaurado = replace(ep, em_substituicao=False, torrent_hash=hash_restaurado)
         self._repo.salvar_episodio(ep_restaurado)
         app_logger.info("[SUBSTITUICAO_PT] Substituicao cancelada. Episodio %s disponivel novamente.", episode_id)
         return ep_restaurado
@@ -140,16 +176,26 @@ class SubstituicaoPtService:
         pasta_destino = os.path.join(self._library_dir, sanitizar_nome_pasta(canonical))
 
         try:
-            destino_final = copiar_video_para_biblioteca(novo_video_path, pasta_destino)
+            destino_final, usou_hardlink = vincular_ou_copiar_video_para_biblioteca(
+                novo_video_path, pasta_destino
+            )
         except OSError as exc:
-            app_logger.error("[SUBSTITUICAO_PT] Erro ao mover arquivo final: %s", exc)
+            app_logger.error("[SUBSTITUICAO_PT] Erro ao vincular/copiar arquivo final: %s", exc)
             return self.cancelar_substituicao(episode_id)
+
+        estrategia = "hardlink" if usou_hardlink else "copia"
+        app_logger.info(
+            "[SUBSTITUICAO_PT] Arquivo disponibilizado na biblioteca via %s: %s",
+            estrategia,
+            destino_final,
+        )
 
         arquivo_antigo = ep.processed_file_path
         if (
             arquivo_antigo
             and os.path.isfile(arquivo_antigo)
-            and os.path.abspath(arquivo_antigo) != os.path.abspath(destino_final)
+            and os.path.normcase(os.path.abspath(arquivo_antigo))
+            != os.path.normcase(os.path.abspath(destino_final))
         ):
             try:
                 os.remove(arquivo_antigo)
@@ -183,9 +229,15 @@ class SubstituicaoPtService:
             ep_id = ep.episode_id
             dados = self._substituicoes_ativas.get(ep_id)
             info_hash = dados["info_hash"] if dados else ep.torrent_hash
-            if not info_hash or not self._downloader.esta_concluido_para_processamento(info_hash):
+            obra = self._repo.obter_obra(ep.anilist_id)
+            season_num = CoordenadorBatchesService.obter_temporada_obra(self._repo, obra)
+            if not info_hash or not consultar_conclusao_episodio(
+                self._downloader, info_hash, ep.episode_number, season_number=season_num
+            ):
                 continue
-            arquivo_novo = self._downloader.obter_arquivo_principal(info_hash)
+            arquivo_novo = consultar_arquivo_episodio(
+                self._downloader, info_hash, ep.episode_number, season_number=season_num
+            )
             if not arquivo_novo or not os.path.isfile(arquivo_novo):
                 continue
             finalizado = self.finalizar_substituicao(ep_id, arquivo_novo)

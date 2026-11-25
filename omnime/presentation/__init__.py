@@ -9,6 +9,7 @@ from .contracts import (
     TOOL_TRADUTOR,
     AnimeSeasonCardDTO,
     AppConfigDTO,
+    BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     CatalogoControllerPort,
     CicloVidaControllerPort,
@@ -56,6 +57,7 @@ from .mappers import (
     mapear_diagnostico_para_dto,
     mapear_obra_para_dto,
     mapear_resultado_migracao_para_dto,
+    mapear_resultado_reconciliacao_para_dto,
     montar_watchlist_dtos,
 )
 from .profile_options import (
@@ -75,6 +77,8 @@ from .profile_options import (
     parse_inteiro_opcional,
     parse_lista_csv,
     parsear_temporada_selecionada,
+    preferir_batch_padrao_por_modo,
+    resolver_preferir_batch_dto,
 )
 from .season_grid_state import (
     MAPA_DIA_INDICE,
@@ -117,6 +121,7 @@ __all__ = [
     "AnimeCardVM",
     "AnimeSeasonCardDTO",
     "AppConfigDTO",
+    "BatchReconciliationResultDTO",
     "CODECS_PERFIL",
     "CODECS_SELECAO_DOWNLOAD",
     "CacheCleanupResultDTO",
@@ -196,6 +201,7 @@ __all__ = [
     "mapear_diagnostico_para_dto",
     "mapear_obra_para_dto",
     "mapear_resultado_migracao_para_dto",
+    "mapear_resultado_reconciliacao_para_dto",
     "montar_plano_watchlist",
     "montar_watchlist_dtos",
     "obter_cores_badge",
@@ -206,6 +212,8 @@ __all__ = [
     "parse_inteiro_opcional",
     "parse_lista_csv",
     "parsear_temporada_selecionada",
+    "preferir_batch_padrao_por_modo",
     "resolver_chave_tema",
+    "resolver_preferir_batch_dto",
     "selecionar_episodios_exibicao_watchlist",
 ]

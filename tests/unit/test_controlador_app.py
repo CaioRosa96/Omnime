@@ -105,8 +105,11 @@ class FakeDownloader:
     def obter_status_torrent(self, torrent_hash: str) -> Optional[TorrentStatus]: return TorrentStatus(hash=torrent_hash, progress=0.5)
     def obter_status_torrents_em_lote(self, hashes: Any) -> dict[str, TorrentStatus]:
         return {h: TorrentStatus(hash=h, progress=0.5) for h in hashes}
+    def listar_arquivos_torrent(self, torrent_hash: str) -> list[Any]: return []
+    def definir_prioridade_arquivos(self, torrent_hash: str, file_ids: Any, priority: int) -> bool: return True
     def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]: return None
-    def esta_concluido_para_processamento(self, torrent_hash: str) -> bool: return False
+    def obter_arquivo_episodio(self, torrent_hash: str, episode_number: float, season_number: Optional[int] = None) -> Optional[str]: return None
+    def esta_concluido_para_processamento(self, torrent_hash: str, episode_number: Optional[float] = None) -> bool: return False
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool: return True
     def remover_torrent(self, torrent_hash: str, apagar_dados: bool = False) -> bool: return True
 
@@ -440,8 +443,10 @@ def test_env_json_config_store_nao_muta_os_environ_e_definir_library_cria_temp(
     assert "OMNIME_LIBRARY_DIR" not in os.environ
     assert store.carregar().qb_url == "http://127.0.0.1:7777"
 
+    from omnime.services.caminhos_pipeline import obter_pasta_temp_downloads
+
     _, _, orq = _criar_controlador(tmp_path)
     nova_lib = tmp_path / "BibTempDir"
     orq.definir_library_dir(str(nova_lib))
-    assert (nova_lib / "_temp_downloads").is_dir()
+    assert os.path.isdir(obter_pasta_temp_downloads(str(nova_lib)))
     orq.encerrar()

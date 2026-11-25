@@ -14,6 +14,7 @@ from .fabrica_componentes import (
     criar_label_secao,
     criar_switch,
 )
+from .modal_config_armazenamento import PainelArmazenamentoConfig
 from .modal_config_sidecar import GestorAcoesSidecar
 from .modal_config_sobre import montar_aba_sobre
 from .tema import CORES
@@ -82,17 +83,23 @@ class ModalConfiguracoes(BaseModalToplevel):
 
     def _montar_aba_geral(self, aba: Any) -> None:
         """Configuracoes de diretorio final da biblioteca, conclusao e modo desenvolvedor."""
-        criar_label_secao(aba, "Armazenamento e Biblioteca", tamanho=12).pack(
-            fill="x", padx=14, pady=(10, 4)
-        )
-        card_lib = criar_frame_card(aba)
-        card_lib.pack(fill="x", padx=14, pady=4)
-        self.entry_library = criar_campo_caminho(
-            card_lib, "Pasta da Biblioteca Final:", self._initial_config.library_dir, pasta=True, parent_dialog=self
-        )
+        scroll = ctk.CTkScrollableFrame(aba, fg_color="transparent", corner_radius=0)
+        scroll.pack(fill="both", expand=True)
 
-        criar_label_secao(aba, "Regras de Reproducao e Conclusao", tamanho=12).pack(fill="x", padx=14, pady=(12, 4))
-        card_rep = criar_frame_card(aba)
+        self._painel_armazenamento = PainelArmazenamentoConfig(
+            scroll,
+            self,
+            self._initial_config,
+            controller=self._controller,
+        )
+        self.entry_library = self._painel_armazenamento.entry_library
+        self.entry_temp_downloads = self._painel_armazenamento.entry_temp_downloads
+        self.btn_deduplicar_hardlinks = self._painel_armazenamento.btn_deduplicar_hardlinks
+        self.btn_mover_temp_legado = self._painel_armazenamento.btn_mover_temp_legado
+        self.lbl_status_biblioteca = self._painel_armazenamento.lbl_status_biblioteca
+
+        criar_label_secao(scroll, "Regras de Reproducao e Conclusao", tamanho=12).pack(fill="x", padx=14, pady=(10, 4))
+        card_rep = criar_frame_card(scroll)
         card_rep.pack(fill="x", padx=14, pady=4)
         self.chk_auto_delete = criar_switch(
             card_rep, texto="Sempre excluir arquivo de video ao concluir episodio"
@@ -103,9 +110,9 @@ class ModalConfiguracoes(BaseModalToplevel):
             self.chk_auto_delete.deselect()
         self.chk_auto_delete.pack(fill="x", padx=14, pady=(10, 10))
 
-        criar_label_secao(aba, "Avançado e Diagnóstico", tamanho=12).pack(fill="x", padx=14, pady=(12, 4))
-        card_dev = criar_frame_card(aba)
-        card_dev.pack(fill="x", padx=14, pady=4)
+        criar_label_secao(scroll, "Avançado e Diagnóstico", tamanho=12).pack(fill="x", padx=14, pady=(10, 4))
+        card_dev = criar_frame_card(scroll)
+        card_dev.pack(fill="x", padx=14, pady=(4, 10))
         self.chk_dev_mode = criar_switch(
             card_dev, texto="Ativar Modo Desenvolvedor (logs, diagnostico e metadados tecnicos)"
         )
@@ -243,6 +250,7 @@ class ModalConfiguracoes(BaseModalToplevel):
             auto_delete_watched_video=bool(self.chk_auto_delete.get()),
             tradutor_python_path=tradutor_python,
             dev_mode=bool(self.chk_dev_mode.get()),
+            temp_downloads_dir=self.entry_temp_downloads.get().strip(),
         )
 
     def _salvar(self) -> None:

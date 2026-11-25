@@ -5,8 +5,8 @@ from dataclasses import replace
 import threading
 from typing import Callable, Optional
 
-from .contratos_ui import AppConfigDTO, InterfaceGraficaPort, ReleaseCandidateDTO
-from .domain.models import ReleaseCandidate
+from .contratos_ui import AppConfigDTO, EpisodeViewDTO, InterfaceGraficaPort, ReleaseCandidateDTO
+from .domain.models import ReleaseCandidate, TrackedEpisode
 from .mapeadores_ui import (
     converter_episodio_para_dto,
     converter_release_dominio_para_dto,
@@ -46,6 +46,13 @@ class ControladorEpisodios:
         """Sinaliza imediatamente o encerramento do monitoramento do player em background."""
         self._parar_monitor_evento.set()
 
+    def _para_dto(self, ep: TrackedEpisode, download_progress: float = 0.0) -> EpisodeViewDTO:
+        return converter_episodio_para_dto(
+            ep,
+            download_progress=download_progress,
+            em_batch=self._orquestrador.episodio_esta_em_batch(ep),
+        )
+
     def trigger_episode_search(self, episode_id: str, forcar_futuro: bool = False) -> None:
         """Dispara busca manual imediata para um episodio especifico."""
         def _tarefa() -> None:
@@ -54,7 +61,7 @@ class ControladorEpisodios:
                 self._log_ui(f"[AVISO] Episodio {episode_id} nao encontrado.")
                 return
             prog = self._orquestrador.obter_progresso_download(ep)
-            self._view.update_episode_card(converter_episodio_para_dto(ep, download_progress=prog))
+            self._view.update_episode_card(self._para_dto(ep, download_progress=prog))
             prefixo = "[DEV] Busca forcada" if forcar_futuro else "[INFO] Busca manual"
             self._log_ui(f"{prefixo} de {episode_id} -> {ep.status.value}.")
 
@@ -68,7 +75,7 @@ class ControladorEpisodios:
                 self._log_ui(f"[AVISO] Episodio {episode_id} nao encontrado.")
                 return
             prog = self._orquestrador.obter_progresso_download(ep)
-            self._view.update_episode_card(converter_episodio_para_dto(ep, download_progress=prog))
+            self._view.update_episode_card(self._para_dto(ep, download_progress=prog))
             self._log_ui(f"[DEV] Erro resetado para {episode_id} -> {ep.status.value}.")
 
         self._executar_tarefa(_tarefa, "resetar erro de episodio")
@@ -81,7 +88,7 @@ class ControladorEpisodios:
             if ep is None:
                 self._log_ui(f"[AVISO] Episodio {episode_id} nao encontrado.")
                 return
-            self._view.update_episode_card(converter_episodio_para_dto(ep))
+            self._view.update_episode_card(self._para_dto(ep))
             if ep.error_message:
                 self._log_ui(f"[ERRO] Falha ao retraduzir {episode_id}: {ep.error_message}")
             else:
@@ -101,7 +108,7 @@ class ControladorEpisodios:
                     break
                 ep_atual = self._orquestrador.monitorar_sessao_player_ativa()
                 if ep_atual is not None:
-                    self._view.update_episode_card(converter_episodio_para_dto(ep_atual))
+                    self._view.update_episode_card(self._para_dto(ep_atual))
 
         def _tarefa() -> None:
             if not self._orquestrador.reproduzir_episodio(episode_id, from_beginning=from_beginning):
@@ -109,12 +116,12 @@ class ControladorEpisodios:
                 return
             ep = self._orquestrador.obter_episodio(episode_id)
             if ep is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep))
+                self._view.update_episode_card(self._para_dto(ep))
             self._log_ui(f"[INFO] Reproduzindo {episode_id} no MPC-HC...")
             if not self._assincrono:
                 ep_pos = self._orquestrador.monitorar_sessao_player_ativa()
                 if ep_pos is not None:
-                    self._view.update_episode_card(converter_episodio_para_dto(ep_pos))
+                    self._view.update_episode_card(self._para_dto(ep_pos))
             else:
                 threading.Thread(target=_monitorar, name=f"OmnimePlayer-{episode_id}", daemon=True).start()
 
@@ -125,7 +132,7 @@ class ControladorEpisodios:
         def _tarefa() -> None:
             ep = self._orquestrador.alternar_episodio_assistido(episode_id, watched)
             if ep is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep))
+                self._view.update_episode_card(self._para_dto(ep))
                 self._log_ui(f"[INFO] {episode_id} marcado como {'assistido' if watched else 'nao assistido'}.")
 
         self._executar_tarefa(_tarefa, "alternar episodio assistido")
@@ -144,7 +151,7 @@ class ControladorEpisodios:
                     )
             ep_concluido = self._orquestrador.concluir_episodio(episode_id, excluir_video=excluir_video)
             if ep_concluido is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep_concluido))
+                self._view.update_episode_card(self._para_dto(ep_concluido))
                 self._log_ui(f"[INFO] Episodio {episode_id} concluido com sucesso.")
 
         self._executar_tarefa(_tarefa, "concluir episodio")
@@ -160,7 +167,7 @@ class ControladorEpisodios:
             candidato, erro = self._orquestrador.buscar_release_pt(episode_id)
             ep = self._orquestrador.obter_episodio(episode_id)
             if ep is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep))
+                self._view.update_episode_card(self._para_dto(ep))
             if ao_concluir:
                 candidato_dto = (
                     converter_release_dominio_para_dto(candidato)
@@ -181,7 +188,7 @@ class ControladorEpisodios:
             self._log_ui(f"[INFO] Iniciando substituicao PT de {episode_id}: {candidato_dom.raw_title}")
             ep = self._orquestrador.iniciar_substituicao_pt(episode_id, candidato_dom)
             if ep is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep))
+                self._view.update_episode_card(self._para_dto(ep))
 
         self._executar_tarefa(_tarefa, f"iniciar substituicao {episode_id}")
 
@@ -191,6 +198,6 @@ class ControladorEpisodios:
             self._log_ui(f"[INFO] Cancelando substituicao PT de {episode_id}...")
             ep = self._orquestrador.cancelar_substituicao_pt(episode_id)
             if ep is not None:
-                self._view.update_episode_card(converter_episodio_para_dto(ep))
+                self._view.update_episode_card(self._para_dto(ep))
 
         self._executar_tarefa(_tarefa, f"cancelar substituicao {episode_id}")

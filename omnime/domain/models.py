@@ -16,10 +16,12 @@ def normalizar_campos_perfil(
     on_demand_janela: int | str = 3,
     faixa_inicio: int | str = 1,
     faixa_fim: Optional[int | str] = None,
+    preferir_batch: Optional[bool] = None,
 ) -> dict[str, Any]:
     """Normaliza e sanitiza campos de SearchProfile e SearchProfileDTO."""
     modo = str(modo_download.value if hasattr(modo_download, "value") else modo_download or "PADRAO")
     fim_val = int(faixa_fim) if faixa_fim is not None else None
+    batch_val = bool(preferir_batch) if preferir_batch is not None else None
     return {
         "preferred_groups": tuple(preferred_groups),
         "custom_aliases": tuple(custom_aliases),
@@ -28,7 +30,16 @@ def normalizar_campos_perfil(
         "on_demand_janela": max(1, int(on_demand_janela or 3)),
         "faixa_inicio": max(1, int(faixa_inicio or 1)),
         "faixa_fim": fim_val,
+        "preferir_batch": batch_val,
     }
+
+
+def resolver_preferir_batch(modo_download: Any, preferir_batch: Optional[bool]) -> bool:
+    """Resolve a preferencia efetiva por batch aplicando default coerente por modo quando None."""
+    if preferir_batch is not None:
+        return bool(preferir_batch)
+    modo_str = str(modo_download.value if hasattr(modo_download, "value") else modo_download or "PADRAO")
+    return modo_str.strip().upper() in ("PADRAO", "FAIXA")
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +73,7 @@ class SearchProfile:
     on_demand_janela: int = 3
     faixa_inicio: int = 1
     faixa_fim: Optional[int] = None
+    preferir_batch: Optional[bool] = None
 
     def __post_init__(self) -> None:
         norm = normalizar_campos_perfil(
@@ -72,6 +84,7 @@ class SearchProfile:
             on_demand_janela=self.on_demand_janela,
             faixa_inicio=self.faixa_inicio,
             faixa_fim=self.faixa_fim,
+            preferir_batch=self.preferir_batch,
         )
         for campo, val in norm.items():
             object.__setattr__(self, campo, val)
@@ -91,6 +104,7 @@ class SearchProfile:
             "on_demand_janela": int(self.on_demand_janela),
             "faixa_inicio": int(self.faixa_inicio),
             "faixa_fim": int(self.faixa_fim) if self.faixa_fim is not None else None,
+            "preferir_batch": self.preferir_batch,
         }
 
     @classmethod
@@ -101,6 +115,9 @@ class SearchProfile:
             recap = RecapPolicy(recap_str)
         except ValueError:
             recap = RecapPolicy.IGNORAR
+
+        pref_batch_raw = raw.get("preferir_batch")
+        pref_batch = bool(pref_batch_raw) if pref_batch_raw is not None else None
 
         return cls(
             preferred_groups=tuple(raw.get("preferred_groups") or ("SubsPlease", "Erai-raws")),
@@ -115,6 +132,7 @@ class SearchProfile:
             on_demand_janela=int(raw.get("on_demand_janela", 3) or 3),
             faixa_inicio=int(raw.get("faixa_inicio", 1) or 1),
             faixa_fim=int(raw["faixa_fim"]) if raw.get("faixa_fim") is not None else None,
+            preferir_batch=pref_batch,
         )
 
 
@@ -133,6 +151,13 @@ class ReleaseCandidate:
     torrent_hash: str
     pub_date_utc: str
     size_bytes: int = 0
+    is_batch: bool = False
+    episode_start: Optional[float] = None
+    episode_end: Optional[float] = None
+    season_number: Optional[int] = None
+    has_multi_sub: bool = False
+    has_pt_sub: bool = False
+    is_english_dub_only: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -265,7 +290,10 @@ class ResultadoMigracaoBiblioteca:
 
 
 from .catalog_models import (  # noqa: E402
+    ResultadoOtimizacaoBiblioteca as ResultadoOtimizacaoBiblioteca,
+    ResultadoReconciliacaoBatch as ResultadoReconciliacaoBatch,
     SeasonCatalogEntry as SeasonCatalogEntry,
+    TorrentFileEntry as TorrentFileEntry,
     TorrentStatus as TorrentStatus,
     TrackedMedia as TrackedMedia,
 )

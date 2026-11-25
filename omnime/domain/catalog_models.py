@@ -9,6 +9,55 @@ from .models import SearchProfile
 
 
 @dataclass(frozen=True, slots=True)
+class TorrentFileEntry:
+    """Entrada imutavel de arquivo individual pertencente a um torrent."""
+
+    index: int
+    relative_path: str
+    full_path: str
+    size_bytes: int
+    progress: float = 0.0
+    priority: int = 1
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "index", int(self.index))
+        object.__setattr__(self, "relative_path", str(self.relative_path or ""))
+        object.__setattr__(self, "full_path", str(self.full_path or ""))
+        object.__setattr__(self, "size_bytes", max(0, int(self.size_bytes or 0)))
+        prog = max(0.0, min(1.0, float(self.progress or 0.0)))
+        object.__setattr__(self, "progress", prog)
+        object.__setattr__(self, "priority", int(self.priority if self.priority is not None else 1))
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoReconciliacaoBatch:
+    """Resultado imutavel da reconciliacao local de pacotes de temporada (Batches)."""
+
+    anilist_id: int
+    arquivos_mapeados: int = 0
+    episodios_corrigidos: int = 0
+    episodios_atualizados_pt: int = 0
+    episodios_vinculados: int = 0
+    mensagem: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoOtimizacaoBiblioteca:
+    """Resultado imutavel da deduplicacao NTFS via hardlinks na Biblioteca."""
+
+    arquivos_verificados: int = 0
+    hardlinks_criados: int = 0
+    bytes_economizados: int = 0
+    ja_hardlinks: int = 0
+    ignorados_diferentes: int = 0
+    erros: tuple[str, ...] = ()
+    mensagem: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "erros", tuple(self.erros))
+
+
+@dataclass(frozen=True, slots=True)
 class TorrentStatus:
     """Snapshot imutavel do estado e progresso de um torrent."""
 
