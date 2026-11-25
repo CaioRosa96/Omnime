@@ -60,6 +60,7 @@ class BlocoAnimeWatchlist(tk.Frame):
         self._modo_dev = bool(modo_desenvolvedor)
         self._cards_por_id: dict[str, CardEpisodio] = {}
         self._ids_visiveis_ordem: list[str] = []
+        self._ultimo_wrap_titulo: int = 360
         self._construir_cabecalho()
 
     def _formatar_texto_perfil(self, anime: TrackedAnimeDTO) -> str:
@@ -75,27 +76,20 @@ class BlocoAnimeWatchlist(tk.Frame):
         self._cabecalho = tk.Frame(self, bg=bg_card, bd=0, highlightthickness=0)
         self._cabecalho.pack(fill="x", padx=12, pady=(10, 6))
 
-        self.lbl_titulo = LabelLeve(
-            self._cabecalho,
-            text=self._anime.canonical_title,
-            font=(fonte, 14, "bold"),
-            fg_color=bg_card,
-            text_color=str(CORES["texto_principal"]),
-            anchor="w",
-        )
-        self.lbl_titulo.pack(side="left", fill="x", expand=True)
+        self._acoes_cabecalho = tk.Frame(self._cabecalho, bg=bg_card, bd=0, highlightthickness=0)
+        self._acoes_cabecalho.pack(side="right", padx=(8, 0), anchor="n")
 
         self.lbl_perfil = LabelLeve(
-            self._cabecalho,
+            self._acoes_cabecalho,
             text=self._formatar_texto_perfil(self._anime),
             font=("Consolas", 10),
             fg_color=bg_card,
             text_color=str(CORES["texto_secundario"]),
         )
-        self.lbl_perfil.pack(side="left", padx=(6, 10))
+        self.lbl_perfil.pack(side="left", padx=(0, 8))
 
         self.btn_remover = BotaoLeve(
-            self._cabecalho,
+            self._acoes_cabecalho,
             text="Remover",
             command=lambda: self._on_remove_anime and self._on_remove_anime(self._anime),
             fg_color=str(CORES["destaque_vermelho"]),
@@ -109,7 +103,7 @@ class BlocoAnimeWatchlist(tk.Frame):
         self.btn_remover.pack(side="right", padx=(4, 0))
 
         self.btn_editar = BotaoLeve(
-            self._cabecalho,
+            self._acoes_cabecalho,
             text="Editar Perfil",
             command=lambda: self._on_edit_profile and self._on_edit_profile(self._anime),
             fg_color=str(CORES["bg_card_hover"]),
@@ -123,8 +117,23 @@ class BlocoAnimeWatchlist(tk.Frame):
         )
         self.btn_editar.pack(side="right", padx=4)
 
+        self.btn_reconciliar = BotaoLeve(
+            self._acoes_cabecalho,
+            text="Reconciliar Batch",
+            command=self._acionar_reconciliacao_batch,
+            fg_color=str(CORES["bg_card_hover"]),
+            hover_color=str(CORES["destaque_azul"]),
+            text_color=str(CORES["texto_principal"]),
+            border_color=str(CORES["borda_card"]),
+            border_width=int(CORES["borda_largura"]),
+            font=(fonte, 11),
+            padx=10,
+            pady=2,
+        )
+        self.btn_reconciliar.pack(side="right", padx=4)
+
         self.btn_expandir = BotaoLeve(
-            self._cabecalho,
+            self._acoes_cabecalho,
             text="Ver todos",
             command=lambda: self._on_toggle_expand and self._on_toggle_expand(self._anime.anilist_id),
             fg_color=str(CORES["bg_card_hover"]),
@@ -137,6 +146,19 @@ class BlocoAnimeWatchlist(tk.Frame):
             pady=2,
         )
 
+        self.lbl_titulo = LabelLeve(
+            self._cabecalho,
+            text=self._anime.canonical_title,
+            font=(fonte, 14, "bold"),
+            fg_color=bg_card,
+            text_color=str(CORES["texto_principal"]),
+            anchor="w",
+            justify="left",
+            wraplength=self._ultimo_wrap_titulo,
+        )
+        self.lbl_titulo.pack(side="left", fill="x", expand=True)
+        self._cabecalho.bind("<Configure>", self._ao_redimensionar_cabecalho)
+
         self.lbl_sem_episodios = LabelLeve(
             self,
             text="Nenhum episodio rastreado ainda para este titulo.",
@@ -145,6 +167,46 @@ class BlocoAnimeWatchlist(tk.Frame):
             text_color=str(CORES["texto_escuro"]),
             anchor="w",
         )
+        self.lbl_feedback_batch = LabelLeve(
+            self,
+            text="",
+            font=(fonte, 10),
+            fg_color=bg_card,
+            text_color=str(CORES["texto_secundario"]),
+            anchor="w",
+        )
+
+    def _acionar_reconciliacao_batch(self) -> None:
+        """Aciona reconciliacao local de Batch da obra exibindo feedback inline."""
+        reconciliar = getattr(self._controller, "reconciliar_batch_obra", None)
+        if not callable(reconciliar):
+            return
+        self.btn_reconciliar.configure(text="Reconciliando...", state="disabled")
+        self.lbl_feedback_batch.configure(text="Verificando arquivos locais do pacote Batch...")
+        if self.lbl_feedback_batch.winfo_manager() != "pack":
+            self.lbl_feedback_batch.pack(fill="x", padx=12, pady=(0, 6), after=self._cabecalho)
+
+        def _ao_concluir(res: Any) -> None:
+            if not self.winfo_exists():
+                return
+            self.btn_reconciliar.configure(text="Reconciliar Batch", state="normal")
+            msg = getattr(res, "mensagem", None) or "Reconciliacao concluida."
+            self.lbl_feedback_batch.configure(text=str(msg))
+
+        reconciliar(self._anime.anilist_id, _ao_concluir)
+
+    def _ao_redimensionar_cabecalho(self, event: Any) -> None:
+        self._atualizar_wrap_titulo(getattr(event, "width", None))
+
+    def _atualizar_wrap_titulo(self, largura_cabecalho: Optional[int] = None) -> None:
+        largura = int(largura_cabecalho) if largura_cabecalho is not None else int(self._cabecalho.winfo_width())
+        if largura <= 1:
+            return
+        largura_acoes = int(self._acoes_cabecalho.winfo_reqwidth())
+        novo_wrap = max(140, largura - largura_acoes - 20)
+        if abs(novo_wrap - self._ultimo_wrap_titulo) >= 4:
+            self._ultimo_wrap_titulo = novo_wrap
+            self.lbl_titulo.configure(wraplength=novo_wrap)
 
     def atualizar_cabecalho(
         self,
@@ -165,6 +227,7 @@ class BlocoAnimeWatchlist(tk.Frame):
                 self.btn_expandir.pack(side="right", padx=4)
         elif self.btn_expandir.winfo_manager() == "pack":
             self.btn_expandir.pack_forget()
+        self._atualizar_wrap_titulo()
 
     def contar_cards_faltantes(self, episodios: tuple[EpisodeViewDTO, ...]) -> int:
         """Retorna quantos episodios da lista ainda nao possuem widget instanciado."""
@@ -274,6 +337,7 @@ class BlocoAnimeWatchlist(tk.Frame):
         """Atualiza metadados do cabecalho e propaga Modo Desenvolvedor para os cards."""
         self._modo_dev = bool(ativo)
         self.lbl_perfil.configure(text=self._formatar_texto_perfil(self._anime))
+        self._atualizar_wrap_titulo()
         for card in self._cards_por_id.values():
             card.definir_modo_desenvolvedor(self._modo_dev)
 
@@ -290,9 +354,11 @@ class BlocoAnimeWatchlist(tk.Frame):
             highlightthickness=borda_larg,
         )
         self._cabecalho.configure(bg=bg_card)
+        self._acoes_cabecalho.configure(bg=bg_card)
         self.lbl_titulo.configure(font=(fonte, 14, "bold"), fg_color=bg_card, text_color=str(cores["texto_principal"]))
         self.lbl_perfil.configure(fg_color=bg_card, text_color=str(cores["texto_secundario"]))
         self.lbl_sem_episodios.configure(font=(fonte, 11), fg_color=bg_card, text_color=str(cores["texto_escuro"]))
+        self.lbl_feedback_batch.configure(font=(fonte, 10), fg_color=bg_card, text_color=str(cores["texto_secundario"]))
         self.btn_remover.configure(
             fg_color=str(cores["destaque_vermelho"]),
             hover_color=str(cores["destaque_vermelho_hover"]),
@@ -308,6 +374,7 @@ class BlocoAnimeWatchlist(tk.Frame):
             "font": (fonte, 11),
         }
         self.btn_editar.configure(**estilo_sec)
+        self.btn_reconciliar.configure(**estilo_sec)
         self.btn_expandir.configure(**estilo_sec)
         for card in self._cards_por_id.values():
             card.aplicar_tema(cores)
