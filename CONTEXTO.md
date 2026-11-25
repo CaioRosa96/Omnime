@@ -64,15 +64,20 @@ O horario de exibicao na TV japonesa (`JST Broadcast`) nao coincide com a dispon
   - Grupos de release priorizados (ex.: `SubsPlease`, `Erai-raws`, `Judas`);
   - Resolucao alvo (`1080p`, `720p`);
   - Codec de video (`x264`, `x265`/`HEVC`);
-  - Verificacao de episodio ja baixado (idempotencia por hash/episodio) para impedir downloads duplicados.
+  - Preferencia opcional por pacotes de temporada (`preferir_batch`, com padrao coerente por modo: ativo em `PADRAO`/`FAIXA` e sob escolha em `ON_DEMAND`), priorizacao de releases `PT-BR`/`Multi-Sub` sobre `English-Sub`/`English Dub`, validacao de temporada (`S02` vs `S01` e `S01-S02`) e fallback com queries direcionadas por episodio (`S02E01`);
+  - Verificacao de episodio ja baixado e reuso de pacotes Batch ativos/concluidos (com cache intra-ciclo de buscas no Nyaa) para impedir downloads e requisicoes duplicadas.
 
-### 3.4 Download e protecao de arquivos em Seed
+### 3.4 Download, Batches Seletivos e protecao de arquivos em Seed
 
 - **Decisao consolidada:** Abstrair o cliente de torrent pela porta `DownloaderPort`, utilizando o **qBittorrent via WebUI API** (`qbittorrent-api`) como implementacao padrao. Nao embutir `libtorrent` no processo Python.
-- **Cuidado operacional critico (File Lock em Seeding):**
+- **Suporte a Pacotes de Temporada (Batches) e Prioridade Seletiva (`ON_DEMAND` / `FAIXA`):**
+  - `DownloaderPort` e `QBittorrentAdapter` expoem inspecao granular de arquivos (`listar_arquivos_torrent -> list[TorrentFileEntry]`), controle de prioridade (`definir_prioridade_arquivos` via `torrents_file_priority`), resolucao deterministica por episodio (`obter_arquivo_episodio` via `ResolvedorArquivosBatchService`, ignorando extras/OP/ED/OVA e sem fallback inseguro para o maior arquivo em batches) e validacao de conclusao individual (`esta_concluido_para_processamento(hash, episode_number)`).
+  - Nos modos `ON_DEMAND` e `FAIXA`, apenas os arquivos da janela/faixa ativa recebem prioridade `1` (demais arquivos nao concluidos recebem `0`), liberando prioridade `1` nos proximos arquivos do mesmo `torrent_hash` conforme `GerenciadorOnDemand.verificar_e_avancar_janela()` avanca.
+  - Torrents com `torrent_hash` compartilhado entre multiplos episodios sao protegidos contra remocao acidental ao cancelar substituicoes individuais, e o utilitario `ReconciliadorBatchLocalService` ("Reconciliar Batch" na Watchlist) reconcilia pastas locais em `_temp_downloads/<anime>/` corrigindo vinculos trocados e atualizando versoes `TDL` para `ORIGINAL_PT` sem modificar arquivos em seeding.
+- **Cuidado operacional critico (File Lock em Seeding e Hardlink NTFS):**
   - Enquanto o torrent estiver ativo em *seeding* no qBittorrent, o sistema operacional mantem handles abertos no arquivo `.mkv` original.
   - O Omnime somente deve disparar o pos-processamento quando o estado do torrent confirmar 100% de conclusao de disco (`progress == 1.0` e estado em `uploading`, `stalledUP`, `queuedUP` ou `pausedUP`).
-  - O arquivo original na pasta de downloads do qBittorrent **nunca deve ser sobrescrito ou excluido** pelo pos-processador enquanto estiver em seed. O arquivo final traduzido deve ser gerado com sufixo (`<nome>_PT-BR.mkv`) diretamente no diretorio final da biblioteca de midia do usuario (`--output-dir`).
+  - O arquivo original na pasta de downloads do qBittorrent **nunca deve ser sobrescrito ou excluido** pelo pos-processador enquanto estiver em seed. Para releases que ja possuem legenda PT-BR nativa (`ORIGINAL_PT`), `vincular_ou_copiar_video_para_biblioteca` cria um **hardlink NTFS atomico** na pasta final da biblioteca (com fallback automatico para `shutil.copy2` quando em volumes/filesystems distintos), consumindo 0 bytes extras, mantendo compatibilidade total com acesso local via SMB/celular e deduplicando inodes na `MigradorBibliotecaService`. Para releases traduzidos (`TDL`), o arquivo final deve ser gerado com sufixo (`<nome>_PT-BR.mkv`) diretamente no diretorio final da biblioteca (`--output-dir`).
 
 ### 3.5 Check-in de informacoes (recaps, delays e contagem de episodios)
 
@@ -168,9 +173,9 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
 ### 6.2 Fluxo Ponta a Ponta Automatizado
 1. O `QBittorrentAdapter` detecta que o download do arquivo `.mkv` terminou (`progress == 1.0` e estado em seed).
 2. O Omnime invoca o `TradutorLegendas26` em modo `--headless` (com `--skip-if-target-exists`, `--output-dir` apontando para a Biblioteca do usuario, `--anime-title` e `--anilist-id`).
-3. **Cenario A (Ja possui legenda no idioma de destino, exit code `2`):** O Omnime vincula/copia o arquivo para a biblioteca final e marca o episodio como `Pronto para Assistir`.
+3. **Cenario A (Ja possui legenda no idioma de destino, exit code `2`):** O Omnime vincula/copia o arquivo da pasta temporaria irma (`<nome_biblioteca>_temp_downloads` ou `OMNIME_TEMP_DOWNLOADS_DIR`, com suporte retroativo ao `_temp_downloads` legado) para a biblioteca final via hardlink NTFS atomico (com fallback para copia entre volumes) e marca o episodio como `Pronto para Assistir`. Copias antigas identicas podem ser deduplicadas sob demanda via `OtimizadorBibliotecaService` em Config -> Geral.
 4. **Cenario B (Traducao executada com sucesso, exit code `0`):** O `TradutorLegendas26` gera o `.mkv` remuxado na pasta da biblioteca, retorna o JSON estruturado no `stdout` e o Omnime registra `processed_file_path` no SQLite marcando como `Pronto para Assistir`.
-5. **Reproducao:** O usuario clica em `Assistir` no card do Omnime; o `MpcHcAdapter` abre o video no `mpc-hc64.exe`, acompanha o tempo assistido e salva onde parou ou marca como `Assistido`.
+5. **Reproducao e Limpeza:** O usuario clica em `Assistir` no card do Omnime; o `MpcHcAdapter` abre o video no `mpc-hc64.exe`, acompanha o tempo assistido e salva onde parou ou marca como `Assistido`. Ao excluir um episodio concluido ou remover uma obra da Watchlist, torrents no qBittorrent e arquivos temporarios exclusivos sao removidos preservando batches compartilhados, enquanto o botao `Pasta` abre exclusivamente a Biblioteca.
 
 ---
 
