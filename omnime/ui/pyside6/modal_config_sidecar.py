@@ -23,10 +23,11 @@ from ...contratos_ui import (
     ControladorViewPort,
     ToolActionResultDTO,
 )
+from ...versao import InfoVersao
 from .seguranca_qt import widget_qt_valido
 
-_URL_MPCHC_RELEASES = "https://github.com/clsid2/mpc-hc/releases"
-_URL_TRADUTOR_REPO = "https://github.com/CaioRosa96/TradutorLegendas26"
+_URL_MPCHC_RELEASES = InfoVersao.URL_MPCHC_RELEASES
+_URL_TRADUTOR_REPO = InfoVersao.URL_TRADUTOR_REPO
 
 
 class GestorAcoesSidecarQt:

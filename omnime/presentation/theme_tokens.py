@@ -128,6 +128,8 @@ TEMAS: dict[str, dict[str, str | int]] = {
     },
 }
 
+CHAVES_TEMAS_VALIDOS: frozenset[str] = frozenset(TEMAS.keys())
+
 _STATUS_BADGE_MAP: dict[str, tuple[str, str]] = {
     "AGUARDANDO": ("badge_aguardando_bg", "badge_aguardando_txt"),
     "AGUARDANDO_EXIBICAO": ("badge_aguardando_bg", "badge_aguardando_txt"),

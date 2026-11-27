@@ -53,7 +53,6 @@ def gerar_qss_tema(nome_tema: str) -> tuple[str, dict[str, str | int]]:
         background-color: {bg_jan};
         color: {txt_pri};
         font-family: "{fonte}";
-        font-size: 12px;
     }}
     QWidget#CentralRoot, QWidget#ScrollContent {{
         background-color: {bg_jan};
@@ -246,7 +245,7 @@ def gerar_qss_tema(nome_tema: str) -> tuple[str, dict[str, str | int]]:
         padding: 4px 10px;
         font-weight: bold;
     }}
-    QLineEdit, QComboBox {{
+    QLineEdit {{
         background-color: {combo_bg};
         color: {txt_pri};
         border: {borda}px solid {borda_cor};
@@ -254,6 +253,14 @@ def gerar_qss_tema(nome_tema: str) -> tuple[str, dict[str, str | int]]:
         padding: 4px 8px;
         font-family: "{fonte}";
         font-size: 11px;
+    }}
+    QComboBox {{
+        background-color: {combo_bg};
+        color: {txt_pri};
+        border: {borda}px solid {borda_cor};
+        border-radius: {raio}px;
+        padding: 4px 8px;
+        font-family: "{fonte}";
     }}
     QComboBox QAbstractItemView {{
         background-color: {bg_side};

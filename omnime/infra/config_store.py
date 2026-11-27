@@ -16,6 +16,7 @@ from ..presentation.shortcuts import (
     mesclar_atalhos_personalizados,
     serializar_atalhos_json,
 )
+from ..presentation.theme_tokens import CHAVES_TEMAS_VALIDOS
 from .paths import (
     obter_capas_dir_padrao,
     obter_db_path_padrao,
@@ -281,7 +282,7 @@ class EnvJsonConfigStore(ConfigStorePort):
 
     def salvar_tema(self, tema: str) -> None:
         """Persiste o tema escolhido em preferencias.json e overrides sem mutar os.environ."""
-        if tema not in ("escuro", "claro", "alto_contraste", "ms_dos"):
+        if tema not in CHAVES_TEMAS_VALIDOS:
             return
         self._overrides["OMNIME_TEMA"] = tema
         self._overrides["tema"] = tema

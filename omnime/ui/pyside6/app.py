@@ -5,7 +5,7 @@ import sys
 from typing import Any, Callable, Mapping, Optional
 
 from PySide6.QtCore import QObject, QTimer, Qt, Signal
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QFont
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -27,6 +27,7 @@ from ...presentation.geometria import calcular_geometria_janela_principal
 from ...presentation.sidebar_counters import calcular_contadores_sidebar
 from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
 from ...presentation.watchlist_state import atualizar_episodio_em_animes
+from ...versao import InfoVersao
 from .acoes_janela_qt import AcoesJanelaQtMixin
 from .carregador_capas_qt import encerrar_carregador_capas_qt
 from .footer import FooterQt
@@ -76,7 +77,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self._modais = GerenciadorModaisQt(self)
         self._ponte = _PonteSinaisQt(self)
 
-        self.setWindowTitle("Omnime - Gerenciador Automatico de Animes")
+        self.setWindowTitle(InfoVersao.titulo_janela())
         self._aplicar_geometria_inicial()
         self._construir_widgets()
         self.alternar_tema(self.tema_ativo, persistir=False)
@@ -253,6 +254,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         qss, cores = gerar_qss_tema(chave)
         self.tema_ativo = chave
         self._cores_tema = cores
+        self._app_qt.setFont(QFont(str(cores["fonte_ui"]), 9))
         self._app_qt.setStyleSheet(qss)
         self.header.aplicar_tema(cores)
         self.sidebar.aplicar_tema(cores)

@@ -13,10 +13,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ... import __version__
 from ...contratos_ui import ControladorViewPort
+from ...versao import InfoVersao
 
-_URL_REPOSITORIO = "https://github.com/CaioRosa96/Omnime"
+_URL_REPOSITORIO = InfoVersao.URL_REPOSITORIO
 
 
 def construir_aba_sobre_qt(
@@ -33,7 +33,7 @@ def construir_aba_sobre_qt(
     box.setContentsMargins(14, 12, 14, 12)
     box.setSpacing(8)
 
-    lbl_nome = QLabel(f"Omnime v{__version__}", card)
+    lbl_nome = QLabel(InfoVersao.rotulo_sobre(), card)
     lbl_nome.setProperty("typo", "titulo_painel")
     box.addWidget(lbl_nome)
 

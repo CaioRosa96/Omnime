@@ -6,6 +6,7 @@ import os
 from typing import Mapping
 
 from .infra.paths import obter_diretorio_execucao
+from .presentation.theme_tokens import CHAVES_TEMAS_VALIDOS
 
 
 class PreferenciasPortateis:
@@ -41,14 +42,14 @@ class PreferenciasPortateis:
             caminho_final = cls.caminho_no_diretorio(caminho_final)
         dados = cls.carregar(caminho_final)
         tema = dados.get("OMNIME_TEMA") or dados.get("tema") or os.environ.get("OMNIME_TEMA")
-        return str(tema) if tema in ("escuro", "claro", "alto_contraste", "ms_dos") else padrao
+        return str(tema) if tema in CHAVES_TEMAS_VALIDOS else padrao
 
     @classmethod
     def salvar_tema(
         cls, tema: str, caminho: str | None = None, atualizar_ambiente: bool = True
     ) -> None:
         """Persiste o tema escolhido em preferencias.json e atualiza a variavel de ambiente opcionalmente."""
-        if tema not in ("escuro", "claro", "alto_contraste", "ms_dos"):
+        if tema not in CHAVES_TEMAS_VALIDOS:
             return
         caminho_final = caminho or cls.obter_caminho_padrao()
         if os.path.isdir(caminho_final):

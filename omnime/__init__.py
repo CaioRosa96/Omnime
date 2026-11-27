@@ -1,3 +1,8 @@
 """Omnime - Gerenciador Desktop de Multimidia e Animes de Temporada."""
+from __future__ import annotations
 
-__version__ = "1.1.0"
+from .versao import InfoVersao
+
+__version__ = InfoVersao.NUMERO
+
+__all__ = ["InfoVersao", "__version__"]

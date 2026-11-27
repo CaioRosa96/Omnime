@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime
-from omnime import __version__
+from omnime import InfoVersao, __version__
 from omnime.logger import (
     VERSAO_APP,
     HandlerArquivoComTeto,
@@ -14,7 +14,7 @@ from omnime.logger import (
 
 
 def test_versao_app_alinhada_com_init():
-    assert VERSAO_APP == __version__ == "1.1.0"
+    assert VERSAO_APP == __version__ == InfoVersao.NUMERO
 
 
 def test_escolher_diretorio_logs_com_sonda_valida(tmp_path):

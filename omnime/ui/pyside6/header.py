@@ -5,7 +5,7 @@ from typing import Callable, Mapping, Optional
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
-from ... import __version__
+from ...versao import InfoVersao
 
 
 class HeaderQt(QFrame):
@@ -43,7 +43,7 @@ class HeaderQt(QFrame):
         self.lbl_sub.setProperty("role", "secundario")
         layout.addWidget(self.lbl_sub)
 
-        self.badge_versao = QLabel(f"v{__version__}", self)
+        self.badge_versao = QLabel(InfoVersao.tag(), self)
         self.badge_versao.setProperty("role", "secundario")
         self.badge_versao.setProperty("typo", "mono")
         layout.addWidget(self.badge_versao)

@@ -5,10 +5,11 @@ from typing import Any, Callable, Optional
 import customtkinter as ctk
 
 from ... import __version__
+from ...versao import InfoVersao
 from .fabrica_componentes import criar_botao, criar_frame_card
 from .tema import CORES
 
-URL_REPOSITORIO_GITHUB = "https://github.com/CaioRosa96/Omnime"
+URL_REPOSITORIO_GITHUB = InfoVersao.URL_REPOSITORIO
 
 
 def montar_aba_sobre(aba: Any, on_open_url: Optional[Callable[[str], None]] = None) -> None:
