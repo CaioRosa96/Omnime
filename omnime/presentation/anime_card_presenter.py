@@ -23,6 +23,9 @@ class AnimeCardVM:
     acao_texto: str
     is_tracked: bool
     dev_id_texto: Optional[str]
+    sinopse_completa: str = ""
+    sinopse_truncada: bool = False
+    sinopse_traduzida: bool = False
 
 
 def apresentar_card_anime(
@@ -32,14 +35,19 @@ def apresentar_card_anime(
 ) -> AnimeCardVM:
     """Projeta AnimeSeasonCardDTO e paleta ativa em AnimeCardVM deterministico."""
     cores = paleta if paleta is not None else TEMAS["escuro"]
-    dia = DIAS_SEMANA_ABREV[dto.weekday_index] if 0 <= dto.weekday_index < 7 else "--"
     estudio = dto.studio or "Estudio indefinido"
-    meta = f"{estudio}  |  Exibicao: {dia} {dto.airing_time_local}"
+    if 0 <= dto.weekday_index < 7:
+        dia = DIAS_SEMANA_ABREV[dto.weekday_index]
+        meta = f"{estudio}  |  Exibicao: {dia} {dto.airing_time_local}"
+    else:
+        meta = f"{estudio}  |  Exibicao: Encerrado"
 
-    sinopse = (dto.synopsis_short or "").strip()
-    if len(sinopse) > 105:
-        sinopse = sinopse[:102].rstrip() + "..."
-    sinopse_texto = sinopse or "Sem sinopse disponivel."
+    texto_pt = (dto.synopsis_pt or "").strip()
+    texto_orig = (dto.synopsis_short or "").strip()
+    texto_base = texto_pt or texto_orig
+    sinopse_completa = texto_base or "Sem sinopse disponivel."
+    truncada = len(texto_base) > 105
+    sinopse_resumida = (texto_base[:102].rstrip() + "...") if truncada else sinopse_completa
 
     if dto.is_delayed:
         badge_txt, (badge_bg, badge_fg) = "Atrasado", obter_cores_badge("ERRO", cores)
@@ -54,11 +62,14 @@ def apresentar_card_anime(
         anilist_id=dto.anilist_id,
         titulo=dto.canonical_title,
         meta_texto=meta,
-        sinopse_texto=sinopse_texto,
+        sinopse_texto=sinopse_resumida,
         badge_texto=badge_txt,
         badge_bg=badge_bg,
         badge_txt=badge_fg,
         acao_texto="Editar Perfil" if dto.is_tracked else "Acompanhar",
         is_tracked=bool(dto.is_tracked),
         dev_id_texto=f"AniList ID: {dto.anilist_id}" if modo_dev else None,
+        sinopse_completa=sinopse_completa,
+        sinopse_truncada=truncada,
+        sinopse_traduzida=bool(texto_pt),
     )

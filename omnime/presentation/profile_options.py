@@ -17,6 +17,7 @@ IDIOMAS_LEGENDA: tuple[str, ...] = ("pt-br", "en", "es")
 POLITICAS_RECAP: tuple[str, ...] = ("ignorar", "baixar_separado")
 MODOS_DOWNLOAD: tuple[str, ...] = ("ON_DEMAND", "FAIXA", "PADRAO")
 OPCOES_EPISODIO_INICIAL: tuple[str, ...] = tuple(str(i) for i in range(1, 26))
+ANO_MINIMO_TEMPORADA: int = 1970
 
 
 def parse_lista_csv(texto: str) -> tuple[str, ...]:
@@ -135,6 +136,24 @@ def gerar_opcoes_temporada(ano: Optional[int] = None) -> list[str]:
     """Gera a lista de opcoes de temporada para o ano informado ou corrente."""
     ano_ref = ano if ano is not None else datetime.now().year
     return [f"{estacao} {ano_ref}" for estacao in ESTACOES_ANO]
+
+
+def gerar_opcoes_anos(
+    ano_referencia: Optional[int] = None, ano_minimo: int = ANO_MINIMO_TEMPORADA
+) -> list[str]:
+    """Gera lista decrescente de anos disponiveis de ano_referencia + 1 ate ano_minimo."""
+    ano_ref = ano_referencia if ano_referencia is not None else datetime.now().year
+    topo = ano_ref + 1
+    piso = min(topo, int(ano_minimo))
+    return [str(a) for a in range(topo, piso - 1, -1)]
+
+
+def temporada_eh_atual(
+    season: str, year: int, referencia: Optional[datetime] = None
+) -> bool:
+    """Indica se (season, year) corresponde a temporada em exibicao corrente."""
+    estacao_atual, ano_atual = obter_temporada_atual(referencia=referencia)
+    return str(season or "").strip().upper() == estacao_atual.upper() and int(year) == ano_atual
 
 
 def parsear_temporada_selecionada(

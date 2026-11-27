@@ -29,6 +29,7 @@ from .presentation.contracts import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    WatchedCleanupResultDTO,
 )
 
 __all__ = [
@@ -59,4 +60,5 @@ __all__ = [
     "TOOL_TRADUTOR",
     "ToolActionResultDTO",
     "TrackedAnimeDTO",
+    "WatchedCleanupResultDTO",
 ]

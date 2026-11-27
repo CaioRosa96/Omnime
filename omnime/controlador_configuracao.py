@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 import os
-from typing import Callable, Optional
+from typing import Callable, Optional, Sequence
 
 from .contratos_ui import (
     TOOL_MPCHC,
@@ -24,7 +24,6 @@ from .mapeadores_ui import (
 from .orquestrador import OrquestradorOmnime
 from .ports.config_store_port import ConfigStorePort
 from .ports.system_launcher_port import SystemLauncherPort
-from .preferencias_portateis import PreferenciasPortateis
 from .services.caminhos_pipeline import (
     esta_em_pasta_temp_downloads,
     obter_pasta_temp_downloads,
@@ -44,6 +43,7 @@ class ControladorConfiguracao:
         log_ui: Callable[[str], None],
         config_store: Optional[ConfigStorePort] = None,
         system_launcher: Optional[SystemLauncherPort] = None,
+        ao_ativar_traducao_sinopses: Optional[Callable[[], None]] = None,
     ) -> None:
         self._caminho_env = caminho_env
         self._orquestrador = orquestrador
@@ -52,6 +52,7 @@ class ControladorConfiguracao:
         self._log_ui = log_ui
         self._config_store: ConfigStorePort = config_store or orquestrador.config_store
         self._launcher: SystemLauncherPort = system_launcher or SystemLauncher()
+        self._ao_ativar_traducao_sinopses = ao_ativar_traducao_sinopses
 
     def abrir_diretorio_sistema(self, pasta: str, descricao: str) -> None:
         """Abre uma pasta no explorador padrao do sistema operacional."""
@@ -82,6 +83,17 @@ class ControladorConfiguracao:
                     pasta_alvo = pasta_obra
         self.abrir_diretorio_sistema(pasta_alvo or lib_dir, "Pasta")
 
+    def abrir_pasta_obra(self, anilist_id: int) -> None:
+        """Abre a pasta da obra dentro da Biblioteca sem nunca apontar para _temp_downloads."""
+        lib_dir = self._orquestrador.library_dir
+        obra = self._orquestrador.obter_obra(anilist_id)
+        pasta_alvo: Optional[str] = None
+        if obra is not None and lib_dir:
+            cand = os.path.join(lib_dir, sanitizar_nome_pasta(obra.canonical_title))
+            if os.path.isdir(cand):
+                pasta_alvo = cand
+        self.abrir_diretorio_sistema(pasta_alvo or lib_dir, "Pasta da obra")
+
     def open_logs_folder(self) -> None:
         """Abre a pasta de logs de auditoria no explorador do sistema."""
         self.abrir_diretorio_sistema(
@@ -104,7 +116,7 @@ class ControladorConfiguracao:
 
     def salvar_tema(self, tema: str) -> None:
         """Persiste o tema visual escolhido fora da camada de UI."""
-        PreferenciasPortateis.salvar_tema(tema)
+        self._config_store.salvar_tema(tema)
 
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None
@@ -153,6 +165,8 @@ class ControladorConfiguracao:
             tradutor_python_path=c.tradutor_python_path,
             dev_mode=c.dev_mode,
             temp_downloads_dir=c.temp_downloads_dir,
+            auto_translate_synopses=c.auto_translate_synopses,
+            shortcuts=c.shortcuts,
         )
 
     def refresh_system_status(self) -> None:
@@ -170,6 +184,7 @@ class ControladorConfiguracao:
 
     def save_settings(self, config: AppConfigDTO) -> None:
         """Persiste configuracoes sem expor credenciais, migra biblioteca/temp e recarrega adaptadores."""
+        traduzia_antes = bool(self._config_store.carregar().auto_translate_synopses)
         pasta_anterior = os.path.abspath(self._orquestrador.library_dir)
         nova_pasta = os.path.abspath(config.library_dir.strip()) if config.library_dir.strip() else pasta_anterior
         temp_anterior_cfg = self._orquestrador.temp_downloads_dir
@@ -195,11 +210,18 @@ class ControladorConfiguracao:
             self._caminho_env,
             replace(config, library_dir=pasta_anterior, temp_downloads_dir=temp_anterior_cfg),
         )
+        self._view.apply_shortcuts(config.shortcuts)
         dev_ativo = bool(getattr(config, "dev_mode", False))
         self._view.set_dev_mode(dev_ativo)
         if not dev_ativo:
             aplicar_nivel_logger("INFO")
         cfg = self._orquestrador.recarregar_adaptadores_da_config()
+        if (
+            not traduzia_antes
+            and bool(getattr(config, "auto_translate_synopses", True))
+            and self._ao_ativar_traducao_sinopses is not None
+        ):
+            self._ao_ativar_traducao_sinopses()
 
         if mudou_pasta:
             def _migrar() -> None:
@@ -261,3 +283,11 @@ class ControladorConfiguracao:
                 self._view.dispatch(lambda: ao_concluir(dto))
 
         self._executar_tarefa(_tarefa, "mover temp legado da biblioteca")
+
+    def obter_animes_recolhidos(self) -> set[int]:
+        """Recupera os IDs de obras recolhidas na Watchlist via ConfigStorePort."""
+        return self._config_store.obter_animes_recolhidos()
+
+    def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None:
+        """Persiste os IDs de obras recolhidas na Watchlist via ConfigStorePort."""
+        self._config_store.salvar_animes_recolhidos(ids)

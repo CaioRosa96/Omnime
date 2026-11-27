@@ -27,6 +27,7 @@ from .contracts import (
     ReleaseCandidateDTO,
     SearchProfileDTO,
     TrackedAnimeDTO,
+    WatchedCleanupResultDTO,
 )
 
 _DIAS_SEMANA = DIAS_SEMANA_ABREV
@@ -158,6 +159,9 @@ def converter_episodio_para_dto(
     ep: TrackedEpisode,
     download_progress: float = 0.0,
     em_batch: bool = False,
+    file_size_bytes: int = 0,
+    anime_disk_usage_bytes: Optional[int] = None,
+    anime_watched_disk_usage_bytes: Optional[int] = None,
 ) -> EpisodeViewDTO:
     """Converte um TrackedEpisode de dominio no DTO exibido pelo card de episodio."""
     progresso = 1.0 if ep.status in _STATUS_CONCLUIDO_DL else max(0.0, min(1.0, float(download_progress)))
@@ -190,11 +194,21 @@ def converter_episodio_para_dto(
         torrent_hash=ep.torrent_hash,
         airing_at_utc=ep.airing_at_utc or "",
         em_batch=bool(em_batch),
+        file_size_bytes=max(0, int(file_size_bytes or 0)),
+        anime_disk_usage_bytes=(
+            None if anime_disk_usage_bytes is None else max(0, int(anime_disk_usage_bytes))
+        ),
+        anime_watched_disk_usage_bytes=(
+            None
+            if anime_watched_disk_usage_bytes is None
+            else max(0, int(anime_watched_disk_usage_bytes))
+        ),
     )
 
 
 def converter_item_temporada_para_dto(
     item: SeasonCatalogEntry | Mapping[str, Any],
+    synopsis_pt: Optional[str] = None,
 ) -> AnimeSeasonCardDTO:
     """Converte uma entrada de catalogo da temporada no DTO da Grade Semanal."""
     entry = item if isinstance(item, SeasonCatalogEntry) else SeasonCatalogEntry.from_dict(item)
@@ -211,12 +225,15 @@ def converter_item_temporada_para_dto(
         is_tracked=entry.is_tracked,
         is_delayed=entry.is_delayed,
         synopsis_short=entry.synopsis_short,
+        synopsis_pt=synopsis_pt,
     )
 
 
 def mapear_obra_para_dto(
     obra: TrackedMedia | Mapping[str, Any],
     episodios: Sequence[EpisodeViewDTO] = (),
+    disk_usage_bytes: int = 0,
+    watched_disk_usage_bytes: int = 0,
 ) -> TrackedAnimeDTO:
     """Mapeia os dados de uma obra acompanhada e seus episodios DTOs para TrackedAnimeDTO."""
     if isinstance(obra, TrackedMedia):
@@ -227,6 +244,8 @@ def mapear_obra_para_dto(
             total_episodes=obra.total_episodes,
             profile=converter_perfil_dominio_para_dto(obra.profile),
             episodes=tuple(episodios),
+            disk_usage_bytes=max(0, int(disk_usage_bytes or 0)),
+            watched_disk_usage_bytes=max(0, int(watched_disk_usage_bytes or 0)),
         )
     aid = int(obra["anilist_id"])
     perfil = obra["profile"]
@@ -242,6 +261,8 @@ def mapear_obra_para_dto(
         total_episodes=obra.get("total_episodes"),
         profile=perfil_dto,
         episodes=tuple(episodios),
+        disk_usage_bytes=max(0, int(disk_usage_bytes or 0)),
+        watched_disk_usage_bytes=max(0, int(watched_disk_usage_bytes or 0)),
     )
 
 
@@ -249,11 +270,17 @@ def montar_watchlist_dtos(
     obras: Sequence[TrackedMedia | Mapping[str, Any]],
     episodios_por_obra: Optional[Mapping[int, Sequence[TrackedEpisode]]] = None,
     progresso_por_episodio: Optional[Mapping[str, float]] = None,
+    bytes_por_obra: Optional[Mapping[int, int]] = None,
+    bytes_assistidos_por_obra: Optional[Mapping[int, int]] = None,
+    bytes_por_episodio: Optional[Mapping[str, int]] = None,
 ) -> list[TrackedAnimeDTO]:
     """Mapeia obras acompanhadas e seus episodios para DTOs (funcao pura em memoria)."""
     resultado: list[TrackedAnimeDTO] = []
     eps_map = episodios_por_obra or {}
     prog_map = progresso_por_episodio or {}
+    obra_bytes_map = bytes_por_obra or {}
+    obra_watch_map = bytes_assistidos_por_obra or {}
+    ep_bytes_map = bytes_por_episodio or {}
     for obra in obras:
         aid = obra.anilist_id if isinstance(obra, TrackedMedia) else int(obra["anilist_id"])
         eps_raw = eps_map.get(aid, ())
@@ -267,11 +294,31 @@ def montar_watchlist_dtos(
                 ep,
                 download_progress=prog_map.get(ep.episode_id, prog_map.get(ep.torrent_hash or "", 0.0)),
                 em_batch=bool(ep.torrent_hash and contagem_hashes.get(ep.torrent_hash.strip().lower(), 0) >= 2),
+                file_size_bytes=ep_bytes_map.get(ep.episode_id, 0),
             )
             for ep in eps_raw
         )
-        resultado.append(mapear_obra_para_dto(obra, eps))
+        resultado.append(
+            mapear_obra_para_dto(
+                obra,
+                eps,
+                disk_usage_bytes=obra_bytes_map.get(aid, 0),
+                watched_disk_usage_bytes=obra_watch_map.get(aid, 0),
+            )
+        )
     return resultado
+
+
+def mapear_resultado_limpeza_assistidos_para_dto(
+    resultado: Any,
+) -> WatchedCleanupResultDTO:
+    """Converte ResultadoLimpezaAssistidos de servico em WatchedCleanupResultDTO."""
+    return WatchedCleanupResultDTO(
+        anilist_id=int(getattr(resultado, "anilist_id", 0)),
+        arquivos_removidos=int(getattr(resultado, "arquivos_removidos", 0)),
+        bytes_liberados=int(getattr(resultado, "bytes_liberados", 0)),
+        mensagem=str(getattr(resultado, "mensagem", "")),
+    )
 
 
 def mapear_resultado_reconciliacao_para_dto(

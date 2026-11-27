@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import os
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from .contratos_ui import (
     AnimeSeasonCardDTO,
@@ -17,6 +17,7 @@ from .contratos_ui import (
     ReleaseCandidateDTO,
     SearchProfileDTO,
     ToolActionResultDTO,
+    WatchedCleanupResultDTO,
 )
 from .controlador_catalogo import ControladorCatalogo
 from .controlador_configuracao import ControladorConfiguracao
@@ -60,6 +61,7 @@ class ControladorApp:
         self._encerrando = False
         self._pool_io = ThreadPoolExecutor(max_workers=3, thread_name_prefix="OmnimeCtrl")
         self._pool_capas = ThreadPoolExecutor(max_workers=4, thread_name_prefix="OmnimeCapas")
+        self._pool_sinopses = ThreadPoolExecutor(max_workers=2, thread_name_prefix="OmnimeSinopse")
         if orquestrador is not None:
             self._orquestrador = orquestrador
         else:
@@ -82,6 +84,7 @@ class ControladorApp:
             log_ui=self._log_ui,
             config_store=store_ativo,
             system_launcher=system_launcher,
+            ao_ativar_traducao_sinopses=self._reemitir_grade_para_traducao,
         )
         self._controlador_catalogo = ControladorCatalogo(
             orquestrador=self._orquestrador,
@@ -93,6 +96,8 @@ class ControladorApp:
             refresh_system_status=self.refresh_system_status,
             assincrono=self._assincrono,
             esta_encerrando=lambda: self._encerrando,
+            pool_sinopses=self._pool_sinopses,
+            get_settings=self.get_current_settings,
         )
         self._controlador_episodios = ControladorEpisodios(
             orquestrador=self._orquestrador,
@@ -137,7 +142,22 @@ class ControladorApp:
             if ep.torrent_hash and ep.status == EpisodeStatus.BAIXANDO
         ]
         progs = self._orquestrador.obter_progressos_download(eps_baixando) if eps_baixando else {}
-        self._view.render_watchlist(montar_watchlist_dtos(obras, eps, progresso_por_episodio=progs))
+        espaco = self._orquestrador.calcular_espaco_watchlist(eps)
+        self._view.render_watchlist(
+            montar_watchlist_dtos(
+                obras,
+                eps,
+                progresso_por_episodio=progs,
+                bytes_por_obra=espaco.bytes_por_obra,
+                bytes_assistidos_por_obra=espaco.bytes_assistidos_por_obra,
+                bytes_por_episodio=espaco.bytes_por_episodio,
+            )
+        )
+
+    def _reemitir_grade_para_traducao(self) -> None:
+        cards = list(self._controlador_catalogo.season_cards_cache)
+        if cards:
+            self._view.render_season_schedule(cards)
 
     def _ao_receber_evento_tipado(self, evento: AppEvent) -> None:
         if self._encerrando:
@@ -147,10 +167,34 @@ class ControladorApp:
         elif isinstance(evento, WatchlistAlterada):
             self._renderizar_watchlist_ui()
         elif isinstance(evento, EpisodioAtualizado):
-            prog = self._orquestrador.obter_progresso_download(evento.episodio)
-            em_batch = self._orquestrador.episodio_esta_em_batch(evento.episodio)
+            ep = evento.episodio
+            prog = self._orquestrador.obter_progresso_download(ep)
+            em_batch = self._orquestrador.episodio_esta_em_batch(ep)
+            file_size_bytes = 0
+            anime_disk_bytes: Optional[int] = None
+            anime_watched_bytes: Optional[int] = None
+            try:
+                _, eps_map = self._orquestrador.obter_watchlist_dados()
+                eps_obra = list(eps_map.get(ep.anilist_id) or ())
+                if not any(item.episode_id == ep.episode_id for item in eps_obra):
+                    eps_obra.append(ep)
+                else:
+                    eps_obra = [ep if item.episode_id == ep.episode_id else item for item in eps_obra]
+                espaco = self._orquestrador.calcular_espaco_watchlist({ep.anilist_id: eps_obra})
+                file_size_bytes = espaco.bytes_por_episodio.get(ep.episode_id, 0)
+                anime_disk_bytes = espaco.bytes_por_obra.get(ep.anilist_id)
+                anime_watched_bytes = espaco.bytes_assistidos_por_obra.get(ep.anilist_id)
+            except Exception:
+                pass
             self._view.update_episode_card(
-                converter_episodio_para_dto(evento.episodio, download_progress=prog, em_batch=em_batch)
+                converter_episodio_para_dto(
+                    ep,
+                    download_progress=prog,
+                    em_batch=em_batch,
+                    file_size_bytes=file_size_bytes,
+                    anime_disk_usage_bytes=anime_disk_bytes,
+                    anime_watched_disk_usage_bytes=anime_watched_bytes,
+                )
             )
         elif isinstance(evento, CicloConcluido):
             msg = f"Ciclo: {evento.resumo.get('buscados', 0)} busca(s), {evento.resumo.get('processados', 0)} proc."
@@ -178,11 +222,15 @@ class ControladorApp:
 
     def load_initial_data(self) -> None:
         """Carrega cache local de grade/watchlist imediatamente e sincroniza em background."""
-        self._view.set_dev_mode(self.get_current_settings().dev_mode)
+        cfg = self.get_current_settings()
+        self._view.set_dev_mode(cfg.dev_mode)
+        self._view.apply_shortcuts(cfg.shortcuts)
         self._controlador_catalogo.load_initial_data()
 
-    def sync_season(self, season: Optional[str] = None, year: Optional[int] = None) -> None:
-        self._controlador_catalogo.sync_season(season, year)
+    def sync_season(
+        self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
+    ) -> None:
+        self._controlador_catalogo.sync_season(season, year, forcar_rede=forcar_rede)
 
     def add_to_watchlist(self, anilist_id: int, profile: SearchProfileDTO) -> None:
         self._controlador_catalogo.add_to_watchlist(anilist_id, profile)
@@ -275,6 +323,34 @@ class ControladorApp:
 
         self._controlador_catalogo.reconciliar_batch_obra(anilist_id, _cb)
 
+    def solicitar_traducao_sinopses(
+        self, itens: Sequence[tuple[int, str]], forcar: bool = False
+    ) -> None:
+        self._controlador_catalogo.solicitar_traducao_sinopses(itens, forcar=forcar)
+
+    def limpar_assistidos_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[WatchedCleanupResultDTO], None]] = None,
+    ) -> None:
+        def _cb(res: WatchedCleanupResultDTO) -> None:
+            if callable(ao_concluir):
+                def _entregar() -> None:
+                    ao_concluir(res)
+
+                self._view.dispatch(_entregar)
+
+        self._controlador_catalogo.limpar_assistidos_obra(anilist_id, _cb)
+
+    def abrir_pasta_obra(self, anilist_id: int) -> None:
+        self._controlador_config.abrir_pasta_obra(anilist_id)
+
+    def obter_animes_recolhidos(self) -> set[int]:
+        return self._controlador_config.obter_animes_recolhidos()
+
+    def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None:
+        self._controlador_config.salvar_animes_recolhidos(ids)
+
     def open_episode_folder(self, episode_id: str) -> None:
         self._controlador_config.open_episode_folder(episode_id)
 
@@ -325,11 +401,13 @@ class ControladorApp:
             resumo_dto = CacheCleanupResultDTO(
                 capas_removidas=int(resumo.get("capas_removidas", 0)),
                 cache_temporada_removido=int(resumo.get("cache_temporada_removido", 0)),
+                sinopses_removidas=int(resumo.get("sinopses_removidas", 0)),
             )
             self._log_ui(
                 "[DEV] Cache limpo: "
                 f"{resumo_dto.capas_removidas} capa(s), "
-                f"temporada={'sim' if resumo_dto.cache_temporada_removido else 'nao'}."
+                f"temporada={resumo_dto.cache_temporada_removido}, "
+                f"sinopses={resumo_dto.sinopses_removidas}."
             )
             if callable(ao_concluir):
                 def _entregar() -> None:
@@ -403,4 +481,5 @@ class ControladorApp:
         self._orquestrador.encerrar()
         self._pool_io.shutdown(wait=False, cancel_futures=True)
         self._pool_capas.shutdown(wait=False, cancel_futures=True)
+        self._pool_sinopses.shutdown(wait=False, cancel_futures=True)
         self._view.close()
