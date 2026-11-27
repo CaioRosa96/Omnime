@@ -65,6 +65,8 @@ def _validar_contrato_view(view: InterfaceGraficaPort) -> None:
         )
     )
     view.update_cover_image(10, "")
+    view.update_synopsis(10, "Sinopse traduzida.")
+    view.apply_shortcuts({"aba_grade": "Ctrl+1"})
     view.update_system_status(SystemStatusDTO(True, True, True, True))
     view.log("[CONTRATO] Teste OK")
     view.update_progress(1, 2, "Testando")
@@ -107,7 +109,18 @@ def test_ctk_interface_cumpre_contrato_interface_grafica_port(shared_app_gui) ->
 
 def test_fabrica_ui_backends_suportados_e_erros() -> None:
     assert BACKENDS_UI_SUPORTADOS == ("ctk", "pyside6")
-    with pytest.raises(NotImplementedError):
-        criar_interface("pyside6")
     with pytest.raises(ValueError, match="Backend UI desconhecido"):
         criar_interface("desconhecido")
+
+
+def test_pyside6_interface_cumpre_contrato_interface_grafica_port() -> None:
+    from PySide6.QtWidgets import QApplication
+    from omnime.ui.pyside6.app import InterfaceGraficaQt
+
+    view = criar_interface("pyside6")
+    try:
+        assert isinstance(view, InterfaceGraficaQt)
+        _validar_contrato_view(view)
+        QApplication.processEvents()
+    finally:
+        view.close()

@@ -5,7 +5,7 @@ import ast
 from pathlib import Path
 import re
 import threading
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 import pytest
 from PIL import Image
 
@@ -93,6 +93,12 @@ class _ViewEspia:
 
     def update_cover_image(self, anilist_id: int, image_path: str) -> None:
         self.capas_atualizadas.append((anilist_id, image_path))
+
+    def update_synopsis(self, anilist_id: int, synopsis_pt: str) -> None:
+        _ = (anilist_id, synopsis_pt)
+
+    def apply_shortcuts(self, shortcuts: Mapping[str, str]) -> None:
+        _ = shortcuts
 
     def update_system_status(self, status: SystemStatusDTO) -> None:
         self.status_sistema.append(status)

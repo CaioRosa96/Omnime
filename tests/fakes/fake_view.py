@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import threading
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 
 from omnime.contratos_ui import (
     AnimeSeasonCardDTO,
@@ -23,6 +23,8 @@ class FakeView:
         self.watchlist: list[TrackedAnimeDTO] = []
         self.episode_updates: list[EpisodeViewDTO] = []
         self.covers: dict[int, str] = {}
+        self.synopses: dict[int, str] = {}
+        self.shortcuts: dict[str, str] = {}
         self.statuses: list[SystemStatusDTO] = []
         self.logs: list[str] = []
         self.progress: list[tuple[int, int, Optional[str]]] = []
@@ -48,6 +50,12 @@ class FakeView:
 
     def update_cover_image(self, anilist_id: int, image_path: str) -> None:
         self.covers[anilist_id] = image_path
+
+    def update_synopsis(self, anilist_id: int, synopsis_pt: str) -> None:
+        self.synopses[anilist_id] = synopsis_pt
+
+    def apply_shortcuts(self, shortcuts: Mapping[str, str]) -> None:
+        self.shortcuts = dict(shortcuts)
 
     def update_system_status(self, status: SystemStatusDTO) -> None:
         self.statuses.append(status)

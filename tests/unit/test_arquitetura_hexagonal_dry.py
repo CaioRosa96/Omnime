@@ -162,14 +162,19 @@ class TestIsolamentoArquiteturalCamadasAst:
     def test_nenhum_modulo_fora_de_ui_ctk_importa_toolkit_gui(self) -> None:
         raiz = self._raiz_omnime()
         pasta_ctk = raiz / "ui" / "ctk"
-        proibidos = {"tkinter", "customtkinter", "PySide6"}
+        pasta_qt = raiz / "ui" / "pyside6"
+        tk_libs = {"tkinter", "customtkinter"}
+        qt_libs = {"PySide6"}
         for arq in raiz.rglob("*.py"):
-            if pasta_ctk in arq.parents:
-                continue
+            na_ctk = pasta_ctk in arq.parents
+            na_qt = pasta_qt in arq.parents
             _, imports = self._coletar_imports(arq)
             for mod in imports:
                 topo = mod.split(":")[0].lstrip(".").split(".")[0]
-                assert topo not in proibidos, f"Violacao toolkit fora de ui/ctk: {arq} -> {mod}"
+                if not na_ctk:
+                    assert topo not in tk_libs, f"Violacao toolkit Tk fora de ui/ctk: {arq} -> {mod}"
+                if not na_qt:
+                    assert topo not in qt_libs, f"Violacao toolkit Qt fora de ui/pyside6: {arq} -> {mod}"
 
     def test_controladores_nao_importam_adapters_diretamente(self) -> None:
         raiz = self._raiz_omnime()

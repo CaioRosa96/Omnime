@@ -45,6 +45,8 @@ class FakeView:
     def render_watchlist(self, animes: list[TrackedAnimeDTO]) -> None: self.watchlist = list(animes)
     def update_episode_card(self, episode: EpisodeViewDTO) -> None: self.episode_updates.append(episode)
     def update_cover_image(self, anilist_id: int, image_path: str) -> None: self.covers[anilist_id] = image_path
+    def update_synopsis(self, anilist_id: int, synopsis_pt: str) -> None: _ = (anilist_id, synopsis_pt)
+    def apply_shortcuts(self, shortcuts: dict[str, str] | Any) -> None: _ = shortcuts
     def update_system_status(self, status: SystemStatusDTO) -> None: self.statuses.append(status)
     def log(self, msg: str) -> None: self.logs.append(msg)
     def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None: self.progress.append((current, total, status_msg))
@@ -246,7 +248,9 @@ def test_omnime_check_mode_nunca_importa_customtkinter(tmp_path, monkeypatch) ->
             "import sys, Omnime; code = Omnime.main(['--check']); "
             "assert code == 0; "
             "assert 'customtkinter' not in sys.modules, 'customtkinter foi importado em --check!'; "
-            "assert 'omnime.ui.ctk' not in sys.modules",
+            "assert 'omnime.ui.ctk' not in sys.modules; "
+            "assert 'PySide6' not in sys.modules, 'PySide6 foi importado em --check!'; "
+            "assert 'omnime.ui.pyside6' not in sys.modules",
         ],
         cwd=str(tmp_path),
         env=env,

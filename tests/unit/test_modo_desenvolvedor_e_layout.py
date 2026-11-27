@@ -645,7 +645,7 @@ def test_limpar_cache_tolera_permission_error_em_arquivo_travado(
     monkeypatch.setattr(os, "remove", _remove_com_lock)
     try:
         resumo = orq.limpar_cache_temporada_e_capas()
-        assert resumo == {"capas_removidas": 1, "cache_temporada_removido": 1}
+        assert resumo == {"capas_removidas": 1, "cache_temporada_removido": 1, "sinopses_removidas": 0}
         assert capa_travada.exists()
         assert not capa_livre.exists()
         assert not cache_json.exists()

@@ -126,9 +126,14 @@ def test_config_sem_caminhos_fixos_de_desenvolvimento() -> None:
 def test_build_pyinstaller_sem_add_binary() -> None:
     build = _carregar_modulo_build()
     for onefile in (False, True):
-        cmd = build.montar_comando_pyinstaller(modo_onefile=onefile)
+        cmd = build.montar_comando_pyinstaller(modo_onefile=onefile, ui_backend="ctk")
         assert "--add-binary" not in cmd
         build.validar_comando_sem_binarios_terceiros(cmd)
+
+    cmd_qt = build.montar_comando_pyinstaller(modo_onefile=False)
+    assert "--add-binary" not in cmd_qt
+    assert "--onedir" in cmd_qt
+    build.validar_comando_sem_binarios_terceiros(cmd_qt)
 
 
 def test_build_monta_pasta_sidecar(tmp_path: Path) -> None:

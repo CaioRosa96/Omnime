@@ -168,6 +168,10 @@ def isolar_ambiente_testes(tmp_path, monkeypatch):
         "ANIMESCHEDULE_API_KEY",
         "OMNIME_AUTO_DELETE_WATCHED",
         "OMNIME_DEV_MODE",
+        "OMNIME_TEMP_DOWNLOADS_DIR",
+        "OMNIME_TRANSLATE_SYNOPSES",
+        "OMNIME_SHORTCUTS_JSON",
+        "OMNIME_WATCHLIST_RECOLHIDOS",
         "OMNIME_TEMA",
         "OMNIME_EXTRA_TOOL_DIRS",
     )

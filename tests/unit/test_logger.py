@@ -14,7 +14,7 @@ from omnime.logger import (
 
 
 def test_versao_app_alinhada_com_init():
-    assert VERSAO_APP == __version__ == "1.0.0"
+    assert VERSAO_APP == __version__ == "1.1.0"
 
 
 def test_escolher_diretorio_logs_com_sonda_valida(tmp_path):
