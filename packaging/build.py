@@ -49,7 +49,7 @@ def obter_pyinstaller_exec(diretorio_raiz: Optional[str] = None) -> str:
 def montar_comando_pyinstaller(
     modo_onefile: bool = False,
     diretorio_raiz: Optional[str] = None,
-    ui_backend: str = "ctk",
+    ui_backend: str = "pyside6",
 ) -> list[str]:
     """Monta o comando de execucao do PyInstaller sem --add-binary (Mera Agregacao GPL/LGPL)."""
     backend = str(ui_backend or "ctk").strip().lower()
@@ -104,7 +104,7 @@ def montar_distribuicao_sidecar(
     diretorio_base: str,
     modo_onefile: bool = False,
     incluir_preferencias: bool = False,
-    ui_backend: str = "ctk",
+    ui_backend: str = "pyside6",
 ) -> str:
     """Monta a estrutura de pastas sidecar da distribuicao em dist/ com a pasta bin/ e LEIA-ME."""
     _ = ui_backend
@@ -165,7 +165,7 @@ def desproteger_arquivos_dist(pasta_dist: str) -> None:
 def compilar_executavel(
     modo_onefile: bool = False,
     incluir_preferencias: bool = False,
-    ui_backend: str = "ctk",
+    ui_backend: str = "pyside6",
 ) -> None:
     """Executa o empacotamento completo do Omnime gerando pasta dist com estrutura Sidecar."""
     desproteger_arquivos_dist(os.path.join(DIRETORIO_RAIZ, "dist"))
@@ -201,7 +201,7 @@ def main() -> None:
     parser.add_argument(
         "--ui",
         choices=BACKENDS_BUILD,
-        default="ctk",
+        default="pyside6",
         help="Backend de interface alvo do pacote (ctk ou pyside6).",
     )
     args = parser.parse_args()

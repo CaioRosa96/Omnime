@@ -22,6 +22,9 @@ class PreferenciasPortateis:
         "OMNIME_AUTO_DELETE_WATCHED",
         "OMNIME_DEV_MODE",
         "OMNIME_TEMP_DOWNLOADS_DIR",
+        "OMNIME_TRANSLATE_SYNOPSES",
+        "OMNIME_SHORTCUTS_JSON",
+        "OMNIME_WATCHLIST_RECOLHIDOS",
         "OMNIME_TEMA",
         "tema",
     })
@@ -41,15 +44,18 @@ class PreferenciasPortateis:
         return str(tema) if tema in ("escuro", "claro", "alto_contraste", "ms_dos") else padrao
 
     @classmethod
-    def salvar_tema(cls, tema: str, caminho: str | None = None) -> None:
-        """Persiste o tema escolhido em preferencias.json e atualiza a variavel de ambiente."""
+    def salvar_tema(
+        cls, tema: str, caminho: str | None = None, atualizar_ambiente: bool = True
+    ) -> None:
+        """Persiste o tema escolhido em preferencias.json e atualiza a variavel de ambiente opcionalmente."""
         if tema not in ("escuro", "claro", "alto_contraste", "ms_dos"):
             return
         caminho_final = caminho or cls.obter_caminho_padrao()
         if os.path.isdir(caminho_final):
             caminho_final = cls.caminho_no_diretorio(caminho_final)
         cls.salvar(caminho_final, {"OMNIME_TEMA": tema, "tema": tema})
-        os.environ["OMNIME_TEMA"] = tema
+        if atualizar_ambiente:
+            os.environ["OMNIME_TEMA"] = tema
 
     @classmethod
     def caminho_no_diretorio(cls, diretorio: str) -> str:

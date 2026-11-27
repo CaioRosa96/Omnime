@@ -6,6 +6,7 @@ from typing import Any, Optional
 
 from .adapters import (
     AniListAdapter,
+    GoogleTranslateAdapter,
     MpcHcAdapter,
     NyaaRssAdapter,
     QBittorrentAdapter,
@@ -25,6 +26,7 @@ from .ports.metadata_port import MetadataPort
 from .ports.player_port import PlayerPort
 from .ports.post_processor_port import PostProcessorPort
 from .ports.repository_port import RepositoryPort
+from .ports.synopsis_translator_port import SynopsisTranslatorPort
 from .ports.system_launcher_port import SystemLauncherPort
 from .ports.tool_installer_port import ToolInstallerPort
 from .repositories.sqlite_repository import RepositorioSqlite
@@ -57,6 +59,9 @@ class AdapterFactory(AdapterFactoryPort):
 
     def criar_player(self, cfg: ConfiguracaoSistema) -> PlayerPort:
         return MpcHcAdapter(cfg.mpchc_exe_path)
+
+    def criar_synopsis_translator(self, cfg: ConfiguracaoSistema) -> SynopsisTranslatorPort:
+        return GoogleTranslateAdapter()
 
     def recarregar_se_concreto(
         self,
@@ -136,6 +141,7 @@ def criar_orquestrador(
         capas_dir=cfg.capas_dir,
         config_store=store,
         adapter_factory=factory,
+        synopsis_translator=factory.criar_synopsis_translator(cfg),
     )
 
 

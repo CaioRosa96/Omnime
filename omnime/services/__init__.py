@@ -25,7 +25,13 @@ from .reconciliador_batch_local import ReconciliadorBatchLocalService
 from .resolvedor_arquivos_batch import ResolvedorArquivosBatchService
 from .retradutor_legendas import RetradutorLegendasService
 from .seletor_releases import SeletorReleasesService
+from .storage_stats_service import (
+    ResultadoLimpezaAssistidos,
+    SnapshotEspacoWatchlist,
+    StorageStatsService,
+)
 from .substituicao_pt_service import SubstituicaoPtService
+from .tradutor_sinopses_service import TradutorSinopsesService
 
 __all__ = [
     "AgendadorCiclos",
@@ -43,9 +49,13 @@ __all__ = [
     "ProcessadorLegendasService",
     "ReconciliadorBatchLocalService",
     "ResolvedorArquivosBatchService",
+    "ResultadoLimpezaAssistidos",
     "RetradutorLegendasService",
     "SeletorReleasesService",
+    "SnapshotEspacoWatchlist",
+    "StorageStatsService",
     "SubstituicaoPtService",
+    "TradutorSinopsesService",
     "coletar_diagnostico_sistema",
     "formatar_tamanho_bytes",
     "obter_espaco_livre_destino",

@@ -150,11 +150,19 @@ class AniListAdapter(MetadataPort):
         caminho_local = self._cover_cache.obter_caminho_capa(anilist_id)
         prox = media.get("nextAiringEpisode") or {}
         airing_ts = prox.get("airingAt")
-        weekday_idx, hora_local, next_utc = 0, "--:--", None
+        nodes_sched = tuple((media.get("airingSchedule") or {}).get("nodes") or ())
+        if not isinstance(airing_ts, (int, float)):
+            for node in reversed(nodes_sched):
+                if isinstance(node, dict) and isinstance(node.get("airingAt"), (int, float)):
+                    airing_ts = node["airingAt"]
+                    break
+        weekday_idx, hora_local, next_utc = -1, "--:--", None
         if isinstance(airing_ts, (int, float)):
             dt_utc = datetime.fromtimestamp(airing_ts, tz=timezone.utc)
             dt_local = dt_utc.astimezone()
-            weekday_idx, hora_local, next_utc = dt_local.weekday(), dt_local.strftime("%H:%M"), dt_utc.isoformat()
+            weekday_idx, hora_local = dt_local.weekday(), dt_local.strftime("%H:%M")
+            if isinstance(prox.get("airingAt"), (int, float)):
+                next_utc = dt_utc.isoformat()
 
         return SeasonCatalogEntry(
             anilist_id=anilist_id,
@@ -173,7 +181,7 @@ class AniListAdapter(MetadataPort):
             next_airing_at_utc=next_utc,
             weekday_index=weekday_idx,
             airing_time_local=hora_local,
-            airing_schedule=tuple((media.get("airingSchedule") or {}).get("nodes") or ()),
+            airing_schedule=nodes_sched,
         )
 
     def obter_detalhes_obra(self, external_id: int | str) -> Optional[MediaIdentity]:

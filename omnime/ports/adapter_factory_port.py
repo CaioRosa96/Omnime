@@ -9,6 +9,7 @@ from .indexer_port import IndexerPort
 from .metadata_port import MetadataPort
 from .player_port import PlayerPort
 from .post_processor_port import PostProcessorPort
+from .synopsis_translator_port import SynopsisTranslatorPort
 
 
 @runtime_checkable
@@ -26,6 +27,8 @@ class AdapterFactoryPort(Protocol):
     def criar_post_processor(self, cfg: Any) -> PostProcessorPort: ...
 
     def criar_player(self, cfg: Any) -> PlayerPort: ...
+
+    def criar_synopsis_translator(self, cfg: Any) -> SynopsisTranslatorPort: ...
 
     def recarregar_se_concreto(
         self,

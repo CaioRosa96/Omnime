@@ -37,6 +37,7 @@ from .ports import (
     PlayerPort,
     PostProcessorPort,
     RepositoryPort,
+    SynopsisTranslatorPort,
 )
 from .services import (
     AgendadorCiclos,
@@ -46,7 +47,11 @@ from .services import (
     OtimizadorBibliotecaService,
     PipelineEpisodiosService,
     ReconciliadorBatchLocalService,
+    ResultadoLimpezaAssistidos,
+    SnapshotEspacoWatchlist,
+    StorageStatsService,
     SubstituicaoPtService,
+    TradutorSinopsesService,
     coletar_diagnostico_sistema,
 )
 from .services.caminhos_pipeline import obter_pasta_temp_downloads
@@ -70,6 +75,7 @@ class OrquestradorOmnime:
         adapter_factory: Optional[AdapterFactoryPort] = None,
         on_event: Optional[Callable[[AppEvent], None]] = None,
         temp_downloads_dir: Optional[str] = None,
+        synopsis_translator: Optional[SynopsisTranslatorPort] = None,
     ) -> None:
         self._config_store: ConfigStorePort = config_store or EnvJsonConfigStore()
         if adapter_factory is not None:
@@ -81,7 +87,17 @@ class OrquestradorOmnime:
 
         precisa_cfg = any(
             x is None
-            for x in (repo, metadata, indexer, downloader, post_processor, player, library_dir, capas_dir)
+            for x in (
+                repo,
+                metadata,
+                indexer,
+                downloader,
+                post_processor,
+                player,
+                library_dir,
+                capas_dir,
+                synopsis_translator,
+            )
         )
         cfg = self._config_store.carregar() if precisa_cfg else None
 
@@ -123,6 +139,12 @@ class OrquestradorOmnime:
             self.player: PlayerPort = self._adapter_factory.criar_player(cfg)
         else:
             self.player = player
+
+        if synopsis_translator is None:
+            assert cfg is not None
+            self.synopsis_translator: SynopsisTranslatorPort = self._adapter_factory.criar_synopsis_translator(cfg)
+        else:
+            self.synopsis_translator = synopsis_translator
 
         self.library_dir = library_dir or (cfg.library_dir if cfg is not None else "")
         self._temp_downloads_dir = str(
@@ -183,6 +205,16 @@ class OrquestradorOmnime:
             self.library_dir,
             temp_downloads_dir=self._temp_downloads_dir,
         )
+        self.tradutor_sinopses = TradutorSinopsesService(
+            self.synopsis_translator,
+            capas_dir=self._capas_dir,
+        )
+        self.storage_stats = StorageStatsService(
+            self.repo,
+            self.downloader,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
         self._scheduler = AgendadorCiclos(lambda: self.executar_ciclo_scheduler())
         self._ciclo_lock = threading.Lock()
 
@@ -215,6 +247,7 @@ class OrquestradorOmnime:
         """Atualiza o diretorio de cache de capas e temporada no catalogo e diagnostico."""
         self._capas_dir = capas_dir
         self.catalogo.definir_capas_dir(capas_dir)
+        self.tradutor_sinopses.definir_capas_dir(capas_dir)
 
     @property
     def temp_downloads_dir(self) -> str:
@@ -292,12 +325,44 @@ class OrquestradorOmnime:
         return cfg
 
     def sincronizar_temporada(
-        self, season: Optional[str] = None, year: Optional[int] = None
+        self,
+        season: Optional[str] = None,
+        year: Optional[int] = None,
+        usar_cache_se_disponivel: bool = False,
     ) -> list[SeasonCatalogEntry]:
-        """Consulta a grade da temporada no AniList e atualiza obras seguidas."""
-        resultado = self.catalogo.sincronizar_temporada(season=season, year=year)
+        """Consulta a grade da temporada no AniList (ou cache) e atualiza obras seguidas."""
+        resultado = self.catalogo.sincronizar_temporada(
+            season=season,
+            year=year,
+            usar_cache_se_disponivel=usar_cache_se_disponivel,
+        )
         self._emitir_evento(LogEmitido(f"Temporada sincronizada ({len(resultado)} obras encontradas)."))
         return resultado
+
+    def obter_sinopse_traduzida_cache(self, anilist_id: int, texto_original: str) -> Optional[str]:
+        """Consulta traducao de sinopse ja armazenada no cache local."""
+        return self.tradutor_sinopses.obter_traducao_cache(anilist_id, texto_original)
+
+    def traduzir_sinopse(self, anilist_id: int, texto_original: str) -> Optional[str]:
+        """Traduz a sinopse via servico resiliente e persiste em cache local."""
+        return self.tradutor_sinopses.traduzir_sinopse(anilist_id, texto_original)
+
+    def calcular_espaco_watchlist(
+        self, episodios_por_obra: Mapping[int, Sequence[TrackedEpisode]]
+    ) -> SnapshotEspacoWatchlist:
+        """Calcula espaco ocupado na Biblioteca por obra e episodio deduplicando hardlinks."""
+        return self.storage_stats.calcular_espaco_obras(episodios_por_obra)
+
+    def limpar_assistidos_obra(self, anilist_id: int) -> ResultadoLimpezaAssistidos:
+        """Remove videos na Biblioteca de episodios assistidos da obra com protecao a seeding."""
+        with self._ciclo_lock:
+            resultado = self.storage_stats.limpar_assistidos_obra(
+                anilist_id,
+                encerrar_player_cb=self.player_mgr.encerrar_player_ativo_se_episodio,
+            )
+            self._emitir_evento(WatchlistAlterada(anilist_id))
+            self._emitir_evento(LogEmitido(resultado.mensagem))
+            return resultado
 
     def adicionar_a_watchlist(
         self,
@@ -346,6 +411,7 @@ class OrquestradorOmnime:
             self.substituicao_pt,
             self.reconciliador_batch,
             self.otimizador,
+            self.storage_stats,
         ):
             s.definir_temp_downloads_dir(self._temp_downloads_dir)
 
@@ -366,6 +432,7 @@ class OrquestradorOmnime:
             self.substituicao_pt,
             self.reconciliador_batch,
             self.otimizador,
+            self.storage_stats,
         ):
             s.definir_library_dir(novo_abs)
 
@@ -384,6 +451,7 @@ class OrquestradorOmnime:
                 self.substituicao_pt,
                 self.player_mgr,
                 self.reconciliador_batch,
+                self.storage_stats,
             ):
                 s.definir_downloader(downloader)
         if post_processor is not None:
@@ -559,8 +627,10 @@ class OrquestradorOmnime:
         }
 
     def limpar_cache_temporada_e_capas(self) -> dict[str, int]:
-        """Limpa os caches de temporada e capas armazenados em disco."""
-        return self.catalogo.limpar_cache_disco()
+        """Limpa os caches de temporada, capas e sinopses armazenados em disco."""
+        resumo = dict(self.catalogo.limpar_cache_disco())
+        resumo["sinopses_removidas"] = self.tradutor_sinopses.limpar_cache_disco()
+        return resumo
 
     def obter_diagnostico_sistema(self) -> dict[str, Any]:
         """Consolida metricas tecnicas e caminhos do sistema sem expor credenciais."""
@@ -576,6 +646,10 @@ class OrquestradorOmnime:
         self.parar_scheduler()
         try:
             self.metadata.fechar()
+        except Exception:
+            pass
+        try:
+            self.synopsis_translator.fechar()
         except Exception:
             pass
         self.repo.encerrar()

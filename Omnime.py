@@ -27,8 +27,8 @@ def _criar_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--ui",
         choices=BACKENDS_UI_SUPORTADOS,
-        default="ctk",
-        help="Backend grafico da interface desktop (padrao: ctk).",
+        default="pyside6",
+        help="Backend grafico da interface desktop (padrao: pyside6).",
     )
     parser.add_argument(
         "--mock",

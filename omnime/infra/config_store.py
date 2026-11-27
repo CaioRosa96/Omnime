@@ -1,14 +1,21 @@
 """Armazenamento desacoplado de configuracoes (.env + preferencias.json) sem mutar os.environ."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+import json
 import os
 import sys
-from typing import Any, Mapping, Optional
+from types import MappingProxyType
+from typing import Any, Mapping, Optional, Sequence
 
 from ..detector_ferramentas import DetectorFerramentas, resolver_python_venv
 from ..ports.config_store_port import ConfigStorePort
 from ..preferencias_portateis import PreferenciasPortateis
+from ..presentation.shortcuts import (
+    desserializar_atalhos_json,
+    mesclar_atalhos_personalizados,
+    serializar_atalhos_json,
+)
 from .paths import (
     obter_capas_dir_padrao,
     obter_db_path_padrao,
@@ -61,6 +68,11 @@ class ConfiguracaoSistema:
     auto_delete_watched_video: bool = False
     dev_mode: bool = False
     temp_downloads_dir: str = ""
+    auto_translate_synopses: bool = True
+    shortcuts: Mapping[str, str] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))
 
 
 class EnvJsonConfigStore(ConfigStorePort):
@@ -74,6 +86,7 @@ class EnvJsonConfigStore(ConfigStorePort):
         base = diretorio_execucao or obter_diretorio_execucao()
         self._dir_execucao = base
         self._dir_projeto = diretorio_projeto or base
+        self._dir_projeto_explicito = diretorio_projeto is not None or diretorio_execucao is not None
         self._overrides: dict[str, str] = {}
 
     def obter_diretorio_execucao(self) -> str:
@@ -171,6 +184,10 @@ class EnvJsonConfigStore(ConfigStorePort):
             auto_delete_watched_video=self._parse_bool(mapa.get("OMNIME_AUTO_DELETE_WATCHED", "false")),
             dev_mode=self._parse_bool(mapa.get("OMNIME_DEV_MODE", "false")),
             temp_downloads_dir=mapa.get("OMNIME_TEMP_DOWNLOADS_DIR", "").strip(),
+            auto_translate_synopses=self._parse_bool(mapa.get("OMNIME_TRANSLATE_SYNOPSES", "true")),
+            shortcuts=mesclar_atalhos_personalizados(
+                desserializar_atalhos_json(mapa.get("OMNIME_SHORTCUTS_JSON", ""))
+            ),
         )
 
     @staticmethod
@@ -191,12 +208,17 @@ class EnvJsonConfigStore(ConfigStorePort):
             "QBITTORRENT_PASSWORD": str(getattr(config, "qb_password", "")),
             "OMNIME_AUTO_DELETE_WATCHED": "true" if getattr(config, "auto_delete_watched_video", False) else "false",
             "OMNIME_DEV_MODE": "true" if getattr(config, "dev_mode", False) else "false",
+            "OMNIME_TRANSLATE_SYNOPSES": (
+                "true" if getattr(config, "auto_translate_synopses", True) else "false"
+            ),
         }
 
     def salvar(self, caminho_env: str, config: Any) -> None:
         """Persiste configuracoes em .env, preferencias.json e snapshot interno sem mutar os.environ."""
         atualizacoes = self._serializar_atualizacoes(config)
+        atalhos_json = serializar_atalhos_json(getattr(config, "shortcuts", {}) or {})
         self._overrides.update(atualizacoes)
+        self._overrides["OMNIME_SHORTCUTS_JSON"] = atalhos_json
 
         linhas_existentes: list[str] = []
         if os.path.isfile(caminho_env):
@@ -224,4 +246,46 @@ class EnvJsonConfigStore(ConfigStorePort):
         with open(caminho_env, "w", encoding="utf-8") as arq:
             arq.write("\n".join(novas_linhas) + "\n")
 
-        PreferenciasPortateis.salvar(PreferenciasPortateis.caminho_no_diretorio(pasta_pai), atualizacoes)
+        prefs = dict(atualizacoes)
+        prefs["OMNIME_SHORTCUTS_JSON"] = atalhos_json
+        PreferenciasPortateis.salvar(PreferenciasPortateis.caminho_no_diretorio(pasta_pai), prefs)
+
+    def obter_animes_recolhidos(self) -> set[int]:
+        """Recupera os anilist_id recolhidos na Watchlist a partir das preferencias locais."""
+        bruto = self._montar_mapa_efetivo().get("OMNIME_WATCHLIST_RECOLHIDOS", "")
+        if not bruto or not bruto.strip():
+            return set()
+        try:
+            dados = json.loads(bruto)
+        except (ValueError, TypeError):
+            return set()
+        if not isinstance(dados, list):
+            return set()
+        ids: set[int] = set()
+        for item in dados:
+            try:
+                ids.add(int(item))
+            except (TypeError, ValueError):
+                continue
+        return ids
+
+    def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None:
+        """Persiste os anilist_id recolhidos apenas em preferencias.json e overrides."""
+        ordenados = sorted({int(item) for item in ids})
+        payload = json.dumps(ordenados, separators=(",", ":"))
+        self._overrides["OMNIME_WATCHLIST_RECOLHIDOS"] = payload
+        PreferenciasPortateis.salvar(
+            PreferenciasPortateis.caminho_no_diretorio(self._dir_projeto),
+            {"OMNIME_WATCHLIST_RECOLHIDOS": payload},
+        )
+
+    def salvar_tema(self, tema: str) -> None:
+        """Persiste o tema escolhido em preferencias.json e overrides sem mutar os.environ."""
+        if tema not in ("escuro", "claro", "alto_contraste", "ms_dos"):
+            return
+        self._overrides["OMNIME_TEMA"] = tema
+        self._overrides["tema"] = tema
+        caminho = self._dir_projeto if self._dir_projeto_explicito else None
+        PreferenciasPortateis.salvar_tema(
+            tema, caminho=caminho, atualizar_ambiente=False
+        )

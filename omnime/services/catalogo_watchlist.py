@@ -124,11 +124,19 @@ class CatalogoWatchlistService:
                 self._sincronizar_episodios_calendario(aid, cal["airing_schedule"], obra_atual.profile)
 
     def sincronizar_temporada(
-        self, season: Optional[str] = None, year: Optional[int] = None
+        self,
+        season: Optional[str] = None,
+        year: Optional[int] = None,
+        usar_cache_se_disponivel: bool = False,
     ) -> list[SeasonCatalogEntry]:
-        """Consulta a grade da temporada no provedor e atualiza episodios de obras seguidas."""
-        itens = self._metadata.buscar_temporada(season=season, year=year)
+        """Consulta a grade da temporada no provedor (ou cache se permitido) e atualiza obras seguidas."""
         seguidos = {o.anilist_id: o for o in self._repo.listar_obras()}
+        if usar_cache_se_disponivel and season and year is not None:
+            em_cache = self._season_cache.carregar(set(seguidos), season=season, year=year)
+            if em_cache:
+                return em_cache
+
+        itens = self._metadata.buscar_temporada(season=season, year=year)
         resultado: list[SeasonCatalogEntry] = []
         ids_sincronizados: set[int] = set()
         for raw_item in itens:
@@ -146,7 +154,7 @@ class CatalogoWatchlistService:
                 )
         self._reconciliar_obras_fora_da_temporada(seguidos, ids_sincronizados)
         if resultado:
-            self._season_cache.salvar(resultado)
+            self._season_cache.salvar(resultado, season=season, year=year)
         return resultado
 
     def adicionar_a_watchlist(

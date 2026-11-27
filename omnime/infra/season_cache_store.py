@@ -6,6 +6,7 @@ import json
 import os
 from typing import Any, Mapping, Optional, Sequence
 
+from ..domain.formatadores import obter_estacao_e_ano_atuais
 from ..domain.models import SeasonCatalogEntry
 from .paths import obter_capas_dir_padrao
 
@@ -13,7 +14,7 @@ _EXTENSOES_CAPA = (".jpg", ".jpeg", ".png", ".webp")
 
 
 class SeasonCacheStore:
-    """Persiste e consulta entradas de catalogo em memoria e no arquivo temporada_cache.json."""
+    """Persiste e consulta entradas de catalogo em memoria e arquivos JSON por temporada."""
 
     def __init__(
         self,
@@ -23,13 +24,29 @@ class SeasonCacheStore:
         self._cache_file_path = cache_file_path
         self._capas_dir = capas_dir or obter_capas_dir_padrao()
         self._itens: dict[int, SeasonCatalogEntry] = {}
+        self._temporadas: dict[tuple[str, int], list[SeasonCatalogEntry]] = {}
 
     def definir_capas_dir(self, capas_dir: str) -> None:
         """Atualiza o diretorio de cache de capas e temporada em disco."""
         self._capas_dir = capas_dir
 
-    def resolver_caminho_cache(self) -> Optional[str]:
-        """Retorna o caminho completo de temporada_cache.json ou None se indisponivel."""
+    def resolver_caminho_cache(
+        self, season: Optional[str] = None, year: Optional[int] = None
+    ) -> Optional[str]:
+        """Retorna o caminho completo do JSON de cache (geral ou especifico por temporada/ano)."""
+        if self._cache_file_path and season is None and year is None:
+            return self._cache_file_path
+        if season and year is not None:
+            if isinstance(self._capas_dir, str) and self._capas_dir:
+                return os.path.join(
+                    self._capas_dir, f"temporada_cache_{season.strip().upper()}_{int(year)}.json"
+                )
+            if self._cache_file_path:
+                pasta = os.path.dirname(os.path.abspath(self._cache_file_path))
+                return os.path.join(
+                    pasta, f"temporada_cache_{season.strip().upper()}_{int(year)}.json"
+                )
+            return None
         if self._cache_file_path:
             return self._cache_file_path
         if isinstance(self._capas_dir, str) and self._capas_dir:
@@ -49,38 +66,53 @@ class SeasonCacheStore:
                 entry = SeasonCatalogEntry.from_dict(item)
                 self._itens[entry.anilist_id] = entry
 
-    def salvar(self, itens: Sequence[SeasonCatalogEntry]) -> None:
-        """Grava a lista de entradas da temporada em temporada_cache.json."""
-        caminho = self.resolver_caminho_cache()
-        if not caminho:
-            return
+    def _gravar_json(self, caminho: str, itens: Sequence[SeasonCatalogEntry]) -> None:
         try:
             os.makedirs(os.path.dirname(os.path.abspath(caminho)), exist_ok=True)
             serializados = [item.to_dict() for item in itens]
-            with open(caminho, "w", encoding="utf-8") as arq:
+            temporario = f"{caminho}.tmp"
+            with open(temporario, "w", encoding="utf-8") as arq:
                 json.dump(serializados, arq, ensure_ascii=False)
+            os.replace(temporario, caminho)
         except OSError:
             pass
 
-    def carregar(self, ids_seguidos: set[int]) -> list[SeasonCatalogEntry]:
-        """Carrega rapidamente a ultima grade salva em disco com flags de watchlist atualizadas."""
+    def salvar(
+        self,
+        itens: Sequence[SeasonCatalogEntry],
+        season: Optional[str] = None,
+        year: Optional[int] = None,
+    ) -> None:
+        """Grava a lista de entradas da temporada no cache especifico e no cache principal quando atual."""
+        lista = list(itens)
+        if season and year is not None:
+            chave = (season.strip().upper(), int(year))
+            self._temporadas[chave] = lista
+            caminho_temp = self.resolver_caminho_cache(season=chave[0], year=chave[1])
+            if caminho_temp:
+                self._gravar_json(caminho_temp, lista)
+            est_atual, ano_atual = obter_estacao_e_ano_atuais(uppercase=True)
+            if chave != (est_atual, ano_atual):
+                return
         caminho = self.resolver_caminho_cache()
-        if not caminho or not os.path.isfile(caminho):
-            return []
-        try:
-            with open(caminho, "r", encoding="utf-8") as arq:
-                brutos = json.load(arq)
-            if not isinstance(brutos, list):
-                return []
-        except (OSError, ValueError):
-            return []
+        if caminho:
+            self._gravar_json(caminho, lista)
 
+    def _hidratar_lista(
+        self, brutos: Sequence[Any], ids_seguidos: set[int]
+    ) -> list[SeasonCatalogEntry]:
         resultado: list[SeasonCatalogEntry] = []
         for item in brutos:
-            if not isinstance(item, Mapping) or "anilist_id" not in item:
+            if isinstance(item, SeasonCatalogEntry):
+                aid = item.anilist_id
+                capa_local = item.cover_local_path
+                entry_base = item
+            elif isinstance(item, Mapping) and "anilist_id" in item:
+                aid = int(item["anilist_id"])
+                capa_local = item.get("cover_local_path")
+                entry_base = SeasonCatalogEntry.from_dict(item, default_id=aid)
+            else:
                 continue
-            aid = int(item["anilist_id"])
-            capa_local = item.get("cover_local_path")
             if isinstance(capa_local, str) and capa_local and not os.path.isfile(capa_local):
                 capa_local = None
             elif capa_local is not None and not isinstance(capa_local, str):
@@ -90,7 +122,7 @@ class SeasonCacheStore:
                 if os.path.isfile(cand_capa):
                     capa_local = cand_capa
             entry = replace(
-                SeasonCatalogEntry.from_dict(item, default_id=aid),
+                entry_base,
                 is_tracked=aid in ids_seguidos,
                 cover_local_path=capa_local,
             )
@@ -98,34 +130,77 @@ class SeasonCacheStore:
             resultado.append(entry)
         return resultado
 
+    def carregar(
+        self,
+        ids_seguidos: set[int],
+        season: Optional[str] = None,
+        year: Optional[int] = None,
+    ) -> list[SeasonCatalogEntry]:
+        """Carrega rapidamente a grade salva em memoria/disco com flags de watchlist atualizadas."""
+        if season and year is not None:
+            chave = (season.strip().upper(), int(year))
+            em_memoria = self._temporadas.get(chave)
+            if em_memoria:
+                return self._hidratar_lista(em_memoria, ids_seguidos)
+        caminho = self.resolver_caminho_cache(season=season, year=year)
+        if not caminho or not os.path.isfile(caminho):
+            return []
+        try:
+            with open(caminho, "r", encoding="utf-8") as arq:
+                brutos = json.load(arq)
+            if not isinstance(brutos, list):
+                return []
+        except (OSError, ValueError):
+            return []
+        hidratados = self._hidratar_lista(brutos, ids_seguidos)
+        if season and year is not None and hidratados:
+            self._temporadas[(season.strip().upper(), int(year))] = hidratados
+        return hidratados
+
     def limpar_disco(self) -> dict[str, int]:
-        """Remove temporada_cache.json e arquivos de capa em disco sem recursao."""
+        """Remove caches de temporada JSON e arquivos de capa em disco sem recursao."""
         cache_temporada_removido = 0
+        caminhos_json: list[str] = []
         caminho_cache = self.resolver_caminho_cache()
         if caminho_cache:
-            for idx, alvo in enumerate((caminho_cache, f"{caminho_cache}.tmp")):
-                if os.path.isfile(alvo):
-                    try:
-                        os.remove(alvo)
-                        if idx == 0:
-                            cache_temporada_removido = 1
-                    except OSError:
-                        pass
+            caminhos_json.extend((caminho_cache, f"{caminho_cache}.tmp"))
 
         capas_removidas = 0
         if isinstance(self._capas_dir, str) and os.path.isdir(self._capas_dir):
             try:
                 for entrada in os.scandir(self._capas_dir):
-                    if entrada.is_file() and entrada.name.lower().endswith(_EXTENSOES_CAPA):
+                    if not entrada.is_file():
+                        continue
+                    nome_low = entrada.name.lower()
+                    if nome_low.endswith(_EXTENSOES_CAPA):
                         try:
                             os.remove(entrada.path)
                             capas_removidas += 1
                         except OSError:
                             pass
+                    elif nome_low.startswith("temporada_cache") and (
+                        nome_low.endswith(".json") or nome_low.endswith(".json.tmp")
+                    ):
+                        caminhos_json.append(entrada.path)
             except OSError:
                 pass
 
+        vistos: set[str] = set()
+        for alvo in caminhos_json:
+            norm = os.path.normcase(os.path.abspath(alvo))
+            if norm in vistos:
+                continue
+            vistos.add(norm)
+            if os.path.isfile(alvo):
+                try:
+                    os.remove(alvo)
+                    if alvo.lower().endswith(".json"):
+                        cache_temporada_removido += 1
+                except OSError:
+                    pass
+
         self._itens.clear()
+        self._temporadas.clear()
         return {
             "capas_removidas": capas_removidas,
             "cache_temporada_removido": cache_temporada_removido,

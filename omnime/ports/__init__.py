@@ -9,6 +9,7 @@ from .metadata_port import MetadataPort
 from .player_port import PlayerPort
 from .post_processor_port import PostProcessorPort
 from .repository_port import RepositoryPort
+from .synopsis_translator_port import SynopsisTranslatorPort
 from .system_launcher_port import SystemLauncherPort
 from .tool_installer_port import ToolInstallerPort
 
@@ -22,6 +23,7 @@ __all__ = [
     "PlayerPort",
     "PostProcessorPort",
     "RepositoryPort",
+    "SynopsisTranslatorPort",
     "SystemLauncherPort",
     "ToolInstallerPort",
 ]
