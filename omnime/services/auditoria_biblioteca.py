@@ -63,8 +63,22 @@ class AuditoriaBibliotecaService:
                 processados_ids.add(ep.episode_id)
                 reprocessados.append(executar_pos_processamento(ep_trad, raw_rec))
             else:
-                app_logger.error(
-                    "[AUDITORIA] %s esta PRONTO sem arquivo na biblioteca nem bruto localizado.",
+                app_logger.warning(
+                    "[AUDITORIA] %s estava PRONTO sem arquivo fisico nem bruto localizado; movendo para ERRO.",
                     ep.episode_id,
                 )
+                ep_ausente = replace(
+                    ep,
+                    status=EpisodeStatus.ATRASADO_OU_ERRO,
+                    processed_file_path=None,
+                    raw_file_path=None,
+                    torrent_hash=None,
+                    error_message=(
+                        "Arquivo de video nao encontrado no disco. "
+                        "Clique em Buscar Agora ou Marcar Assistido."
+                    ),
+                )
+                self._repo.salvar_episodio(ep_ausente)
+                self._repo.limpar_arquivo_processado(ep.episode_id, limpar_raw=True)
+                reprocessados.append(ep_ausente)
         return reprocessados

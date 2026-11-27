@@ -74,6 +74,25 @@ def obter_rotulo_botao_reproducao(dto: EpisodeViewDTO) -> str:
     return "Assistir"
 
 
+def formatar_mensagem_erro_ui(mensagem: Optional[str], limite: int = 220) -> Optional[str]:
+    """Resume mensagens multi-linha ou tracebacks longos para exibicao segura no card."""
+    bruto = str(mensagem or "").strip()
+    if not bruto:
+        return None
+    linhas = [
+        linha.strip()
+        for linha in bruto.splitlines()
+        if linha.strip() and not set(linha.strip()).issubset({"^", "~", "-"})
+    ]
+    if len(linhas) > 1 or "Traceback (most recent call last):" in bruto:
+        texto = linhas[-1] if linhas else bruto
+    else:
+        texto = " ".join(bruto.split())
+    if len(texto) > limite:
+        return texto[: max(1, limite - 3)].rstrip() + "..."
+    return texto
+
+
 def formatar_metadados_dev_episodio(dto: EpisodeViewDTO) -> str:
     """Formata metadados tecnicos do episodio para exibicao exclusiva no Modo Desenvolvedor."""
     utc_str = dto.airing_at_utc.strip() if dto.airing_at_utc else "--"
@@ -175,14 +194,18 @@ def apresentar_card_episodio(
 
         precisa_recomecar = dto.playback_position_ms > 0 and not dto.is_watched and tem_video_ou_pronto
         precisa_concluir = dto.is_watched and bool(dto.processed_file_path)
-        if precisa_recomecar:
-            mostrar_rec, rec_txt, rec_acao = True, "Recomecar do 00:00", "recomecar"
-        elif precisa_concluir:
-            mostrar_rec, rec_txt, rec_acao = True, "Confirmar Conclusao", "concluir"
-        else:
-            mostrar_rec, rec_txt, rec_acao = False, "", "nenhuma"
-        mostrar_retrad = not em_pipeline and (tem_video_ou_pronto or bool(dto.raw_file_path))
+        mostrar_rec, rec_txt, rec_acao = (
+            (True, "Recomecar do 00:00", "recomecar")
+            if precisa_recomecar
+            else ((True, "Confirmar Conclusao", "concluir") if precisa_concluir else (False, "", "nenhuma"))
+        )
+        esta_assistido = bool(dto.is_watched or status_up in ESTADOS_UI_ASSISTIDO)
+        mostrar_retrad = not em_pipeline and (
+            tem_video_ou_pronto or (bool(dto.raw_file_path) and not esta_assistido)
+        )
 
+    esta_assistido_final = bool(dto.is_watched or status_up in ESTADOS_UI_ASSISTIDO)
+    erro_limpo = None if esta_assistido_final else formatar_mensagem_erro_ui(dto.error_message)
     watched_txt = (
         "Desmarcar"
         if dto.is_watched
@@ -202,7 +225,7 @@ def apresentar_card_episodio(
         progresso_valor=prog_val,
         progresso_texto=prog_txt,
         progresso_cor=prog_cor,
-        erro_texto=f"Erro: {dto.error_message}" if dto.error_message else None,
+        erro_texto=f"Erro: {erro_limpo}" if erro_limpo else None,
         controles_habilitados=controles_hab,
         primario_texto=prim_txt,
         primario_habilitado=prim_hab,

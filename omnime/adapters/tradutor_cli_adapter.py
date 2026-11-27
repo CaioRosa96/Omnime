@@ -91,7 +91,7 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
         payload = self._extrair_json_stdout(proc.stdout)
         output_video = payload.get("output_video_path") if payload else None
         stderr_limpo = (proc.stderr or "").strip()
-        error_msg = payload.get("error_message") if payload else (stderr_limpo or None)
+        error_msg = payload.get("error_message") if payload else self._resumir_erro_stderr(stderr_limpo)
         status_cli = payload.get("status") if payload else "SEM_JSON"
         app_logger.info(
             "[TRADUTOR] CLI finalizou em %.2fs | exit_code=%s | status=%s | output=%s",
@@ -176,6 +176,25 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
             output_video_path=None,
             error_message=error_msg or f"Falha no pos-processamento (exit code {proc.returncode}).",
         )
+
+    @staticmethod
+    def _resumir_erro_stderr(stderr_limpo: str, limite: int = 300) -> Optional[str]:
+        """Resume stderr bruto (ex. tracebacks Python) preservando mensagens curtas."""
+        bruto = (stderr_limpo or "").strip()
+        if not bruto:
+            return None
+        linhas = [
+            linha.strip()
+            for linha in bruto.splitlines()
+            if linha.strip() and not set(linha.strip()).issubset({"^", "~", "-"})
+        ]
+        if len(linhas) > 1 or "Traceback (most recent call last):" in bruto:
+            resumo = linhas[-1] if linhas else bruto
+        else:
+            resumo = " ".join(bruto.split())
+        if len(resumo) > limite:
+            return resumo[: max(1, limite - 3)].rstrip() + "..."
+        return resumo
 
     @staticmethod
     def _construir_env_utf8() -> dict[str, str]:

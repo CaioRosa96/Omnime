@@ -186,6 +186,7 @@ class GerenciadorPlayerService:
             ep_atualizado,
             is_watched=True,
             status=EpisodeStatus.ASSISTIDO,
+            error_message=None,
         )
         self._repo.salvar_episodio(novo)
         self._emitir("episodio_atualizado", novo)
@@ -212,6 +213,7 @@ class GerenciadorPlayerService:
             is_watched=watched,
             status=EpisodeStatus.ASSISTIDO if watched else status_desmarcado,
             playback_position_ms=ep.playback_position_ms if watched else 0,
+            error_message=None,
         )
         self._repo.salvar_episodio(novo)
         self._emitir("episodio_atualizado", novo)
