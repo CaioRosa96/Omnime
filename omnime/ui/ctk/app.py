@@ -4,7 +4,7 @@ from __future__ import annotations
 import queue
 import threading
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Mapping, Optional
 import customtkinter as ctk
 
 from ... import __version__
@@ -365,6 +365,14 @@ class InterfaceGrafica(ctk.CTk):
     def update_cover_image(self, anilist_id: int, image_path: str) -> None:
         """Agenda de forma thread-safe a atualizacao da capa de um anime."""
         self._agendar_ui(lambda: self.painel_grade.atualizar_capa_card(anilist_id, image_path))
+
+    def update_synopsis(self, anilist_id: int, synopsis_pt: str) -> None:
+        """Compatibilidade de contrato InterfaceGraficaPort no backend legado CTk."""
+        _ = (anilist_id, synopsis_pt)
+
+    def apply_shortcuts(self, shortcuts: Mapping[str, str]) -> None:
+        """Compatibilidade de contrato InterfaceGraficaPort no backend legado CTk."""
+        _ = shortcuts
 
     def update_system_status(self, status: SystemStatusDTO) -> None:
         """Agenda de forma thread-safe a atualizacao dos badges das integracoes."""

@@ -1,0 +1,206 @@
+"""Modal PySide6 para escolha do modo de download e perfil inicial ao acompanhar anime."""
+from __future__ import annotations
+
+from typing import Callable, Optional
+
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QRadioButton,
+    QVBoxLayout,
+)
+
+from ...contratos_ui import SearchProfileDTO
+from ...presentation.profile_options import (
+    CODECS_SELECAO_DOWNLOAD,
+    RESOLUCOES_SELECAO_DOWNLOAD,
+    construir_perfil_selecao_download,
+    preferir_batch_padrao_por_modo,
+    resolver_preferir_batch_dto,
+)
+
+
+class ModalSelecaoDownloadQt(QDialog):
+    """Permite escolher On Demand, Faixa Customizada ou Padrao antes de rastrear."""
+
+    def __init__(
+        self,
+        parent=None,
+        anime_title: str = "",
+        total_episodes: Optional[int] = None,
+        perfil_inicial: Optional[SearchProfileDTO] = None,
+        on_confirm: Optional[Callable[[SearchProfileDTO], None]] = None,
+    ) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Configurar Acompanhamento")
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        self._anime_title = anime_title
+        self._total_episodes = total_episodes
+        self._perfil_inicial = perfil_inicial
+        self._on_confirm = on_confirm
+        self._modo_atual = perfil_inicial.modo_download if perfil_inicial else "ON_DEMAND"
+        self._construir_widgets()
+        self._preencher_valores_iniciais()
+
+    def _construir_widgets(self) -> None:
+        raiz = QVBoxLayout(self)
+        raiz.setContentsMargins(16, 16, 16, 16)
+        raiz.setSpacing(10)
+
+        self.lbl_titulo = QLabel(self._anime_title or "Selecionar Modo de Download", self)
+        self.lbl_titulo.setWordWrap(True)
+        self.lbl_titulo.setProperty("typo", "titulo_modal")
+        raiz.addWidget(self.lbl_titulo)
+
+        total_txt = f"Total previsto: {self._total_episodes} ep." if self._total_episodes else "Total de episodios: em aberto"
+        self.lbl_info = QLabel(total_txt, self)
+        self.lbl_info.setProperty("role", "secundario")
+        raiz.addWidget(self.lbl_info)
+
+        card_modos = QFrame(self)
+        card_modos.setProperty("variant", "card")
+        box_modos = QVBoxLayout(card_modos)
+        box_modos.setContentsMargins(12, 10, 12, 10)
+        box_modos.setSpacing(6)
+
+        self._grupo_modos = QButtonGroup(self)
+        self.radio_on_demand = QRadioButton("On Demand (janela deslizante de 3 episodios)", card_modos)
+        self.radio_faixa = QRadioButton("Faixa Customizada (intervalo especifico)", card_modos)
+        self.radio_padrao = QRadioButton("Padrao Completo (todos os episodios)", card_modos)
+
+        for rb, modo in (
+            (self.radio_on_demand, "ON_DEMAND"),
+            (self.radio_faixa, "FAIXA"),
+            (self.radio_padrao, "PADRAO"),
+        ):
+            self._grupo_modos.addButton(rb)
+            rb.toggled.connect(lambda checked, m=modo: self.selecionar_modo(m) if checked else None)
+            box_modos.addWidget(rb)
+
+        linha_faixa = QHBoxLayout()
+        linha_faixa.setContentsMargins(22, 0, 0, 4)
+        linha_faixa.setSpacing(8)
+        linha_faixa.addWidget(QLabel("De:", card_modos))
+        self.entry_inicio = QLineEdit(card_modos)
+        self.entry_inicio.setFixedWidth(70)
+        linha_faixa.addWidget(self.entry_inicio)
+        linha_faixa.addWidget(QLabel("Ate:", card_modos))
+        self.entry_fim = QLineEdit(card_modos)
+        self.entry_fim.setFixedWidth(70)
+        self.entry_fim.setPlaceholderText("Fim")
+        linha_faixa.addWidget(self.entry_fim)
+        linha_faixa.addStretch(1)
+        box_modos.addLayout(linha_faixa)
+        raiz.addWidget(card_modos)
+
+        linha_filtros = QHBoxLayout()
+        linha_filtros.setSpacing(10)
+        linha_filtros.addWidget(QLabel("Resolucao:", self))
+        self.combo_resolucao = QComboBox(self)
+        self.combo_resolucao.addItems(RESOLUCOES_SELECAO_DOWNLOAD)
+        linha_filtros.addWidget(self.combo_resolucao, 1)
+
+        linha_filtros.addWidget(QLabel("Codec:", self))
+        self.combo_codec = QComboBox(self)
+        self.combo_codec.addItems(CODECS_SELECAO_DOWNLOAD)
+        linha_filtros.addWidget(self.combo_codec, 1)
+        raiz.addLayout(linha_filtros)
+
+        self.chk_preferir_batch = QCheckBox(
+            "Priorizar pacotes Batch (temporada/cour completo)", self
+        )
+        raiz.addWidget(self.chk_preferir_batch)
+
+        rodape = QHBoxLayout()
+        rodape.addStretch(1)
+        self.btn_cancelar = QPushButton("Cancelar", self)
+        self.btn_cancelar.setProperty("variant", "secundario")
+        self.btn_cancelar.clicked.connect(self.reject)
+        rodape.addWidget(self.btn_cancelar)
+
+        self.btn_confirmar = QPushButton("Confirmar", self)
+        self.btn_confirmar.setProperty("variant", "sucesso")
+        self.btn_confirmar.clicked.connect(self._confirmar)
+        rodape.addWidget(self.btn_confirmar)
+        raiz.addLayout(rodape)
+
+    def _preencher_valores_iniciais(self) -> None:
+        base = self._perfil_inicial
+        if base is not None:
+            self.combo_resolucao.setCurrentText(base.resolution)
+            self.combo_codec.setCurrentText(base.codec)
+            self.entry_inicio.setText(str(base.faixa_inicio or 1))
+            if base.faixa_fim is not None:
+                self.entry_fim.setText(str(base.faixa_fim))
+            elif self._total_episodes:
+                self.entry_fim.setText(str(self._total_episodes))
+        else:
+            self.entry_inicio.setText("1")
+            if self._total_episodes:
+                self.entry_fim.setText(str(self._total_episodes))
+
+        mapa_radio = {
+            "ON_DEMAND": self.radio_on_demand,
+            "FAIXA": self.radio_faixa,
+            "PADRAO": self.radio_padrao,
+        }
+        radio = mapa_radio.get(self._modo_atual, self.radio_on_demand)
+        radio.blockSignals(True)
+        radio.setChecked(True)
+        radio.blockSignals(False)
+        self._atualizar_campos_faixa()
+        pref_batch = (
+            resolver_preferir_batch_dto(base)
+            if base is not None
+            else preferir_batch_padrao_por_modo(self._modo_atual)
+        )
+        self.chk_preferir_batch.setChecked(pref_batch)
+
+    def _atualizar_campos_faixa(self) -> None:
+        habilitado = self._modo_atual == "FAIXA"
+        self.entry_inicio.setEnabled(habilitado)
+        self.entry_fim.setEnabled(habilitado)
+
+    def selecionar_modo(self, modo: str) -> None:
+        """Atualiza o modo selecionado e sincroniza faixa e preferencia de Batch."""
+        if modo not in ("ON_DEMAND", "FAIXA", "PADRAO"):
+            return
+        self._modo_atual = modo
+        mapa_radio = {
+            "ON_DEMAND": self.radio_on_demand,
+            "FAIXA": self.radio_faixa,
+            "PADRAO": self.radio_padrao,
+        }
+        rb = mapa_radio[modo]
+        if not rb.isChecked():
+            rb.blockSignals(True)
+            rb.setChecked(True)
+            rb.blockSignals(False)
+        self._atualizar_campos_faixa()
+        self.chk_preferir_batch.setChecked(preferir_batch_padrao_por_modo(modo))
+
+    def obter_perfil_construido(self) -> SearchProfileDTO:
+        """Constroi SearchProfileDTO validado a partir das selecoes do modal."""
+        return construir_perfil_selecao_download(
+            self._perfil_inicial,
+            self._modo_atual,
+            self.entry_inicio.text(),
+            self.entry_fim.text(),
+            self.combo_resolucao.currentText(),
+            self.combo_codec.currentText(),
+            preferir_batch=self.chk_preferir_batch.isChecked(),
+        )
+
+    def _confirmar(self) -> None:
+        perfil = self.obter_perfil_construido()
+        if self._on_confirm is not None:
+            self._on_confirm(perfil)
+        self.accept()

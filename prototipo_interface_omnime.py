@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 import threading
 import time
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Optional, Sequence
 
 from omnime import __version__
 from omnime.contratos_ui import (
@@ -23,6 +23,7 @@ from omnime.contratos_ui import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    WatchedCleanupResultDTO,
 )
 
 
@@ -77,6 +78,7 @@ class MockControladorApp:
         self._view = view
         self._view.set_controller(self)
         self._scheduler_ativo = True
+        self._recolhidos: set[int] = set()
         self._config = AppConfigDTO(
             library_dir="Biblioteca",
             tradutor_exe_path="bin\\TradutorLegendas\\TradutorLegendas.exe",
@@ -87,13 +89,18 @@ class MockControladorApp:
 
     def load_initial_data(self) -> None:
         self._view.set_dev_mode(self._config.dev_mode)
+        self._view.apply_shortcuts(self._config.shortcuts)
         self._view.log("[MOCK] Carregando temporada e watchlist simulada...")
         self._view.render_season_schedule(self._season_cards)
         self._view.render_watchlist(self._watchlist)
         self.refresh_system_status()
 
-    def sync_season(self, season: Optional[str] = None, year: Optional[int] = None) -> None:
-        self._view.log(f"[MOCK] Sincronizando temporada {season or 'atual'} {year or ''}...")
+    def sync_season(
+        self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
+    ) -> None:
+        self._view.log(
+            f"[MOCK] Sincronizando temporada {season or 'atual'} {year or ''} (rede={forcar_rede})..."
+        )
         self._view.update_progress(1, 1, "Grade sincronizada")
         self._view.render_season_schedule(self._season_cards)
 
@@ -203,6 +210,7 @@ class MockControladorApp:
         anterior = self._config.library_dir
         self._config = config
         self._view.set_dev_mode(bool(getattr(config, "dev_mode", False)))
+        self._view.apply_shortcuts(config.shortcuts)
         self._view.log(f"[MOCK] Configuracoes salvas (Biblioteca: {config.library_dir}).")
         if anterior != config.library_dir:
             self._view.show_library_migration_notice(
@@ -377,6 +385,34 @@ class MockControladorApp:
                     mensagem="Reconciliacao de Batch concluida (simulado).",
                 )
             )
+
+    def solicitar_traducao_sinopses(
+        self, itens: Sequence[tuple[int, str]], forcar: bool = False
+    ) -> None:
+        _ = (itens, forcar)
+
+    def limpar_assistidos_obra(
+        self,
+        anilist_id: int,
+        ao_concluir: Optional[Callable[[WatchedCleanupResultDTO], None]] = None,
+    ) -> None:
+        self._view.log(f"[MOCK] Limpando videos assistidos da obra {anilist_id}...")
+        if callable(ao_concluir):
+            ao_concluir(
+                WatchedCleanupResultDTO(
+                    anilist_id=anilist_id,
+                    mensagem="Limpeza concluida (simulada).",
+                )
+            )
+
+    def abrir_pasta_obra(self, anilist_id: int) -> None:
+        self._view.log(f"[MOCK] Abrindo pasta da obra {anilist_id} (simulado).")
+
+    def obter_animes_recolhidos(self) -> set[int]:
+        return set(self._recolhidos)
+
+    def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None:
+        self._recolhidos = {int(i) for i in ids}
 
     def obter_ferramenta(
         self,

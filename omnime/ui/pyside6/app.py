@@ -1,0 +1,353 @@
+"""Janela principal PySide6 implementando InterfaceGraficaPort (Humble View)."""
+from __future__ import annotations
+
+import sys
+from typing import Any, Callable, Mapping, Optional
+
+from PySide6.QtCore import QObject, QTimer, Qt, Signal
+from PySide6.QtGui import QCloseEvent
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QMainWindow,
+    QStackedWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ...contratos_ui import (
+    AnimeSeasonCardDTO,
+    ControladorViewPort,
+    EpisodeViewDTO,
+    LibraryMigrationResultDTO,
+    SystemStatusDTO,
+    TrackedAnimeDTO,
+)
+from ...presentation.geometria import calcular_geometria_janela_principal
+from ...presentation.sidebar_counters import calcular_contadores_sidebar
+from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
+from ...presentation.watchlist_state import atualizar_episodio_em_animes
+from .acoes_janela_qt import AcoesJanelaQtMixin
+from .carregador_capas_qt import encerrar_carregador_capas_qt
+from .footer import FooterQt
+from .gerenciador_modais import GerenciadorModaisQt
+from .gestor_atalhos_qt import GestorAtalhosQt
+from .grade_semanal import PainelGradeSemanalQt
+from .header import HeaderQt
+from .sidebar import SidebarQt
+from .tema_qss import gerar_qss_tema
+from .watchlist import PainelWatchlistQt
+
+
+class _PonteSinaisQt(QObject):
+    """Transporta callbacks de threads secundarias para o loop principal Qt."""
+
+    despachar = Signal(object)
+
+    def __init__(self, parent: Optional[QObject] = None) -> None:
+        super().__init__(parent)
+        self.despachar.connect(self._executar_callback, Qt.ConnectionType.AutoConnection)
+
+    def _executar_callback(self, callback: object) -> None:
+        if callable(callback):
+            callback()
+
+
+class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
+    """Janela desktop nativa em PySide6 cumprindo o contrato InterfaceGraficaPort."""
+
+    def __init__(self, tema_inicial: Optional[str] = "escuro") -> None:
+        app_qt = QApplication.instance()
+        if not isinstance(app_qt, QApplication):
+            app_qt = QApplication(sys.argv[:1] or ["Omnime"])
+        self._app_qt: QApplication = app_qt
+
+        super().__init__()
+        self.controller: Optional[ControladorViewPort] = None
+        self.tema_ativo = resolver_chave_tema(tema_inicial or "escuro")
+        self._cores_tema: Mapping[str, str | int] = TEMAS[self.tema_ativo]
+        self._dev_mode = False
+        self._fechada = False
+        self._encerrando_janela = False
+        self._aba_atual = "grade"
+        self._watchlist_render_pendente = False
+        self._watchlist_dados_cache: list[TrackedAnimeDTO] = []
+        self._total_grade_cache = 0
+        self._modais = GerenciadorModaisQt(self)
+        self._ponte = _PonteSinaisQt(self)
+
+        self.setWindowTitle("Omnime - Gerenciador Automatico de Animes")
+        self._aplicar_geometria_inicial()
+        self._construir_widgets()
+        self.alternar_tema(self.tema_ativo, persistir=False)
+
+    @property
+    def watchlist_cache(self) -> list[TrackedAnimeDTO]:
+        """Snapshot em memoria da watchlist exibida na interface."""
+        return self._watchlist_dados_cache
+
+    @property
+    def dev_mode(self) -> bool:
+        """Indica se o Modo Desenvolvedor esta ativo na interface."""
+        return self._dev_mode
+
+    def _aplicar_geometria_inicial(self) -> None:
+        tela = self._app_qt.primaryScreen()
+        if tela is not None:
+            disp = tela.availableGeometry()
+            larg, alt, pos_x, pos_y, min_w, min_h = calcular_geometria_janela_principal(
+                disp.width(), disp.height(), escala=1.0
+            )
+            self.setMinimumSize(min_w, min_h)
+            self.resize(larg, alt)
+            self.move(disp.x() + pos_x, disp.y() + pos_y)
+        else:
+            self.setMinimumSize(900, 540)
+            self.resize(1180, 700)
+
+    def _construir_widgets(self) -> None:
+        raiz = QWidget(self)
+        raiz.setObjectName("CentralRoot")
+        layout_raiz = QVBoxLayout(raiz)
+        layout_raiz.setContentsMargins(0, 0, 0, 0)
+        layout_raiz.setSpacing(0)
+
+        self.header = HeaderQt(
+            raiz,
+            on_open_theme=self._abrir_modal_temas,
+            on_open_settings=self._abrir_modal_configuracoes,
+            on_global_search=self._abrir_modal_busca_global,
+        )
+        layout_raiz.addWidget(self.header)
+
+        corpo = QHBoxLayout()
+        corpo.setContentsMargins(0, 0, 0, 0)
+        corpo.setSpacing(0)
+
+        self.sidebar = SidebarQt(
+            raiz,
+            on_select_tab=self._ao_selecionar_aba,
+            on_toggle_scheduler=self._ao_alternar_scheduler,
+        )
+        corpo.addWidget(self.sidebar)
+
+        self._stack_central = QStackedWidget(raiz)
+        self.painel_grade = PainelGradeSemanalQt(
+            self._stack_central,
+            on_anime_action=self._abrir_modal_selecao_download,
+            agendar_ui=self.dispatch,
+            on_sync_season=self._ao_sincronizar_temporada,
+            on_request_translate=self._ao_solicitar_traducao_sinopses,
+        )
+        self.painel_watchlist = PainelWatchlistQt(
+            self._stack_central,
+            on_edit_profile=self._abrir_modal_perfil_anime,
+            on_remove_anime=self._ao_remover_anime,
+            on_play=self._ao_reproduzir_episodio,
+            on_toggle_watched=self._ao_alternar_assistido,
+            on_open_conclusion_modal=self._abrir_modal_conclusao,
+            on_force_translate=self._ao_forcar_retraducao,
+            on_trigger_search=self._ao_buscar_episodio_agora,
+            on_reset_error=self._ao_resetar_erro_episodio,
+            on_open_folder=self._ao_abrir_pasta_episodio,
+            on_search_pt=self._ao_buscar_versao_pt,
+            on_confirm_pt=self._ao_confirmar_substituicao_pt,
+            on_cancel_pt=self._ao_cancelar_substituicao_pt,
+            on_reconcile_batch=self._ao_reconciliar_batch,
+            on_change_collapsed_ids=self._ao_alterar_animes_recolhidos,
+            on_open_anime_folder=self._ao_abrir_pasta_obra,
+            on_clean_watched=self._ao_limpar_assistidos_obra,
+        )
+        self._stack_central.addWidget(self.painel_grade)
+        self._stack_central.addWidget(self.painel_watchlist)
+        corpo.addWidget(self._stack_central, 1)
+        layout_raiz.addLayout(corpo, 1)
+
+        self.footer = FooterQt(
+            raiz,
+            on_trigger_scheduler=self._ao_executar_ciclo_agora,
+            on_open_logs_folder=self._ao_abrir_pasta_logs,
+            on_open_dev_tools=self._abrir_modal_ferramentas_dev,
+            on_change_log_level=self._ao_alterar_nivel_log,
+            dev_mode=self._dev_mode,
+        )
+        layout_raiz.addWidget(self.footer)
+        self.setCentralWidget(raiz)
+        self._gestor_atalhos = GestorAtalhosQt(
+            self,
+            acoes={
+                "aba_grade": lambda: self._ativar_aba_por_atalho("grade"),
+                "aba_watchlist": lambda: self._ativar_aba_por_atalho("watchlist"),
+                "aba_em_andamento": lambda: self._ativar_aba_por_atalho("em_andamento"),
+                "aba_downloads": lambda: self._ativar_aba_por_atalho("downloads"),
+                "focar_filtro": self._atalho_focar_filtro,
+                "busca_global": lambda: self._abrir_modal_busca_global(
+                    self.header.obter_termo_busca()
+                ),
+                "sincronizar_temporada": self._atalho_sincronizar_temporada,
+                "limpar_busca": self._atalho_limpar_busca,
+                "executar_ciclo": self._ao_executar_ciclo_agora,
+                "alternar_recolher_todos": self._atalho_alternar_recolher_todos,
+                "abrir_configuracoes": self._abrir_modal_configuracoes,
+                "abrir_temas": self._abrir_modal_temas,
+                "alternar_logs": self._atalho_alternar_logs,
+            },
+        )
+
+    def set_controller(self, controller: ControladorViewPort) -> None:
+        self.controller = controller
+        if controller is not None:
+            try:
+                self.painel_watchlist.definir_animes_recolhidos(controller.obter_animes_recolhidos())
+            except Exception:
+                pass
+
+    def dispatch(self, callback: Callable[[], None]) -> None:
+        if self._fechada:
+            return
+        try:
+            self._ponte.despachar.emit(callback)
+        except RuntimeError:
+            pass
+
+    def schedule(self, delay_ms: int, callback: Callable[[], None]) -> Any:
+        if self._fechada:
+            return None
+        atraso = max(0, int(delay_ms))
+
+        def _executar() -> None:
+            if not self._fechada:
+                callback()
+
+        self.dispatch(lambda: QTimer.singleShot(atraso, _executar))
+        return None
+
+    def run(self) -> None:
+        """Exibe a janela e inicia o loop de eventos Qt sem duplicar a carga inicial."""
+        self.show()
+        self._app_qt.exec()
+
+    def close(self) -> None:  # type: ignore[override]
+        self._fechada = True
+        self._modais.fechar_todos()
+        encerrar_carregador_capas_qt()
+        super().close()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if self._encerrando_janela or self._fechada:
+            event.accept()
+            return
+        self._encerrando_janela = True
+        try:
+            if self.controller is not None:
+                self.controller.on_closing()
+            else:
+                self.close()
+        finally:
+            self._encerrando_janela = False
+        event.accept()
+
+    def alternar_tema(self, nome_tema: str, persistir: bool = True) -> str:
+        """Aplica folha QSS do tema selecionado e atualiza todos os paineis."""
+        chave = resolver_chave_tema(nome_tema)
+        qss, cores = gerar_qss_tema(chave)
+        self.tema_ativo = chave
+        self._cores_tema = cores
+        self._app_qt.setStyleSheet(qss)
+        self.header.aplicar_tema(cores)
+        self.sidebar.aplicar_tema(cores)
+        self.footer.aplicar_tema(cores)
+        self.painel_grade.aplicar_tema(cores)
+        self.painel_watchlist.aplicar_tema(cores)
+        if persistir and self.controller is not None:
+            self.controller.salvar_tema(chave)
+        return chave
+
+    def render_season_schedule(self, cards: list[AnimeSeasonCardDTO]) -> None:
+        self.dispatch(lambda: self._aplicar_grade(list(cards)))
+
+    def _aplicar_grade(self, cards: list[AnimeSeasonCardDTO]) -> None:
+        self._total_grade_cache = len(cards)
+        self.painel_grade.renderizar_grade(cards)
+        self._atualizar_contadores_sidebar()
+
+    def render_watchlist(self, animes: list[TrackedAnimeDTO]) -> None:
+        self.dispatch(lambda: self._aplicar_watchlist(list(animes)))
+
+    def _aplicar_watchlist(self, animes: list[TrackedAnimeDTO]) -> None:
+        self._watchlist_dados_cache = animes
+        self._atualizar_contadores_sidebar()
+        self._modais.sincronizar_acompanhados({a.anilist_id for a in animes})
+        if self._aba_atual == "grade":
+            self._watchlist_render_pendente = True
+            self.painel_watchlist.definir_dados_sem_renderizar(animes)
+            return
+        self._watchlist_render_pendente = False
+        self.painel_watchlist.renderizar_watchlist(animes)
+
+    def update_episode_card(self, episode: EpisodeViewDTO) -> None:
+        self.dispatch(lambda: self._aplicar_atualizacao_episodio(episode))
+
+    def _aplicar_atualizacao_episodio(self, episode: EpisodeViewDTO) -> None:
+        atualizar_episodio_em_animes(self._watchlist_dados_cache, episode)
+        if not self._watchlist_render_pendente:
+            self.painel_watchlist.atualizar_episodio_card(episode)
+        self._atualizar_contadores_sidebar()
+
+    def update_cover_image(self, anilist_id: int, image_path: str) -> None:
+        def _aplicar() -> None:
+            self.painel_grade.atualizar_capa_card(anilist_id, image_path)
+            self._modais.atualizar_capa(anilist_id, image_path)
+
+        self.dispatch(_aplicar)
+
+    def update_synopsis(self, anilist_id: int, synopsis_pt: str) -> None:
+        """Propaga sinopse traduzida de forma thread-safe para grade e busca global."""
+        def _aplicar() -> None:
+            self.painel_grade.atualizar_sinopse_card(anilist_id, synopsis_pt)
+            self._modais.atualizar_sinopse(anilist_id, synopsis_pt)
+
+        self.dispatch(_aplicar)
+
+    def apply_shortcuts(self, shortcuts: Mapping[str, str]) -> None:
+        """Aplica mapeamento de atalhos personalizados ao vivo na janela principal."""
+        copia = dict(shortcuts or {})
+
+        def _aplicar() -> None:
+            self._gestor_atalhos.aplicar_atalhos(copia)
+
+        self.dispatch(_aplicar)
+
+    def update_system_status(self, status: SystemStatusDTO) -> None:
+        self.dispatch(lambda: self.sidebar.atualizar_status_sistema(status))
+
+    def log(self, msg: str) -> None:
+        self.dispatch(lambda: self.footer.escrever_log(msg))
+
+    def update_progress(
+        self, current: int, total: int, status_msg: Optional[str] = None
+    ) -> None:
+        def _aplicar() -> None:
+            self.footer.set_progresso(current, total, status_msg)
+            if status_msg:
+                self.header.set_status(status_msg)
+
+        self.dispatch(_aplicar)
+
+    def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:
+        self.dispatch(lambda: self._exibir_aviso_migracao(result))
+
+    def set_dev_mode(self, enabled: bool) -> None:
+        def _aplicar() -> None:
+            self._dev_mode = bool(enabled)
+            self.footer.definir_modo_desenvolvedor(self._dev_mode)
+            self.painel_grade.definir_modo_desenvolvedor(self._dev_mode)
+            self.painel_watchlist.definir_modo_desenvolvedor(self._dev_mode)
+
+        self.dispatch(_aplicar)
+
+    def _atualizar_contadores_sidebar(self) -> None:
+        c = calcular_contadores_sidebar(self._total_grade_cache, self._watchlist_dados_cache)
+        self.sidebar.atualizar_contadores(
+            c.total_grade, c.total_watchlist, c.downloads, c.em_andamento
+        )

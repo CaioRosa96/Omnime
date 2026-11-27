@@ -9,19 +9,19 @@ BACKENDS_UI_SUPORTADOS: tuple[str, ...] = ("ctk", "pyside6")
 
 
 def criar_interface(
-    backend: str = "ctk",
+    backend: str = "pyside6",
     tema_inicial: Optional[str] = None,
 ) -> InterfaceGraficaPort:
     """Instancia o backend grafico solicitado sem acoplamento estatico a toolkits."""
-    chave = str(backend or "ctk").strip().lower()
+    chave = str(backend or "pyside6").strip().lower()
     if chave == "ctk":
         from .ctk.app import InterfaceGrafica
 
         return InterfaceGrafica(tema_inicial=tema_inicial)
     if chave == "pyside6":
-        raise NotImplementedError(
-            "Backend 'pyside6' ainda nao implementado nesta versao; utilize --ui ctk."
-        )
+        from .pyside6.app import InterfaceGraficaQt
+
+        return InterfaceGraficaQt(tema_inicial=tema_inicial)
     raise ValueError(
         f"Backend UI desconhecido: {backend!r}. Opcoes suportadas: {', '.join(BACKENDS_UI_SUPORTADOS)}."
     )

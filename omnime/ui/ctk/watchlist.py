@@ -250,7 +250,7 @@ class PainelWatchlistView(ctk.CTkFrame):
         ):
             anime = next((a for a in self._animes if a.anilist_id == anilist_id), None)
             if anime is not None:
-                eps, total_filtrados, mostrar_exp, expandido = self._selecionar_episodios_exibicao(anime)
+                eps, total_filtrados, mostrar_exp, expandido, _recolhido = self._selecionar_episodios_exibicao(anime)
                 bloco.atualizar_cabecalho(anime, total_filtrados, mostrar_exp, expandido)
                 for ep_antigo in anime.episodes:
                     c.cards_visiveis.pop(ep_antigo.episode_id, None)
@@ -283,7 +283,7 @@ class PainelWatchlistView(ctk.CTkFrame):
 
     def _selecionar_episodios_exibicao(
         self, anime: TrackedAnimeDTO
-    ) -> tuple[tuple[EpisodeViewDTO, ...], int, bool, bool]:
+    ) -> tuple[tuple[EpisodeViewDTO, ...], int, bool, bool, bool]:
         return selecionar_episodios_exibicao_watchlist(
             anime, self._modo_filtro, self._termo_busca, self._animes_expandidos
         )

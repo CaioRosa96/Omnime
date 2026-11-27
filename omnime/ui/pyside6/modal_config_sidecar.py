@@ -1,0 +1,218 @@
+"""Secao PySide6 e controlador de acoes sidecar para MPC-HC e TradutorLegendas."""
+from __future__ import annotations
+
+from typing import Optional
+
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QProgressBar,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from ...contratos_ui import (
+    TOOL_MODE_PORTATIL,
+    TOOL_MODE_WINGET,
+    TOOL_MPCHC,
+    TOOL_TRADUTOR,
+    ControladorViewPort,
+    ToolActionResultDTO,
+)
+from .seguranca_qt import widget_qt_valido
+
+_URL_MPCHC_RELEASES = "https://github.com/clsid2/mpc-hc/releases"
+_URL_TRADUTOR_REPO = "https://github.com/CaioRosa96/TradutorLegendas26"
+
+
+class GestorAcoesSidecarQt:
+    """Coordena deteccao, download sidecar e persistencia imediata de MPC-HC e Tradutor."""
+
+    def __init__(
+        self,
+        parent: QWidget,
+        controller: Optional[ControladorViewPort],
+        entry_mpchc: QLineEdit,
+        entry_tradutor: QLineEdit,
+        entry_tradutor_python: QLineEdit,
+        lbl_status: QLabel,
+        progress_bar: QProgressBar,
+    ) -> None:
+        self._parent = parent
+        self._controller = controller
+        self._entry_mpchc = entry_mpchc
+        self._entry_tradutor = entry_tradutor
+        self._entry_tradutor_python = entry_tradutor_python
+        self._lbl_status = lbl_status
+        self._progress = progress_bar
+        self._botoes: list[QPushButton] = []
+
+    def registrar_botoes(self, botoes: list[QPushButton]) -> None:
+        self._botoes = list(botoes)
+
+    def _definir_ocupado(self, ocupado: bool) -> None:
+        for btn in self._botoes:
+            btn.setEnabled(not ocupado)
+
+    def procurar_executavel(self, tipo: str) -> None:
+        titulo = "Selecionar executavel do MPC-HC" if tipo == TOOL_MPCHC else "Selecionar executavel do Tradutor"
+        caminho, _ = QFileDialog.getOpenFileName(
+            self._parent, titulo, "", "Executaveis (*.exe *.py *.bat);;Todos (*.*)"
+        )
+        if caminho:
+            self._persistir_caminho(tipo, caminho)
+
+    def detectar(self, tipo: str) -> None:
+        if self._controller is None:
+            return
+        self._definir_ocupado(True)
+        self._lbl_status.setText("Detectando ferramenta externa no sistema...")
+        self._controller.detectar_ferramenta(tipo, lambda res: self._ao_concluir(tipo, res))
+
+    def obter(self, tipo: str, modo: str) -> None:
+        if self._controller is None:
+            return
+        self._definir_ocupado(True)
+        self._progress.setVisible(True)
+        self._progress.setValue(0)
+        self._controller.obter_ferramenta(
+            tipo,
+            modo,
+            self._ao_progredir,
+            lambda res: self._ao_concluir(tipo, res),
+        )
+
+    def abrir_site(self, url: str) -> None:
+        if self._controller is not None:
+            self._controller.abrir_url_externa(url)
+
+    def _ao_progredir(self, fracao: float, msg: str) -> None:
+        if not (
+            widget_qt_valido(self._parent)
+            and widget_qt_valido(self._progress)
+            and widget_qt_valido(self._lbl_status)
+        ):
+            return
+        self._progress.setVisible(True)
+        self._progress.setValue(int(round(max(0.0, min(1.0, fracao)) * 1000)))
+        self._lbl_status.setText(msg)
+
+    def _ao_concluir(self, tipo: str, res: ToolActionResultDTO) -> None:
+        if not (
+            widget_qt_valido(self._parent)
+            and widget_qt_valido(self._progress)
+            and widget_qt_valido(self._lbl_status)
+        ):
+            return
+        self._definir_ocupado(False)
+        self._progress.setValue(1000 if res.sucesso else 0)
+        self._lbl_status.setText(res.mensagem)
+        if res.sucesso and res.caminho:
+            self._persistir_caminho(tipo, res.caminho, python_path=res.python_path)
+
+    def _persistir_caminho(
+        self, tipo: str, caminho: str, python_path: Optional[str] = None
+    ) -> None:
+        """Atualiza o entry correspondente e persiste apenas o caminho da ferramenta."""
+        if tipo == TOOL_MPCHC:
+            self._entry_mpchc.setText(caminho)
+        elif tipo == TOOL_TRADUTOR:
+            self._entry_tradutor.setText(caminho)
+            if python_path is not None:
+                self._entry_tradutor_python.setText(python_path)
+        if self._controller is not None:
+            self._controller.registrar_caminho_ferramenta(
+                tipo, caminho, python_path=python_path
+            )
+
+
+def construir_secao_sidecar_qt(
+    parent: QWidget,
+    layout_destino: QVBoxLayout,
+    controller: Optional[ControladorViewPort],
+    entry_mpchc: QLineEdit,
+    entry_tradutor: QLineEdit,
+    entry_tradutor_python: QLineEdit,
+) -> GestorAcoesSidecarQt:
+    """Monta os blocos MPC-HC e TradutorLegendas na aba Integracoes."""
+    card_status = QFrame(parent)
+    card_status.setProperty("variant", "card")
+    box_st = QVBoxLayout(card_status)
+    box_st.setContentsMargins(12, 10, 12, 10)
+    box_st.setSpacing(6)
+
+    lbl_status = QLabel("Gerencie executaveis sidecar sem acoplamento de licenca.", card_status)
+    lbl_status.setProperty("role", "secundario")
+    lbl_status.setWordWrap(True)
+    progress = QProgressBar(card_status)
+    progress.setRange(0, 1000)
+    progress.setFixedHeight(6)
+    progress.setTextVisible(False)
+    progress.setVisible(False)
+
+    gestor = GestorAcoesSidecarQt(
+        parent, controller, entry_mpchc, entry_tradutor, entry_tradutor_python, lbl_status, progress
+    )
+    botoes: list[QPushButton] = []
+
+    for titulo, tipo, entry, modo_winget, url in (
+        ("Player MPC-HC (clsid2/mpc-hc)", TOOL_MPCHC, entry_mpchc, True, _URL_MPCHC_RELEASES),
+        ("TradutorLegendas26", TOOL_TRADUTOR, entry_tradutor, False, _URL_TRADUTOR_REPO),
+    ):
+        card = QFrame(parent)
+        card.setProperty("variant", "card")
+        box = QVBoxLayout(card)
+        box.setContentsMargins(12, 10, 12, 10)
+        box.setSpacing(6)
+
+        lbl = QLabel(titulo, card)
+        lbl.setProperty("typo", "titulo_card")
+        box.addWidget(lbl)
+
+        linha_path = QHBoxLayout()
+        linha_path.addWidget(entry, 1)
+        btn_proc = QPushButton("Procurar", card)
+        btn_proc.clicked.connect(lambda _c=False, t=tipo: gestor.procurar_executavel(t))
+        linha_path.addWidget(btn_proc)
+        botoes.append(btn_proc)
+        box.addLayout(linha_path)
+
+        if tipo == TOOL_TRADUTOR:
+            lbl_py = QLabel("Interpretador Python do Tradutor (opcional):", card)
+            lbl_py.setProperty("role", "secundario")
+            box.addWidget(lbl_py)
+            box.addWidget(entry_tradutor_python)
+
+        acoes = QHBoxLayout()
+        btn_det = QPushButton("Auto-Detectar", card)
+        btn_det.clicked.connect(lambda _c=False, t=tipo: gestor.detectar(t))
+        acoes.addWidget(btn_det)
+
+        btn_port = QPushButton("Baixar Portatil", card)
+        btn_port.setProperty("variant", "primario")
+        btn_port.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_PORTATIL))
+        acoes.addWidget(btn_port)
+        botoes.extend([btn_det, btn_port])
+
+        if modo_winget:
+            btn_wg = QPushButton("Instalar via Winget", card)
+            btn_wg.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_WINGET))
+            acoes.addWidget(btn_wg)
+            botoes.append(btn_wg)
+
+        btn_site = QPushButton("Site Oficial", card)
+        btn_site.clicked.connect(lambda _c=False, u=url: gestor.abrir_site(u))
+        acoes.addWidget(btn_site)
+        acoes.addStretch(1)
+        box.addLayout(acoes)
+        layout_destino.addWidget(card)
+
+    box_st.addWidget(lbl_status)
+    box_st.addWidget(progress)
+    layout_destino.addWidget(card_status)
+    gestor.registrar_botoes(botoes)
+    return gestor
