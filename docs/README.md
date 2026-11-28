@@ -14,6 +14,7 @@ Este diretório centraliza os documentos técnicos vivos de arquitetura e contra
 
 ### Planos
 - [Plano v1.5.0 — qBittorrent Zero-Config e Perfil Isolado](planos/plano_qbittorrent_zero_config_v1_5.md): modo automático gerenciado com `--profile`, `PBKDF2-HMAC-SHA512`, auto-start controlado e diagnóstico inteligente.
+- [Plano v1.6.0 — Onboarding 1-Clique e Progressive Disclosure Global](planos/plano_onboarding_progressive_disclosure_v1_6.md): faixa de primeiro uso, MPC-HC Zero-Config no Registro HKCU, simplificação dos modais e recuperação Just-in-Time.
 
 ---
 

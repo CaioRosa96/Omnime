@@ -4,6 +4,21 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.6.0] - 2026-11-28
+
+### Adicionado
+- **Faixa de Primeiro Uso ("Preparar Omnime em 1 Clique")** (`BannerOnboardingQt` + `onboarding_presenter.py`): checklist visual de 3 serviços essenciais (Downloads, Player e Legendas) com botão único **Preparar tudo automaticamente**, atalho para configuração manual e dispensa persistida em `OMNIME_ONBOARDING_DISPENSADO`.
+- **MPC-HC Zero-Config no Registro HKCU** (`omnime/infra/mpchc_registro.py`): habilitação automática de `EnableWebServer=1`, `WebServerPort=13579`, `WebServerLocalhostOnly=1` e `RememberFilePos=1` em `HKCU\Software\MPC-HC\MPC-HC\Settings` ao detectar ou instalar MPC-HC do sistema quando fechado.
+- Componente reutilizável `SecaoExpansivelQt` para aplicar Progressive Disclosure uniforme nos diálogos de configuração e acompanhamento.
+- Recuperação **Just-in-Time**: botão **Tentar Novamente** para usuário comum em episódios com `ERRO` e aviso inline ao clicar em **Assistir** com o MPC-HC ausente, oferecendo instalação portátil em 1 clique.
+
+### Alterado
+- **Progressive Disclosure Global** na aba `Geral` (opções avançadas de armazenamento e Modo Desenvolvedor recolhidos por padrão, espaço livre exibido sob a pasta da Biblioteca e botão de migração legada contextual), nos cartões Sidecar (`Instalar automaticamente` em destaque e caminhos/Winget recolhidos) e nos modais de **Acompanhar Anime** e **Editar Perfil** (linguagem orientada ao benefício e correção integral da acentuação PT-BR).
+- Coerência de status no rodapé ocioso cobrindo qualquer serviço essencial pendente (`formatar_status_rodape_completo`).
+- Atualização de `InfoVersao.NUMERO` para `1.6.0` e documentação técnica.
+
+---
+
 ## [1.5.0] - 2026-11-28
 
 ### Adicionado
