@@ -9,7 +9,7 @@
 - **Grade Semanal (AniList GraphQL):** listagem por dia da semana (`Seg` a `Dom` e `Todos`), seletores de temporada em português por trimestre (`Jan–Mar`, `Abr–Jun`, `Jul–Set`, `Out–Dez`) e ano (`1970` até o próximo ano), busca instantânea local, ordenação (`Popularidade`, `Horário`, `Título`), tradução automática e expansível de sinopses em PT-BR e Busca Global de qualquer anime no AniList.
 - **Watchlist Inteligente:** acompanhamento por perfil com modos `Padrão` (todos os episódios), `Sob Demanda` (janela deslizante configurável) e `Faixa` (intervalo específico), além de chips compactos de configuração, menu contextual `Mais`, estados vazios orientativos, resumo de espaço deduplicado em disco, recolhimento persistido por obra e limpeza inline de episódios assistidos.
 - **Suporte Nativo a Batches e Busca Segura:** priorização automática de pacotes de temporada conforme o perfil (`preferir_batch`), resolução determinística por episódio ignorando extras/recaps `.5`, prioridade seletiva de arquivos no qBittorrent (`ON_DEMAND` e `FAIXA`), cache intra-ciclo no Nyaa e ação **Vincular Pacote (Batch)** na Watchlist.
-- **Download e Proteção de Seeding:** integração via WebUI API do **qBittorrent** (com teste de conexão inline nas configurações), pastas temporárias isoladas por padrão (`<biblioteca>_temp_downloads`) e vinculação para a Biblioteca via **hardlink NTFS atômico** (com fallback para cópia entre volumes distintos) protegendo arquivos em seeding.
+- **Download e Proteção de Seeding:** integração via WebUI API do **qBittorrent** com **Modo Automático Gerenciado (Zero-Config)** via perfil isolado (`--profile`), geração segura de credenciais `PBKDF2-HMAC-SHA512`, auto-start transparente, diagnóstico inteligente de conexão e modo avançado opcional; pastas temporárias isoladas por padrão (`<biblioteca>_temp_downloads`) e vinculação para a Biblioteca via **hardlink NTFS atômico** (com fallback para cópia entre volumes distintos) protegendo arquivos em seeding.
 - **Legendas e Reprodução Integradas:** acionamento automático do **TradutorLegendas26** em CLI Headless quando o episódio não contém legenda PT-BR nativa, abertura direta no **MPC-HC** com retomada do exato instante e check-in automático como assistido ao atingir 85% ou mais de reprodução.
 - **Personalização e Modo Desenvolvedor:** 4 temas visuais (`Escuro (Ardósia)`, `Clean (Claro)`, `Alto Contraste` e `MS-DOS Retrô`), atalhos de teclado personalizáveis e **Modo Desenvolvedor** (`OMNIME_DEV_MODE`) oculto por padrão para liberar console `INFO`/`DEBUG`, diagnóstico sem segredos, IDs técnicos e ações manuais avançadas.
 
@@ -31,7 +31,7 @@ O projeto combina **MVC desacoplado de toolkit** na camada visual com **Arquitet
 - **Sistema Operacional:** Windows 10/11 (x64).
 - **Python:** 3.11 ou superior.
 - **Ferramentas externas opcionais/auxiliares:**
-  - [qBittorrent](https://www.qbittorrent.org/) com WebUI API habilitada (padrão `http://127.0.0.1:8080`).
+  - [qBittorrent](https://www.qbittorrent.org/) (instalado via sistema, Winget em 1 clique ou `bin/qbittorrent/`, gerenciado automaticamente em perfil isolado na porta `18080` ou conectado em modo avançado).
   - [MPC-HC (clsid2/mpc-hc)](https://github.com/clsid2/mpc-hc/releases) (instalado ou baixado em `bin/mpc-hc/` pelas Configurações).
   - [TradutorLegendas26](https://github.com/CaioRosa96/TradutorLegendas26) (configurado ou baixado em `bin/TradutorLegendas/` pelas Configurações).
 
@@ -131,5 +131,5 @@ Omnime/
 
 O código-fonte do **Omnime** utiliza arquitetura sidecar em conformidade com licenças **GPL / LGPLv3**:
 
-- Executáveis externos (`MPC-HC`, `TradutorLegendas26`, `MKVToolNix`) não são incorporados ao executável gerado e comunicam-se exclusivamente por linha de comando ou API local.
+- Executáveis externos (`qBittorrent`, `MPC-HC`, `TradutorLegendas26`, `MKVToolNix`) não são incorporados ao executável gerado e comunicam-se exclusivamente por linha de comando ou API local.
 - A pasta `LICENSES/` acompanha a distribuição gerada por [packaging/build.py](packaging/build.py) para conformidade com as bibliotecas dinâmicas do PySide6.

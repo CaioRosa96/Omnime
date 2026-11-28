@@ -111,7 +111,7 @@ def montar_distribuicao_sidecar(
             "Omnime - Pasta de Ferramentas Auxiliares (Sidecar)\n"
             "===================================================\n\n"
             "De acordo com os termos de licenciamento da GPLv2/GPLv3 (Mera Agregacao),\n"
-            "nenhum utilitario externo (MKVToolNix, MPC-HC, TradutorLegendas) e embutido\n"
+            "nenhum utilitario externo (qBittorrent, MKVToolNix, MPC-HC, TradutorLegendas) e embutido\n"
             "dentro do executavel Omnime.exe.\n\n"
             "Esta pasta 'bin/' e o local onde as versoes portateis residem de forma\n"
             "independente. O usuario pode substituir ou atualizar qualquer utilitario\n"

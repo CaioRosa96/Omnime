@@ -14,10 +14,10 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   - `Omnime.py --check` executa diagnostico sem importar `PySide6`.
 - **Desacoplamento de Motores, Infraestrutura e Ferramentas:**
   - **Arquitetura Sidecar de Dependencias Externas (Mera Agregacao GPL / LGPLv3):** O executavel principal e empacotado limpo sem `--add-binary`. Utilitarios externos (MPC-HC, TradutorLegendas, MKVToolNix) residem exclusivamente na pasta `bin/` externa ou no sistema operacional. Em builds `pyside6`, `--onefile` e bloqueado e `LICENSES/` e preservado.
-  - **Infraestrutura Isolada (`omnime/infra/`):** `paths.py`, `config_store.py` (`EnvJsonConfigStore` sem mutar `os.environ` em runtime, mantendo `.env` + `preferencias.json` sincronizados sem vazar segredos), `season_cache_store.py`, `mpchc_ini.py`, `system_launcher.py`, `baixador_releases.py` e `instalador_dependencias.py`. `omnime/config.py` e mantido apenas como fachada retrocompatível.
-  - **Eventos e Composition Root:** `omnime/events.py` define `AppEvent` tipado (`LogEmitido`, `WatchlistAlterada`, `EpisodioAtualizado`, `CicloConcluido`) e `omnime/bootstrap.py` centraliza a montagem de adaptadores, `ConfigStorePort` e `AdapterFactoryPort`.
+  - **Infraestrutura Isolada (`omnime/infra/`):** `paths.py`, `config_store.py` (`EnvJsonConfigStore` sem mutar `os.environ` em runtime, mantendo `.env` + `preferencias.json` sincronizados sem vazar segredos), `season_cache_store.py`, `mpchc_ini.py`, `qbittorrent_pbkdf2.py`, `qbittorrent_ini.py`, `qbittorrent_process_manager.py`, `system_launcher.py`, `baixador_releases.py` e `instalador_dependencias.py`. `omnime/config.py` e mantido apenas como fachada retrocompatível.
+  - **Eventos e Composition Root:** `omnime/events.py` define `AppEvent` tipado (`LogEmitido`, `WatchlistAlterada`, `EpisodioAtualizado`, `CicloConcluido`) e `omnime/bootstrap.py` centraliza a montagem de adaptadores, `ConfigStorePort`, `ManagedQBittorrentPort` e `AdapterFactoryPort`.
   - O **TradutorLegendas26** roda como processo filho isolado via CLI Headless (`subprocess.run` com `CREATE_NO_WINDOW`).
-  - O **qBittorrent** e gerenciado exclusivamente via WebUI API (`DownloaderPort`). Nunca embutir `libtorrent`.
+  - O **qBittorrent** e gerenciado exclusivamente via WebUI API (`DownloaderPort`) com modo **Zero-Config em perfil isolado** (`--profile=<pasta>`, porta loopback `18080`, `WebUI\UseUPnP=false`, `[LegalNotice] Accepted=true`, hash `PBKDF2-HMAC-SHA512` no `qBittorrent.ini`, senha somente no `.env`, auto-start minimizado e encerramento gracioso via `app_shutdown()`) ou modo avancado manual. Nunca embutir `libtorrent`.
   - O **MPC-HC (`clsid2/mpc-hc`)** e acionado via `subprocess.Popen` com flags nativas `/play /start <ms>`, e seu progresso e monitorado via Web Interface local `127.0.0.1:13579/variables.html` com fallback no Registro do Windows (`winreg`) ou INI portatil (`mpchc_ini.py`).
 - **Performance de UI, Capas e Rede:**
   - `CarregadorCapasQt` (`omnime/ui/pyside6/carregador_capas_qt.py`) + `CarregadorCapas` (`omnime/ui/carregador_capas.py`): decodificacao e resize `LANCZOS` ajustado ao fator DPI em `ThreadPoolExecutor` dedicado (`max_workers=2`), com deduplicacao concorrente, cache LRU (`250` entradas) e conversao de `PIL.Image` para `QPixmap` exclusivamente na thread da GUI.
@@ -83,7 +83,7 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   .\venv\Scripts\ruff.exe check omnime tests packaging Omnime.py
   .\venv\Scripts\mypy.exe omnime
   ```
-- **Inicializacao e Diagnostico da Aplicacao (v1.4.0):**
+- **Inicializacao e Diagnostico da Aplicacao (v1.5.0):**
   ```powershell
   .\venv\Scripts\python.exe Omnime.py --check
   .\venv\Scripts\python.exe Omnime.py

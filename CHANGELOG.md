@@ -4,6 +4,26 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.5.0] - 2026-11-28
+
+### Adicionado
+- **Modo Automático Gerenciado (Zero-Config) do qBittorrent** com perfil isolado (`--profile`) em `qbittorrent_profile/`, mantendo configurações e torrents pessoais do usuário intocados.
+- Geração automática de senha forte via `secrets` e hash nativo `PBKDF2-HMAC-SHA512` em `omnime/infra/qbittorrent_pbkdf2.py`, com senha armazenada exclusivamente no `.env`.
+- Atualizador atômico linha-a-linha de INI do Qt sem `configparser` (`omnime/infra/qbittorrent_ini.py`), garantindo `[LegalNotice] Accepted=true`, `WebUI\Address=127.0.0.1`, `WebUI\UseUPnP=false`, inicialização minimizada na bandeja e porta BitTorrent dedicada.
+- Gerenciador de processo e ciclo de vida `QBittorrentProcessManager` (`ManagedQBittorrentPort` em `omnime/infra/qbittorrent_process_manager.py`) com resolução de porta dedicada (`18080..18099`), trava contra corrida no auto-start, cooldown de falha e encerramento limpo via `app_shutdown()`.
+- Diagnóstico granular de conexão no `QBittorrentAdapter` (`DiagnosticoConexaoDownloader` e `StatusConexaoDownloader`), diferenciando `NAO_INSTALADO`, `OFFLINE_RECUSADO`, `AUTH_INVALIDA`, `IP_BANIDO`, `TIMEOUT` e `PORTA_OUTRO_SERVICO`.
+- Nova seção `SecaoQBittorrentQt` na aba `Integrações` com Progressive Disclosure (**Modo Automático Gerenciado** vs. **Modo Avançado**), botão **Preparar e Conectar Agora** e instalação assistida via Winget (`qBittorrent.qBittorrent`).
+- Suíte de testes unitários determinísticos com Fakes em `tests/unit/test_qbittorrent_zero_config.py` e `tests/unit/test_qbittorrent_presenter_e_ui.py`.
+
+### Alterado
+- Inferência retrocompatível de `QBITTORRENT_MODO` em `EnvJsonConfigStore` (`.env` legado sem `QBITTORRENT_MODO` assume `avancado`; instalações novas assumem `gerenciado` na porta `18080`) e remoção do fallback hardcoded `"adminadmin"`.
+- Detecção portátil de `bin/qbittorrent/qbittorrent.exe` em `DetectorFerramentas`.
+- Proteção no `PipelineEpisodiosService` para não consumir `retry_count` quando o downloader estiver offline.
+- Diagnóstico passivo no `Omnime.py --check` exibindo modo e código de status do qBittorrent sem disparar o cliente torrent nem importar `PySide6`.
+- Atualização de `InfoVersao.NUMERO` para `1.5.0`, `.gitignore`, `.env.example`, `packaging/build.py` e documentação técnica (`README.md`, `AGENTS.md`, `docs/arquitetura/CONTEXTO.md`).
+
+---
+
 ## [1.4.0] - 2026-11-28
 
 ### Adicionado

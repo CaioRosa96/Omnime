@@ -70,6 +70,7 @@ contexto_gemini/
 .env.local
 .env.*.local
 preferencias.json
+qbittorrent_profile/
 *.zip
 
 # IDEs e editores

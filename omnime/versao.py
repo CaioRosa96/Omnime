@@ -7,12 +7,13 @@ from typing import Final
 class InfoVersao:
     """Contrato estatico com versao, nome oficial e URLs consumidas pela UI, logger e diagnostico."""
 
-    NUMERO: Final[str] = "1.4.0"
+    NUMERO: Final[str] = "1.5.0"
     NOME_APP: Final[str] = "Omnime"
     DESCRICAO_TITULO: Final[str] = "Gerenciador Automático de Animes"
     URL_REPOSITORIO: Final[str] = "https://github.com/CaioRosa96/Omnime"
     URL_MPCHC_RELEASES: Final[str] = "https://github.com/clsid2/mpc-hc/releases"
     URL_TRADUTOR_REPO: Final[str] = "https://github.com/CaioRosa96/TradutorLegendas26"
+    URL_QBITTORRENT_DOWNLOAD: Final[str] = "https://www.qbittorrent.org/download"
 
     @classmethod
     def tag(cls) -> str:

@@ -12,6 +12,9 @@ Este diretório centraliza os documentos técnicos vivos de arquitetura e contra
 ### Especificações de Integração
 - [Contrato CLI Headless com TradutorLegendas26](especificacoes/contrato_cli_tradutorlegendas26.md): protocolo de flags, variáveis de ambiente UTF-8, códigos de retorno (`0` a `5`) e payload JSON trocado por processo filho.
 
+### Planos
+- [Plano v1.5.0 — qBittorrent Zero-Config e Perfil Isolado](planos/plano_qbittorrent_zero_config_v1_5.md): modo automático gerenciado com `--profile`, `PBKDF2-HMAC-SHA512`, auto-start controlado e diagnóstico inteligente.
+
 ---
 
 ## Navegação na Raiz
