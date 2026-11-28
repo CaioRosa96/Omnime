@@ -1,0 +1,21 @@
+OMNIME — AVISOS DE LICENCIAMENTO DE TERCEIROS E MERA AGREGACAO
+=================================================================
+
+1. Bibliotecas Python empacotadas na distribuicao Windows (--onedir):
+   - PySide6 / Qt6        : LGPLv3 (consulte LICENSES/PySide6-LGPLv3.txt)
+   - Pillow               : HPND (Historical Permission Notice and Disclaimer)
+   - requests             : Apache License 2.0
+   - qbittorrent-api      : MIT License
+   - python-dotenv        : BSD-3-Clause License
+
+2. Utilitarios Externos (Arquitetura Sidecar / Mera Agregacao):
+   Nenhum dos utilitarios externos abaixo e compilado, linkado estaticamente
+   ou embutido dentro do executavel Omnime.exe. Quando instalados na pasta
+   'bin/' ou no sistema operacional, executam exclusivamente como processos
+   independentes via WebUI/HTTP ou subprocesso CLI:
+
+   - qBittorrent          : GPLv2+  (https://www.qbittorrent.org/)
+   - MPC-HC (clsid2)      : GPLv3   (https://github.com/clsid2/mpc-hc)
+   - MKVToolNix           : GPLv2   (https://mkvtoolnix.download/)
+   - TradutorDeLegendas   : Projeto auxiliar independente
+                            (https://github.com/CaioRosa96/TradutorDeLegendas)

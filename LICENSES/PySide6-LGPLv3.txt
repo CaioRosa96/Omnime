@@ -1,0 +1,20 @@
+AVISO DE CONFORMIDADE LGPLv3 — PySide6 / Qt 6 (Distribuicao --onedir)
+=======================================================================
+
+O Omnime utiliza a biblioteca PySide6 (Qt for Python), distribuida sob os
+termos da GNU Lesser General Public License version 3 (LGPLv3).
+
+Em conformidade com a Secao 4 da LGPLv3 ("Combined Works"):
+1. A distribuicao oficial do Omnime para Windows utiliza exclusivamente o modo
+   PyInstaller --onedir, mantendo as bibliotecas dinamicas do Qt6 e os modulos
+   do PySide6 como arquivos separados na pasta '_internal/'.
+2. O usuario tem total liberdade para inspecionar, atualizar ou substituir as
+   bibliotecas dinamicas do Qt6/PySide6 nesta distribuicao ou executar a
+   aplicacao diretamente a partir do codigo-fonte com sua propria instalacao
+   de PySide6.
+3. Codigo-fonte oficial do Qt e do PySide6:
+   - https://code.qt.io/cgit/pyside/pyside-setup.git/
+   - https://www.qt.io/licensing/
+
+Texto completo da LGPLv3:
+https://www.gnu.org/licenses/lgpl-3.0.txt
