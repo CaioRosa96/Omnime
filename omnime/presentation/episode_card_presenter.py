@@ -203,6 +203,8 @@ def apresentar_card_episodio(
                 prim_txt, prim_hab, prim_est, prim_acao = "Forçar Busca (Dev)", True, "ambar", "busca_forcada"
             else:
                 prim_txt, prim_hab, prim_est, prim_acao = "Aguardando Exibição", False, "desabilitado", "nenhuma"
+        elif status_up in ("ERRO", "ATRASADO_OU_ERRO") and not modo_dev:
+            prim_txt, prim_hab, prim_est, prim_acao = "Tentar Novamente", True, "ambar", "tentar_novamente"
         else:
             prim_txt, prim_hab, prim_est, prim_acao = "Buscar Agora", True, "sucesso", "buscar_agora"
 

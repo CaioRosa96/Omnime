@@ -391,6 +391,18 @@ class ControladorApp:
     ) -> None:
         self._controlador_config.preparar_qbittorrent_gerenciado(ao_concluir=ao_concluir)
 
+    def preparar_todos_servicos(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        self._controlador_config.preparar_todos_servicos(
+            ao_progredir=ao_progredir, ao_concluir=ao_concluir
+        )
+
+    def dispensar_onboarding(self) -> None:
+        self._controlador_config.dispensar_onboarding()
+
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None
     ) -> None:

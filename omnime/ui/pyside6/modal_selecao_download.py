@@ -25,6 +25,7 @@ from ...presentation.profile_options import (
     preferir_batch_padrao_por_modo,
     resolver_preferir_batch_dto,
 )
+from .secao_expansivel_qt import SecaoExpansivelQt
 
 
 class ModalSelecaoDownloadQt(QDialog):
@@ -60,7 +61,11 @@ class ModalSelecaoDownloadQt(QDialog):
         self.lbl_titulo.setProperty("typo", "titulo_modal")
         raiz.addWidget(self.lbl_titulo)
 
-        total_txt = f"Total previsto: {self._total_episodes} ep." if self._total_episodes else "Total de episodios: em aberto"
+        total_txt = (
+            f"Total previsto: {self._total_episodes} ep."
+            if self._total_episodes
+            else "Total de episódios: em aberto"
+        )
         self.lbl_info = QLabel(total_txt, self)
         self.lbl_info.setProperty("role", "secundario")
         raiz.addWidget(self.lbl_info)
@@ -72,9 +77,15 @@ class ModalSelecaoDownloadQt(QDialog):
         box_modos.setSpacing(6)
 
         self._grupo_modos = QButtonGroup(self)
-        self.radio_on_demand = QRadioButton("On Demand (janela deslizante de 3 episodios)", card_modos)
-        self.radio_faixa = QRadioButton("Faixa Customizada (intervalo especifico)", card_modos)
-        self.radio_padrao = QRadioButton("Padrao Completo (todos os episodios)", card_modos)
+        self.radio_on_demand = QRadioButton(
+            "Econômico (Recomendado — mantém até 3 episódios baixados por vez)", card_modos
+        )
+        self.radio_faixa = QRadioButton(
+            "Intervalo específico (escolher do episódio inicial ao final)", card_modos
+        )
+        self.radio_padrao = QRadioButton(
+            "Temporada completa (baixa todos os episódios disponíveis)", card_modos
+        )
 
         for rb, modo in (
             (self.radio_on_demand, "ON_DEMAND"),
@@ -92,7 +103,7 @@ class ModalSelecaoDownloadQt(QDialog):
         self.entry_inicio = QLineEdit(card_modos)
         self.entry_inicio.setFixedWidth(70)
         linha_faixa.addWidget(self.entry_inicio)
-        linha_faixa.addWidget(QLabel("Ate:", card_modos))
+        linha_faixa.addWidget(QLabel("Até:", card_modos))
         self.entry_fim = QLineEdit(card_modos)
         self.entry_fim.setFixedWidth(70)
         self.entry_fim.setPlaceholderText("Fim")
@@ -101,23 +112,35 @@ class ModalSelecaoDownloadQt(QDialog):
         box_modos.addLayout(linha_faixa)
         raiz.addWidget(card_modos)
 
+        self.secao_avancada = SecaoExpansivelQt(
+            self,
+            titulo_fechado="Qualidade e filtros avançados ▸",
+            titulo_aberto="Qualidade e filtros avançados ▾",
+            expandida=False,
+        )
+        av_box = self.secao_avancada.layout_conteudo
+
         linha_filtros = QHBoxLayout()
         linha_filtros.setSpacing(10)
-        linha_filtros.addWidget(QLabel("Resolucao:", self))
-        self.combo_resolucao = QComboBox(self)
+        linha_filtros.addWidget(QLabel("Resolução:", self.secao_avancada.conteudo))
+        self.combo_resolucao = QComboBox(self.secao_avancada.conteudo)
         self.combo_resolucao.addItems(RESOLUCOES_SELECAO_DOWNLOAD)
+        self.combo_resolucao.currentTextChanged.connect(lambda _t: self._atualizar_resumo_avancado())
         linha_filtros.addWidget(self.combo_resolucao, 1)
 
-        linha_filtros.addWidget(QLabel("Codec:", self))
-        self.combo_codec = QComboBox(self)
+        linha_filtros.addWidget(QLabel("Codec:", self.secao_avancada.conteudo))
+        self.combo_codec = QComboBox(self.secao_avancada.conteudo)
         self.combo_codec.addItems(CODECS_SELECAO_DOWNLOAD)
+        self.combo_codec.currentTextChanged.connect(lambda _t: self._atualizar_resumo_avancado())
         linha_filtros.addWidget(self.combo_codec, 1)
-        raiz.addLayout(linha_filtros)
+        av_box.addLayout(linha_filtros)
 
         self.chk_preferir_batch = QCheckBox(
-            "Priorizar pacotes Batch (temporada/cour completo)", self
+            "Priorizar pacotes Batch (temporada/cour completo)", self.secao_avancada.conteudo
         )
-        raiz.addWidget(self.chk_preferir_batch)
+        self.chk_preferir_batch.toggled.connect(lambda _c: self._atualizar_resumo_avancado())
+        av_box.addWidget(self.chk_preferir_batch)
+        raiz.addWidget(self.secao_avancada)
 
         rodape = QHBoxLayout()
         rodape.addStretch(1)
@@ -163,6 +186,13 @@ class ModalSelecaoDownloadQt(QDialog):
             else preferir_batch_padrao_por_modo(self._modo_atual)
         )
         self.chk_preferir_batch.setChecked(pref_batch)
+        self._atualizar_resumo_avancado()
+
+    def _atualizar_resumo_avancado(self) -> None:
+        res = self.combo_resolucao.currentText() or "1080p"
+        codec = self.combo_codec.currentText() or "Qualquer"
+        batch_txt = "Batch priorizado" if self.chk_preferir_batch.isChecked() else "Episódio a episódio"
+        self.secao_avancada.definir_resumo(f"{res} • Codec: {codec} • {batch_txt}")
 
     def _atualizar_campos_faixa(self) -> None:
         habilitado = self._modo_atual == "FAIXA"
@@ -186,6 +216,7 @@ class ModalSelecaoDownloadQt(QDialog):
             rb.blockSignals(False)
         self._atualizar_campos_faixa()
         self.chk_preferir_batch.setChecked(preferir_batch_padrao_por_modo(modo))
+        self._atualizar_resumo_avancado()
 
     def obter_perfil_construido(self) -> SearchProfileDTO:
         """Constroi SearchProfileDTO validado a partir das selecoes do modal."""

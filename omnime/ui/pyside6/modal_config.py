@@ -6,7 +6,6 @@ from typing import Callable, Optional
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
-    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -100,25 +99,12 @@ class ModalConfiguracoesQt(QDialog):
         self.entry_library: QLineEdit = refs["entry_library"]  # type: ignore[assignment]
         self.entry_temp_downloads: QLineEdit = refs["entry_temp_downloads"]  # type: ignore[assignment]
         self.chk_auto_delete: QCheckBox = refs["chk_auto_delete"]  # type: ignore[assignment]
+        self.chk_traduzir_sinopses: QCheckBox = refs["chk_traduzir_sinopses"]  # type: ignore[assignment]
+        self.chk_dev_mode: QCheckBox = refs["chk_dev_mode"]  # type: ignore[assignment]
+        self.secao_avancada_geral = refs["secao_avancada"]
         self.btn_deduplicar_hardlinks: QPushButton = refs["btn_deduplicar_hardlinks"]  # type: ignore[assignment]
         self.btn_mover_temp_legado: QPushButton = refs["btn_mover_temp_legado"]  # type: ignore[assignment]
         self.lbl_status_biblioteca: QLabel = refs["lbl_status_biblioteca"]  # type: ignore[assignment]
-
-        card_dev = QFrame(aba)
-        card_dev.setProperty("variant", "card")
-        box_dev = QVBoxLayout(card_dev)
-        box_dev.setContentsMargins(12, 10, 12, 10)
-        box_dev.setSpacing(6)
-        self.chk_traduzir_sinopses = QCheckBox(
-            "Traduzir sinopses automaticamente para PT-BR", card_dev
-        )
-        self.chk_traduzir_sinopses.setChecked(bool(self._config_atual.auto_translate_synopses))
-        box_dev.addWidget(self.chk_traduzir_sinopses)
-
-        self.chk_dev_mode = QCheckBox("Modo Desenvolvedor (logs técnicos, IDs e diagnóstico)", card_dev)
-        self.chk_dev_mode.setChecked(bool(self._config_atual.dev_mode))
-        box_dev.addWidget(self.chk_dev_mode)
-        layout.addWidget(card_dev)
         layout.addStretch(1)
 
     def _construir_aba_integracoes(self, aba: QWidget) -> None:
@@ -186,6 +172,7 @@ class ModalConfiguracoesQt(QDialog):
             qb_exe_path=self.secao_qb.exe_path_selecionado(),
             qb_profile_dir=self.secao_qb.profile_dir_selecionado(),
             qb_encerrar_ao_sair=self.secao_qb.encerrar_ao_sair_selecionado(),
+            onboarding_dispensado=bool(getattr(self._config_atual, "onboarding_dispensado", False)),
         )
 
     def _salvar(self) -> None:

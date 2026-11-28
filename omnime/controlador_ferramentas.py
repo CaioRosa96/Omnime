@@ -12,8 +12,9 @@ from .contratos_ui import (
     TOOL_TRADUTOR,
     ResultadoAcaoFerramenta,
 )
-from .detector_ferramentas import DetectorFerramentas
+from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas
 from .infra.instalador_dependencias import InstaladorDependencias
+from .infra.mpchc_registro import garantir_webserver_registro_mpchc
 from .ports.tool_installer_port import ToolInstallerPort
 
 
@@ -54,6 +55,8 @@ class ControladorFerramentas:
                 return
 
             if det.encontrado:
+                if tipo == self.TIPO_MPCHC and det.origem == ORIGEM_SISTEMA:
+                    garantir_webserver_registro_mpchc()
                 self._log(f"[INFO] {tipo} detectado ({det.origem}): {det.caminho}")
                 ao_concluir(
                     ResultadoAcaoFerramenta(

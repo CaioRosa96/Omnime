@@ -1,6 +1,8 @@
 """Secao PySide6 de Armazenamento, Biblioteca e otimizacao de hardlinks."""
 from __future__ import annotations
 
+import os
+import shutil
 from typing import Optional
 
 from PySide6.QtWidgets import (
@@ -21,7 +23,32 @@ from ...contratos_ui import (
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
 )
+from .secao_expansivel_qt import SecaoExpansivelQt
 from .seguranca_qt import widget_qt_valido
+
+
+def _formatar_espaco_livre_biblioteca(caminho: str) -> str:
+    alvo = os.path.abspath(caminho.strip()) if str(caminho or "").strip() else ""
+    while alvo and not os.path.exists(alvo):
+        pai = os.path.dirname(alvo)
+        if pai == alvo:
+            break
+        alvo = pai
+    if not alvo or not os.path.exists(alvo):
+        return ""
+    try:
+        livre = shutil.disk_usage(alvo).free
+        gb = livre / (1024**3)
+        return f"Espaço livre no volume: {gb:.1f} GB"
+    except OSError:
+        return ""
+
+
+def _possui_temp_legado(library_dir: str) -> bool:
+    lib = str(library_dir or "").strip()
+    if not lib:
+        return False
+    return os.path.isdir(os.path.join(os.path.abspath(lib), "_temp_downloads"))
 
 
 def construir_secao_armazenamento_qt(
@@ -30,7 +57,7 @@ def construir_secao_armazenamento_qt(
     config_atual: AppConfigDTO,
     controller: Optional[ControladorViewPort],
 ) -> dict[str, object]:
-    """Cria os campos de Biblioteca, temp downloads, auto-delete e acoes de disco."""
+    """Cria os campos de Biblioteca com Progressive Disclosure e acoes de disco."""
     card = QFrame(parent)
     card.setProperty("variant", "card")
     box = QVBoxLayout(card)
@@ -41,7 +68,7 @@ def construir_secao_armazenamento_qt(
     lbl_secao.setProperty("typo", "titulo_card")
     box.addWidget(lbl_secao)
 
-    lbl_bib = QLabel("Pasta da Biblioteca (onde ficam os episódios prontos):", card)
+    lbl_bib = QLabel("Pasta onde os animes prontos serão salvos:", card)
     lbl_bib.setProperty("role", "secundario")
     box.addWidget(lbl_bib)
 
@@ -55,24 +82,18 @@ def construir_secao_armazenamento_qt(
     linha_bib.addWidget(btn_procurar_bib)
     box.addLayout(linha_bib)
 
-    lbl_temp = QLabel(
-        "Pasta temporária de downloads (deixe vazio para gerenciar automaticamente):", card
-    )
-    lbl_temp.setProperty("role", "secundario")
-    box.addWidget(lbl_temp)
+    lbl_espaco = QLabel(_formatar_espaco_livre_biblioteca(config_atual.library_dir), card)
+    lbl_espaco.setProperty("role", "secundario")
+    lbl_espaco.setProperty("typo", "meta")
+    lbl_espaco.setVisible(bool(lbl_espaco.text()))
 
-    linha_temp = QHBoxLayout()
-    entry_temp_downloads = QLineEdit(config_atual.temp_downloads_dir, card)
-    entry_temp_downloads.setPlaceholderText("Automático (ao lado da Biblioteca)")
-    linha_temp.addWidget(entry_temp_downloads, 1)
-    btn_procurar_temp = QPushButton("Procurar", card)
-    btn_procurar_temp.clicked.connect(
-        lambda: _selecionar_diretorio(
-            parent, "Selecionar Pasta Temporária de Downloads", entry_temp_downloads
-        )
-    )
-    linha_temp.addWidget(btn_procurar_temp)
-    box.addLayout(linha_temp)
+    def _atualizar_espaco(txt: str) -> None:
+        texto_esp = _formatar_espaco_livre_biblioteca(txt)
+        lbl_espaco.setText(texto_esp)
+        lbl_espaco.setVisible(bool(texto_esp))
+
+    entry_library.textChanged.connect(_atualizar_espaco)
+    box.addWidget(lbl_espaco)
 
     chk_auto_delete = QCheckBox(
         "Excluir arquivo de vídeo automaticamente após concluir o episódio", card
@@ -82,46 +103,75 @@ def construir_secao_armazenamento_qt(
     )
     chk_auto_delete.setChecked(bool(config_atual.auto_delete_watched_video))
     box.addWidget(chk_auto_delete)
-    layout_destino.addWidget(card)
 
-    card_manut = QFrame(parent)
-    card_manut.setProperty("variant", "card")
-    box_manut = QVBoxLayout(card_manut)
-    box_manut.setContentsMargins(12, 10, 12, 10)
-    box_manut.setSpacing(8)
-
-    lbl_manut = QLabel("Manutenção Avançada de Disco", card_manut)
-    lbl_manut.setProperty("typo", "titulo_card")
-    box_manut.addWidget(lbl_manut)
-
-    lbl_manut_desc = QLabel(
-        "Ações opcionais para economizar espaço em disco ou migrar pastas de versões antigas.",
-        card_manut,
+    chk_traduzir_sinopses = QCheckBox(
+        "Traduzir sinopses automaticamente para PT-BR", card
     )
-    lbl_manut_desc.setProperty("role", "secundario")
-    lbl_manut_desc.setProperty("typo", "meta")
-    lbl_manut_desc.setWordWrap(True)
-    box_manut.addWidget(lbl_manut_desc)
+    chk_traduzir_sinopses.setChecked(bool(config_atual.auto_translate_synopses))
+    box.addWidget(chk_traduzir_sinopses)
 
-    linha_acoes = QHBoxLayout()
-    btn_deduplicar_hardlinks = QPushButton("Deduplicar Arquivos em Disco", card_manut)
-    btn_deduplicar_hardlinks.setToolTip(
-        "Cria hardlinks NTFS entre arquivos idênticos na Biblioteca e downloads sem duplicar espaço."
-    )
-    btn_mover_temp_legado = QPushButton("Migrar Pasta Temporária Antiga", card_manut)
+    tem_legado = _possui_temp_legado(config_atual.library_dir)
+    btn_mover_temp_legado = QPushButton("Migrar Pasta Temporária Antiga", card)
     btn_mover_temp_legado.setToolTip(
         "Move downloads temporários do antigo diretório _temp_downloads dentro da Biblioteca para a pasta separada."
     )
-    linha_acoes.addWidget(btn_deduplicar_hardlinks)
-    linha_acoes.addWidget(btn_mover_temp_legado)
-    linha_acoes.addStretch(1)
-    box_manut.addLayout(linha_acoes)
+    if tem_legado:
+        box.addWidget(btn_mover_temp_legado)
 
-    lbl_status_biblioteca = QLabel("", card_manut)
+    secao_avancada = SecaoExpansivelQt(
+        card,
+        titulo_fechado="Armazenamento avançado e sistema ▸",
+        titulo_aberto="Armazenamento avançado e sistema ▾",
+        expandida=False,
+    )
+    av_box = secao_avancada.layout_conteudo
+
+    lbl_temp = QLabel(
+        "Pasta temporária de downloads (deixe vazio para gerenciar automaticamente):",
+        secao_avancada.conteudo,
+    )
+    lbl_temp.setProperty("role", "secundario")
+    av_box.addWidget(lbl_temp)
+
+    linha_temp = QHBoxLayout()
+    entry_temp_downloads = QLineEdit(config_atual.temp_downloads_dir, secao_avancada.conteudo)
+    entry_temp_downloads.setPlaceholderText("Automático (ao lado da Biblioteca)")
+    linha_temp.addWidget(entry_temp_downloads, 1)
+    btn_procurar_temp = QPushButton("Procurar", secao_avancada.conteudo)
+    btn_procurar_temp.clicked.connect(
+        lambda: _selecionar_diretorio(
+            parent, "Selecionar Pasta Temporária de Downloads", entry_temp_downloads
+        )
+    )
+    linha_temp.addWidget(btn_procurar_temp)
+    av_box.addLayout(linha_temp)
+
+    linha_acoes = QHBoxLayout()
+    btn_deduplicar_hardlinks = QPushButton(
+        "Deduplicar Arquivos em Disco", secao_avancada.conteudo
+    )
+    btn_deduplicar_hardlinks.setToolTip(
+        "Cria hardlinks NTFS entre arquivos idênticos na Biblioteca e downloads sem duplicar espaço."
+    )
+    linha_acoes.addWidget(btn_deduplicar_hardlinks)
+    if not tem_legado:
+        linha_acoes.addWidget(btn_mover_temp_legado)
+    linha_acoes.addStretch(1)
+    av_box.addLayout(linha_acoes)
+
+    chk_dev_mode = QCheckBox(
+        "Modo Desenvolvedor (logs técnicos, IDs e diagnóstico)", secao_avancada.conteudo
+    )
+    chk_dev_mode.setChecked(bool(config_atual.dev_mode))
+    av_box.addWidget(chk_dev_mode)
+
+    box.addWidget(secao_avancada)
+
+    lbl_status_biblioteca = QLabel("", card)
     lbl_status_biblioteca.setProperty("role", "secundario")
     lbl_status_biblioteca.setWordWrap(True)
     lbl_status_biblioteca.setVisible(False)
-    box_manut.addWidget(lbl_status_biblioteca)
+    box.addWidget(lbl_status_biblioteca)
 
     def _otimizar() -> None:
         if controller is None:
@@ -131,7 +181,7 @@ def construir_secao_armazenamento_qt(
         lbl_status_biblioteca.setVisible(True)
 
         def _fim(res: LibraryOptimizationResultDTO) -> None:
-            if not (widget_qt_valido(card_manut) and widget_qt_valido(btn_deduplicar_hardlinks)):
+            if not (widget_qt_valido(card) and widget_qt_valido(btn_deduplicar_hardlinks)):
                 return
             btn_deduplicar_hardlinks.setEnabled(True)
             lbl_status_biblioteca.setText(res.mensagem)
@@ -147,7 +197,7 @@ def construir_secao_armazenamento_qt(
         lbl_status_biblioteca.setVisible(True)
 
         def _fim(res: LibraryMigrationResultDTO) -> None:
-            if not (widget_qt_valido(card_manut) and widget_qt_valido(btn_mover_temp_legado)):
+            if not (widget_qt_valido(card) and widget_qt_valido(btn_mover_temp_legado)):
                 return
             btn_mover_temp_legado.setEnabled(True)
             lbl_status_biblioteca.setText(res.message)
@@ -157,12 +207,15 @@ def construir_secao_armazenamento_qt(
 
     btn_deduplicar_hardlinks.clicked.connect(_otimizar)
     btn_mover_temp_legado.clicked.connect(_migrar_legado)
-    layout_destino.addWidget(card_manut)
+    layout_destino.addWidget(card)
 
     return {
         "entry_library": entry_library,
         "entry_temp_downloads": entry_temp_downloads,
         "chk_auto_delete": chk_auto_delete,
+        "chk_traduzir_sinopses": chk_traduzir_sinopses,
+        "chk_dev_mode": chk_dev_mode,
+        "secao_avancada": secao_avancada,
         "btn_deduplicar_hardlinks": btn_deduplicar_hardlinks,
         "btn_mover_temp_legado": btn_mover_temp_legado,
         "lbl_status_biblioteca": lbl_status_biblioteca,

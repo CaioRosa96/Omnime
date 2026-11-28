@@ -111,6 +111,12 @@ class ControladorEpisodios:
                     self._view.update_episode_card(self._para_dto(ep_atual))
 
         def _tarefa() -> None:
+            if not self._orquestrador.player.esta_disponivel():
+                self._log_ui("[AVISO] MPC-HC não configurado. Instale pelas Configurações ou pelo aviso no topo.")
+                prompt_fn = getattr(self._view, "show_player_missing_prompt", None)
+                if callable(prompt_fn):
+                    prompt_fn()
+                return
             if not self._orquestrador.reproduzir_episodio(episode_id, from_beginning=from_beginning):
                 self._log_ui(f"[ERRO] Falha ao iniciar {episode_id} no MPC-HC.")
                 return

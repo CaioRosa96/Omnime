@@ -25,6 +25,7 @@ from ...contratos_ui import (
     ToolActionResultDTO,
 )
 from ...versao import InfoVersao
+from .secao_expansivel_qt import SecaoExpansivelQt
 from .seguranca_qt import widget_qt_valido
 
 _URL_MPCHC_RELEASES = InfoVersao.URL_MPCHC_RELEASES
@@ -174,9 +175,23 @@ def construir_secao_sidecar_qt(
         TOOL_TRADUTOR: status_sistema.tradutor_disponivel if status_sistema is not None else None,
     }
 
-    for titulo, tipo, entry, modo_winget, url in (
-        ("Player MPC-HC (clsid2/mpc-hc)", TOOL_MPCHC, entry_mpchc, True, _URL_MPCHC_RELEASES),
-        ("Tradutor de Legendas (TradutorLegendas26)", TOOL_TRADUTOR, entry_tradutor, False, _URL_TRADUTOR_REPO),
+    for titulo, desc_curta, tipo, entry, modo_winget, url in (
+        (
+            "Player MPC-HC (clsid2/mpc-hc)",
+            "Reproduz episódios e salva automaticamente o ponto onde você parou.",
+            TOOL_MPCHC,
+            entry_mpchc,
+            True,
+            _URL_MPCHC_RELEASES,
+        ),
+        (
+            "Tradutor de Legendas (TradutorLegendas26)",
+            "Traduz legendas para PT-BR automaticamente quando o release não possui idioma nativo.",
+            TOOL_TRADUTOR,
+            entry_tradutor,
+            False,
+            _URL_TRADUTOR_REPO,
+        ),
     ):
         card = QFrame(parent)
         card.setProperty("variant", "card")
@@ -196,16 +211,39 @@ def construir_secao_sidecar_qt(
             topo_card.addWidget(badge)
         box.addLayout(topo_card)
 
+        lbl_desc = QLabel(desc_curta, card)
+        lbl_desc.setProperty("role", "secundario")
+        lbl_desc.setProperty("typo", "meta")
+        lbl_desc.setWordWrap(True)
+        box.addWidget(lbl_desc)
+
+        acoes_principais = QHBoxLayout()
+        btn_port = QPushButton("Instalar automaticamente", card)
+        btn_port.setProperty("variant", "primario")
+        btn_port.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_PORTATIL))
+        acoes_principais.addWidget(btn_port)
+        acoes_principais.addStretch(1)
+        botoes.append(btn_port)
+        box.addLayout(acoes_principais)
+
+        secao_avancada = SecaoExpansivelQt(
+            card,
+            titulo_fechado="Opções avançadas ▸",
+            titulo_aberto="Opções avançadas ▾",
+            expandida=False,
+        )
+        av_box = secao_avancada.layout_conteudo
+
         linha_path = QHBoxLayout()
         linha_path.addWidget(entry, 1)
-        btn_proc = QPushButton("Procurar", card)
+        btn_proc = QPushButton("Procurar", secao_avancada.conteudo)
         btn_proc.clicked.connect(lambda _c=False, t=tipo: gestor.procurar_executavel(t))
         linha_path.addWidget(btn_proc)
         botoes.append(btn_proc)
-        box.addLayout(linha_path)
+        av_box.addLayout(linha_path)
 
         if tipo == TOOL_TRADUTOR:
-            bloco_py = QWidget(card)
+            bloco_py = QWidget(secao_avancada.conteudo)
             box_py = QVBoxLayout(bloco_py)
             box_py.setContentsMargins(0, 0, 0, 0)
             box_py.setSpacing(4)
@@ -213,7 +251,7 @@ def construir_secao_sidecar_qt(
             lbl_py.setProperty("role", "secundario")
             box_py.addWidget(lbl_py)
             box_py.addWidget(entry_tradutor_python)
-            box.addWidget(bloco_py)
+            av_box.addWidget(bloco_py)
 
             ultimo_tradutor = [entry_tradutor.text().strip()]
 
@@ -231,27 +269,24 @@ def construir_secao_sidecar_qt(
             _alternar_bloco_python()
 
         acoes = QHBoxLayout()
-        btn_det = QPushButton("Auto-Detectar", card)
+        btn_det = QPushButton("Auto-Detectar", secao_avancada.conteudo)
         btn_det.clicked.connect(lambda _c=False, t=tipo: gestor.detectar(t))
         acoes.addWidget(btn_det)
-
-        btn_port = QPushButton("Baixar Portátil", card)
-        btn_port.setProperty("variant", "primario")
-        btn_port.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_PORTATIL))
-        acoes.addWidget(btn_port)
-        botoes.extend([btn_det, btn_port])
+        botoes.append(btn_det)
 
         if modo_winget:
-            btn_wg = QPushButton("Instalar via Winget", card)
+            btn_wg = QPushButton("Instalar via Winget", secao_avancada.conteudo)
             btn_wg.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_WINGET))
             acoes.addWidget(btn_wg)
             botoes.append(btn_wg)
 
-        btn_site = QPushButton("Site Oficial", card)
+        btn_site = QPushButton("Site Oficial", secao_avancada.conteudo)
         btn_site.clicked.connect(lambda _c=False, u=url: gestor.abrir_site(u))
         acoes.addWidget(btn_site)
         acoes.addStretch(1)
-        box.addLayout(acoes)
+        av_box.addLayout(acoes)
+
+        box.addWidget(secao_avancada)
         layout_destino.addWidget(card)
 
     box_st.addWidget(lbl_status)

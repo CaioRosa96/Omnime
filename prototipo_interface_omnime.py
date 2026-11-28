@@ -266,6 +266,20 @@ class MockControladorApp:
         if callable(ao_concluir):
             self._view.dispatch(lambda: ao_concluir(True, "Conexão simulada estabelecida com sucesso!"))
 
+    def preparar_todos_servicos(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        if callable(ao_progredir):
+            self._view.dispatch(lambda: ao_progredir(1.0, "Todos os serviços configurados (simulado)."))
+        if callable(ao_concluir):
+            self._view.dispatch(lambda: ao_concluir(True, "Tudo pronto para começar!"))
+
+    def dispensar_onboarding(self) -> None:
+        self._config = replace(self._config, onboarding_dispensado=True)
+        self._view.log("[MOCK] Faixa de boas-vindas ocultada.")
+
     def detectar_ferramenta(
         self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
     ) -> None:

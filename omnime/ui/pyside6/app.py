@@ -24,12 +24,13 @@ from ...contratos_ui import (
     TrackedAnimeDTO,
 )
 from ...presentation.geometria import calcular_geometria_janela_principal
-from ...presentation.qbittorrent_presenter import formatar_status_rodape_integracoes
+from ...presentation.onboarding_presenter import formatar_status_rodape_completo
 from ...presentation.sidebar_counters import calcular_contadores_sidebar
 from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
 from ...presentation.watchlist_state import atualizar_episodio_em_animes
 from ...versao import InfoVersao
 from .acoes_janela_qt import AcoesJanelaQtMixin
+from .banner_onboarding_qt import BannerOnboardingQt
 from .carregador_capas_qt import encerrar_carregador_capas_qt
 from .footer import FooterQt
 from .gerenciador_modais import GerenciadorModaisQt
@@ -76,6 +77,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self._watchlist_dados_cache: list[TrackedAnimeDTO] = []
         self._total_grade_cache = 0
         self._ultimo_status_sistema: Optional[SystemStatusDTO] = None
+        self._onboarding_dispensado = False
         self._modais = GerenciadorModaisQt(self)
         self._ponte = _PonteSinaisQt(self)
 
@@ -165,7 +167,21 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         )
         self._stack_central.addWidget(self.painel_grade)
         self._stack_central.addWidget(self.painel_watchlist)
-        corpo.addWidget(self._stack_central, 1)
+
+        area_central = QWidget(raiz)
+        layout_centro = QVBoxLayout(area_central)
+        layout_centro.setContentsMargins(0, 0, 0, 0)
+        layout_centro.setSpacing(6)
+        self.banner_onboarding = BannerOnboardingQt(
+            area_central,
+            on_prepare_all=self._ao_preparar_todos_servicos,
+            on_open_integrations=lambda: self._abrir_modal_configuracoes(aba_inicial=1),
+            on_dismiss=self._ao_dispensar_onboarding,
+            on_install_mpchc=self._ao_instalar_mpchc_rapido,
+        )
+        layout_centro.addWidget(self.banner_onboarding)
+        layout_centro.addWidget(self._stack_central, 1)
+        corpo.addWidget(area_central, 1)
         layout_raiz.addLayout(corpo, 1)
 
         self.footer = FooterQt(
@@ -206,6 +222,35 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
                 self.painel_watchlist.definir_animes_recolhidos(controller.obter_animes_recolhidos())
             except Exception:
                 pass
+            try:
+                self._onboarding_dispensado = bool(controller.get_current_settings().onboarding_dispensado)
+            except Exception:
+                pass
+
+    def _ao_preparar_todos_servicos(self, ao_progredir: Any, ao_concluir: Any) -> None:
+        if self.controller is not None:
+            self.controller.preparar_todos_servicos(ao_progredir, ao_concluir)
+
+    def _ao_dispensar_onboarding(self) -> None:
+        self._onboarding_dispensado = True
+        if self.controller is not None:
+            self.controller.dispensar_onboarding()
+
+    def _ao_instalar_mpchc_rapido(
+        self, tipo: str, modo: str, ao_progredir: Any, ao_concluir: Any
+    ) -> None:
+        if self.controller is not None:
+            def _ao_fim(res: Any) -> None:
+                if getattr(res, "sucesso", False) and getattr(res, "caminho", "") and self.controller is not None:
+                    self.controller.registrar_caminho_ferramenta(tipo, res.caminho)
+                if callable(ao_concluir):
+                    ao_concluir(res)
+
+            self.controller.obter_ferramenta(tipo, modo, ao_progredir, _ao_fim)
+
+    def show_player_missing_prompt(self) -> None:
+        """Exibe aviso inline não-bloqueante para instalar o MPC-HC em 1 clique."""
+        self.dispatch(self.banner_onboarding.exibir_alerta_player_ausente)
 
     def dispatch(self, callback: Callable[[], None]) -> None:
         if self._fechada:
@@ -328,9 +373,12 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         def _aplicar() -> None:
             self._ultimo_status_sistema = status
             self.sidebar.atualizar_status_sistema(status)
-            alerta_qb = formatar_status_rodape_integracoes(status)
-            if alerta_qb and not self.footer.progressbar.isVisible():
-                self.footer.set_status(alerta_qb)
+            self.banner_onboarding.atualizar_status(
+                status, dispensado=self._onboarding_dispensado
+            )
+            alerta_svc = formatar_status_rodape_completo(status)
+            if alerta_svc and not self.footer.progressbar.isVisible():
+                self.footer.set_status(alerta_svc)
 
         self.dispatch(_aplicar)
 

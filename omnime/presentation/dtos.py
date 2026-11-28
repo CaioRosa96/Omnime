@@ -189,6 +189,7 @@ class AppConfigDTO:
     qb_exe_path: str = ""
     qb_profile_dir: str = ""
     qb_encerrar_ao_sair: bool = True
+    onboarding_dispensado: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))

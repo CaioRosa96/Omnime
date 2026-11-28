@@ -11,6 +11,7 @@ from ..detector_ferramentas import DetectorFerramentas
 from ..ports.tool_installer_port import ToolInstallerPort
 from .baixador_releases import BaixadorReleasesGithub
 from .mpchc_ini import ler_linhas_ini_mpchc
+from .mpchc_registro import garantir_webserver_registro_mpchc
 
 
 class InstaladorDependencias(ToolInstallerPort):
@@ -162,7 +163,10 @@ class InstaladorDependencias(ToolInstallerPort):
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
         try:
             res = self._executar(cmd, capture_output=True, text=True, creationflags=flags, timeout=180)
-            return getattr(res, "returncode", 1) == 0
+            ok = getattr(res, "returncode", 1) == 0
+            if ok and id_pacote == self.WINGET_ID_MPCHC:
+                garantir_webserver_registro_mpchc()
+            return ok
         except (OSError, subprocess.TimeoutExpired):
             return False
 

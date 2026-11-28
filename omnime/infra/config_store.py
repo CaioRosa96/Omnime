@@ -77,6 +77,7 @@ class ConfiguracaoSistema:
     qb_exe_path: str = ""
     qb_profile_dir: str = ""
     qb_encerrar_ao_sair: bool = True
+    onboarding_dispensado: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))
@@ -228,6 +229,7 @@ class EnvJsonConfigStore(ConfigStorePort):
             qb_exe_path=self._resolver_qbittorrent_exe(mapa),
             qb_profile_dir=qb_profile_dir,
             qb_encerrar_ao_sair=self._parse_bool(mapa.get("QBITTORRENT_ENCERRAR_AO_SAIR", "true")),
+            onboarding_dispensado=self._parse_bool(mapa.get("OMNIME_ONBOARDING_DISPENSADO", "false")),
         )
 
     @staticmethod
@@ -258,6 +260,9 @@ class EnvJsonConfigStore(ConfigStorePort):
             "OMNIME_DEV_MODE": "true" if getattr(config, "dev_mode", False) else "false",
             "OMNIME_TRANSLATE_SYNOPSES": (
                 "true" if getattr(config, "auto_translate_synopses", True) else "false"
+            ),
+            "OMNIME_ONBOARDING_DISPENSADO": (
+                "true" if getattr(config, "onboarding_dispensado", False) else "false"
             ),
         }
 

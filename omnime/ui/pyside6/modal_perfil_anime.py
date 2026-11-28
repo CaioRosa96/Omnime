@@ -25,6 +25,7 @@ from ...presentation.profile_options import (
     construir_perfil_edicao,
     resolver_preferir_batch_dto,
 )
+from .secao_expansivel_qt import SecaoExpansivelQt
 
 
 class ModalPerfilAnimeQt(QDialog):
@@ -59,44 +60,60 @@ class ModalPerfilAnimeQt(QDialog):
         self.lbl_titulo.setProperty("typo", "titulo_modal")
         raiz.addWidget(self.lbl_titulo)
 
-        form = QFormLayout()
-        form.setSpacing(8)
-
-        self.entry_grupos = QLineEdit(self)
-        self.entry_grupos.setPlaceholderText("Ex: SubsPlease, Erai-raws")
-        form.addRow("Grupos Preferidos:", self.entry_grupos)
+        form_basico = QFormLayout()
+        form_basico.setSpacing(8)
 
         self.combo_res = QComboBox(self)
         self.combo_res.addItems(RESOLUCOES_PERFIL)
-        form.addRow("Resolucao:", self.combo_res)
-
-        self.combo_codec = QComboBox(self)
-        self.combo_codec.addItems(CODECS_PERFIL)
-        form.addRow("Codec:", self.combo_codec)
+        form_basico.addRow("Resolução:", self.combo_res)
 
         self.combo_lang = QComboBox(self)
         self.combo_lang.addItems(IDIOMAS_LEGENDA)
-        form.addRow("Idioma Legenda:", self.combo_lang)
-
-        self.combo_recap = QComboBox(self)
-        self.combo_recap.addItems(POLITICAS_RECAP)
-        form.addRow("Politica de Recap:", self.combo_recap)
+        form_basico.addRow("Idioma da Legenda:", self.combo_lang)
 
         self.combo_start_ep = QComboBox(self)
         self.combo_start_ep.setEditable(True)
         self.combo_start_ep.addItems(OPCOES_EPISODIO_INICIAL)
-        form.addRow("Episodio Inicial:", self.combo_start_ep)
+        form_basico.addRow("Episódio Inicial:", self.combo_start_ep)
+        raiz.addLayout(form_basico)
 
-        self.entry_aliases = QLineEdit(self)
+        self.secao_avancada = SecaoExpansivelQt(
+            self,
+            titulo_fechado="Filtros avançados de busca ▸",
+            titulo_aberto="Filtros avançados de busca ▾",
+            expandida=False,
+        )
+        av_box = self.secao_avancada.layout_conteudo
+        form_av = QFormLayout()
+        form_av.setSpacing(8)
+
+        self.entry_grupos = QLineEdit(self.secao_avancada.conteudo)
+        self.entry_grupos.setPlaceholderText("Ex: SubsPlease, Erai-raws")
+        form_av.addRow("Grupos Preferidos:", self.entry_grupos)
+
+        self.combo_codec = QComboBox(self.secao_avancada.conteudo)
+        self.combo_codec.addItems(CODECS_PERFIL)
+        form_av.addRow("Codec:", self.combo_codec)
+
+        self.combo_recap = QComboBox(self.secao_avancada.conteudo)
+        self.combo_recap.addItems(POLITICAS_RECAP)
+        form_av.addRow("Política de Recap:", self.combo_recap)
+
+        self.entry_aliases = QLineEdit(self.secao_avancada.conteudo)
         self.entry_aliases.setPlaceholderText("Ex: Nome Alternativo 1, Alias 2")
-        form.addRow("Aliases Customizados:", self.entry_aliases)
-        raiz.addLayout(form)
+        form_av.addRow("Aliases Customizados:", self.entry_aliases)
+        av_box.addLayout(form_av)
 
-        self.chk_whisper = QCheckBox("Habilitar transcricao Whisper caso sem legenda", self)
-        raiz.addWidget(self.chk_whisper)
+        self.chk_whisper = QCheckBox(
+            "Habilitar transcrição Whisper caso sem legenda", self.secao_avancada.conteudo
+        )
+        av_box.addWidget(self.chk_whisper)
 
-        self.chk_preferir_batch = QCheckBox("Priorizar pacotes Batch ao buscar episodios", self)
-        raiz.addWidget(self.chk_preferir_batch)
+        self.chk_preferir_batch = QCheckBox(
+            "Priorizar pacotes Batch ao buscar episódios", self.secao_avancada.conteudo
+        )
+        av_box.addWidget(self.chk_preferir_batch)
+        raiz.addWidget(self.secao_avancada)
 
         rodape = QHBoxLayout()
         rodape.addStretch(1)

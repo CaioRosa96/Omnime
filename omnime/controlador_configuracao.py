@@ -15,7 +15,9 @@ from .contratos_ui import (
     LibraryOptimizationResultDTO,
     SystemStatusDTO,
 )
-from .detector_ferramentas import resolver_python_venv
+from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas, resolver_python_venv
+from .infra.instalador_dependencias import InstaladorDependencias
+from .infra.mpchc_registro import garantir_webserver_registro_mpchc
 from .infra.system_launcher import SystemLauncher
 from .logger import definir_nivel_log as aplicar_nivel_logger, escolher_diretorio_logs
 from .mapeadores_ui import (
@@ -25,6 +27,7 @@ from .mapeadores_ui import (
 from .orquestrador import OrquestradorOmnime
 from .ports.config_store_port import ConfigStorePort
 from .ports.system_launcher_port import SystemLauncherPort
+from .ports.tool_installer_port import ToolInstallerPort
 from .services.caminhos_pipeline import (
     esta_em_pasta_temp_downloads,
     obter_pasta_temp_downloads,
@@ -45,6 +48,8 @@ class ControladorConfiguracao:
         config_store: Optional[ConfigStorePort] = None,
         system_launcher: Optional[SystemLauncherPort] = None,
         ao_ativar_traducao_sinopses: Optional[Callable[[], None]] = None,
+        detector: Optional[DetectorFerramentas] = None,
+        instalador: Optional[ToolInstallerPort] = None,
     ) -> None:
         self._caminho_env = caminho_env
         self._orquestrador = orquestrador
@@ -54,6 +59,8 @@ class ControladorConfiguracao:
         self._config_store: ConfigStorePort = config_store or orquestrador.config_store
         self._launcher: SystemLauncherPort = system_launcher or SystemLauncher()
         self._ao_ativar_traducao_sinopses = ao_ativar_traducao_sinopses
+        self._detector = detector or DetectorFerramentas(self._config_store.obter_diretorio_execucao())
+        self._instalador: ToolInstallerPort = instalador or InstaladorDependencias(self._detector)
 
     def abrir_diretorio_sistema(self, pasta: str, descricao: str) -> None:
         """Abre uma pasta no explorador padrao do sistema operacional."""
@@ -159,6 +166,112 @@ class ControladorConfiguracao:
 
         self._executar_tarefa(_tarefa, "preparar qbittorrent gerenciado")
 
+    def dispensar_onboarding(self) -> None:
+        """Persiste que o usuario ocultou manualmente a faixa de primeiro uso."""
+        def _tarefa() -> None:
+            atual = self.get_current_settings()
+            if not atual.onboarding_dispensado:
+                self._config_store.salvar(
+                    self._caminho_env, replace(atual, onboarding_dispensado=True)
+                )
+            self.refresh_system_status()
+
+        self._executar_tarefa(_tarefa, "ocultar onboarding")
+
+    def preparar_todos_servicos(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        """Detecta, baixa e configura Tradutor, MPC-HC e qBittorrent em 1 clique."""
+        def _progresso(frac: float, msg: str) -> None:
+            if callable(ao_progredir):
+                cb_prog = ao_progredir
+
+                def _emitir_prog() -> None:
+                    cb_prog(frac, msg)
+
+                self._view.dispatch(_emitir_prog)
+
+        def _tarefa() -> None:
+            erros: list[str] = []
+
+            _progresso(0.1, "Verificando Tradutor de Legendas...")
+            if not self._orquestrador.post_processor.esta_disponivel():
+                det_tdl = self._detector.detectar_tradutor()
+                caminho_tdl = det_tdl.caminho if det_tdl.encontrado else ""
+                py_tdl = det_tdl.python_path if det_tdl.encontrado else None
+                if not caminho_tdl:
+                    try:
+                        caminho_tdl = self._instalador.baixar_tradutor(
+                            ao_progredir=lambda f, m: _progresso(0.1 + 0.25 * f, m)
+                        )
+                        py_tdl = resolver_python_venv(caminho_tdl) if caminho_tdl.lower().endswith(".py") else None
+                    except Exception as exc:
+                        erros.append(f"Tradutor: {exc}")
+                if caminho_tdl:
+                    self.registrar_caminho_ferramenta(TOOL_TRADUTOR, caminho_tdl, python_path=py_tdl)
+
+            _progresso(0.4, "Verificando Player MPC-HC...")
+            if not self._orquestrador.player.esta_disponivel():
+                det_mpc = self._detector.detectar_mpchc()
+                caminho_mpc = det_mpc.caminho if det_mpc.encontrado else ""
+                if caminho_mpc and det_mpc.origem == ORIGEM_SISTEMA:
+                    garantir_webserver_registro_mpchc()
+                if not caminho_mpc:
+                    try:
+                        caminho_mpc = self._instalador.baixar_mpchc_portatil(
+                            ao_progredir=lambda f, m: _progresso(0.4 + 0.25 * f, m)
+                        )
+                    except Exception as exc:
+                        erros.append(f"MPC-HC: {exc}")
+                if caminho_mpc:
+                    self.registrar_caminho_ferramenta(TOOL_MPCHC, caminho_mpc)
+
+            _progresso(0.7, "Preparando qBittorrent...")
+            cfg = self._config_store.carregar()
+            if getattr(cfg, "qb_modo", "gerenciado") == "gerenciado":
+                det_qb = self._detector.detectar_qbittorrent()
+                caminho_qb = cfg.qb_exe_path or (det_qb.caminho if det_qb.encontrado else "")
+                if not caminho_qb:
+                    _progresso(0.78, "Instalando qBittorrent via Winget (confirme UAC se solicitado)...")
+                    if self._instalador.instalar_via_winget(self._instalador.WINGET_ID_QBITTORRENT):
+                        det_qb2 = self._detector.detectar_qbittorrent()
+                        caminho_qb = det_qb2.caminho if det_qb2.encontrado else ""
+                if caminho_qb:
+                    self.registrar_caminho_ferramenta(TOOL_QBITTORRENT, caminho_qb)
+                _progresso(0.88, "Iniciando perfil isolado do qBittorrent...")
+                diag_qb = self._orquestrador.garantir_qbittorrent_pronto(
+                    forcar_inicio=True, caminho_env=self._caminho_env
+                )
+                if not diag_qb.ok:
+                    erros.append(f"qBittorrent: {diag_qb.mensagem}")
+
+            _progresso(1.0, "Finalizando verificação...")
+            st = self._orquestrador.obter_status_sistema()
+            self.refresh_system_status()
+            tudo_ok = bool(
+                st.get("qbittorrent_online")
+                and st.get("mpchc_disponivel")
+                and st.get("tradutor_disponivel")
+            )
+            if tudo_ok:
+                msg_final = "Tudo pronto! Downloads, player e legendas estão configurados."
+            elif erros:
+                msg_final = "Configuração parcial: " + " | ".join(erros)
+            else:
+                msg_final = "Alguns serviços ainda exigem atenção em Config -> Integrações."
+            self._log_ui(f"[INFO] Preparação automática concluída (ok={tudo_ok}).")
+            if callable(ao_concluir):
+                cb_fim = ao_concluir
+
+                def _emitir_fim() -> None:
+                    cb_fim(tudo_ok, msg_final)
+
+                self._view.dispatch(_emitir_fim)
+
+        self._executar_tarefa(_tarefa, "preparar todos os servicos")
+
     def garantir_qbittorrent_boot(self) -> None:
         """Tenta iniciar silenciosamente o qBittorrent no boot caso modo gerenciado e instalado."""
         cfg = self._config_store.carregar()
@@ -224,6 +337,7 @@ class ControladorConfiguracao:
             qb_exe_path=getattr(c, "qb_exe_path", ""),
             qb_profile_dir=getattr(c, "qb_profile_dir", ""),
             qb_encerrar_ao_sair=bool(getattr(c, "qb_encerrar_ao_sair", True)),
+            onboarding_dispensado=bool(getattr(c, "onboarding_dispensado", False)),
         )
 
     def refresh_system_status(self) -> None:

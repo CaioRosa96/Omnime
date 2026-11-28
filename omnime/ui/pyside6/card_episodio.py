@@ -269,6 +269,11 @@ class CardEpisodioQt(QFrame):
             self._on_play(self._dto.episode_id, bool(self._dto.is_watched))
         elif acao == "busca_forcada" and self._on_trigger_search is not None:
             self._on_trigger_search(self._dto.episode_id, True)
+        elif acao == "tentar_novamente":
+            if self._on_reset_error is not None:
+                self._on_reset_error(self._dto.episode_id)
+            if self._on_trigger_search is not None:
+                self._on_trigger_search(self._dto.episode_id, False)
         elif acao == "buscar_agora" and self._on_trigger_search is not None:
             self._on_trigger_search(self._dto.episode_id, False)
 
