@@ -14,6 +14,7 @@ from .adapters import (
 )
 from .adapters.cover_cache_adapter import CoverCacheAdapter
 from .detector_ferramentas import DetectorFerramentas
+from .infra.aplicador_atualizacao import ServicoAtualizacao
 from .infra.config_store import ConfiguracaoSistema, EnvJsonConfigStore
 from .infra.instalador_dependencias import InstaladorDependencias
 from .infra.qbittorrent_process_manager import QBittorrentProcessManager
@@ -31,6 +32,7 @@ from .ports.repository_port import RepositoryPort
 from .ports.synopsis_translator_port import SynopsisTranslatorPort
 from .ports.system_launcher_port import SystemLauncherPort
 from .ports.tool_installer_port import ToolInstallerPort
+from .ports.updater_port import UpdaterPort
 from .repositories.sqlite_repository import RepositorioSqlite
 
 
@@ -133,6 +135,16 @@ def criar_gerenciador_qbittorrent(
     return QBittorrentProcessManager(det)
 
 
+def criar_servico_atualizacao(
+    detector: Optional[DetectorFerramentas] = None,
+    config_store: Optional[ConfigStorePort] = None,
+) -> UpdaterPort:
+    """Instancia o servico seguro de verificacao e aplicacao de atualizacoes."""
+    store = config_store or criar_config_store()
+    det = detector or DetectorFerramentas(store.obter_diretorio_execucao())
+    return ServicoAtualizacao(det, diretorio_app=store.obter_diretorio_execucao())
+
+
 def criar_orquestrador(
     config_store: Optional[ConfigStorePort] = None,
     adapter_factory: Optional[AdapterFactoryPort] = None,
@@ -179,4 +191,5 @@ def criar_controlador(
         caminho_env=env_path,
         config_store=store,
         system_launcher=criar_sistema_launcher(),
+        updater=criar_servico_atualizacao(config_store=store),
     )

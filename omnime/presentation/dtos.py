@@ -190,6 +190,8 @@ class AppConfigDTO:
     qb_profile_dir: str = ""
     qb_encerrar_ao_sair: bool = True
     onboarding_dispensado: bool = False
+    verificar_atualizacoes_auto: bool = True
+    versao_atualizacao_ignorada: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))
@@ -295,3 +297,20 @@ class BatchReconciliationResultDTO:
     episodios_atualizados_pt: int = 0
     episodios_vinculados: int = 0
     mensagem: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class UpdateInfoDTO:
+    """DTO imutavel de estado de atualizacao do Omnime ou de utilitario sidecar."""
+
+    alvo: str
+    versao_atual: str
+    versao_disponivel: str = ""
+    disponivel: bool = False
+    pode_auto_atualizar: bool = False
+    url_release: str = ""
+    notas_resumo: str = ""
+    erro: str = ""
+    codigo_erro: str = ""
+    sha256_disponivel: bool = False
+    modo_execucao: str = "source"

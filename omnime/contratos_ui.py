@@ -9,6 +9,7 @@ from .presentation.contracts import (
     TOOL_TRADUTOR,
     AnimeSeasonCardDTO,
     AppConfigDTO,
+    AtualizacaoControllerPort,
     BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     CatalogoControllerPort,
@@ -30,12 +31,14 @@ from .presentation.contracts import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
     WatchedCleanupResultDTO,
 )
 
 __all__ = [
     "AnimeSeasonCardDTO",
     "AppConfigDTO",
+    "AtualizacaoControllerPort",
     "BatchReconciliationResultDTO",
     "CacheCleanupResultDTO",
     "CatalogoControllerPort",
@@ -62,5 +65,6 @@ __all__ = [
     "TOOL_TRADUTOR",
     "ToolActionResultDTO",
     "TrackedAnimeDTO",
+    "UpdateInfoDTO",
     "WatchedCleanupResultDTO",
 ]

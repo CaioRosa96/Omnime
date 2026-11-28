@@ -9,9 +9,16 @@ from typing import Any, Callable, Optional
 
 from ..detector_ferramentas import DetectorFerramentas
 from ..ports.tool_installer_port import ToolInstallerPort
-from .baixador_releases import BaixadorReleasesGithub
+from ..versao import InfoVersao
+from .baixador_releases import (
+    BaixadorReleasesGithub,
+    ErroDownloadPermanente,
+    calcular_sha256_arquivo,
+    verificar_sha256,
+)
 from .mpchc_ini import ler_linhas_ini_mpchc
 from .mpchc_registro import garantir_webserver_registro_mpchc
+from .verificador_atualizacao import gravar_manifesto_tradutor
 
 
 class InstaladorDependencias(ToolInstallerPort):
@@ -19,7 +26,7 @@ class InstaladorDependencias(ToolInstallerPort):
 
     WINGET_ID_MPCHC = "clsid2.mpc-hc"
     WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
-    URL_API_TDL = "https://api.github.com/repos/CaioRosa96/TradutorDeLegendas/releases/latest"
+    URL_API_TDL = InfoVersao.URL_API_TRADUTOR_RELEASES
     URL_API_MPCHC = "https://api.github.com/repos/clsid2/mpc-hc/releases/latest"
 
     def __init__(
@@ -37,7 +44,7 @@ class InstaladorDependencias(ToolInstallerPort):
         ao_progredir: Optional[Callable[[float, str], None]] = None,
         cancelado: Optional[Callable[[], bool]] = None,
     ) -> str:
-        """Baixa o executavel mais recente do Tradutor de Legendas para a pasta bin/."""
+        """Baixa o executavel mais recente do Tradutor de Legendas para a pasta bin/ com validacao SHA-256."""
         pasta_destino = self._detector.pasta_portatil(self._detector.PASTA_TRADUTOR)
         os.makedirs(pasta_destino, exist_ok=True)
 
@@ -48,20 +55,49 @@ class InstaladorDependencias(ToolInstallerPort):
             lambda n: n.lower().endswith(".zip"),
         ]
         nome_asset, url = self._baixador.resolver_asset(self.URL_API_TDL, filtros)
+        tag_release = ""
+        sha256_esperado = ""
+        if hasattr(self._baixador, "obter_release_detalhada") and hasattr(
+            self._baixador, "extrair_sha256_de_release"
+        ):
+            try:
+                dados = self._baixador.obter_release_detalhada(self.URL_API_TDL)
+                tag_release = str(dados.get("tag_name", "") or "").strip()
+                sha256_esperado = self._baixador.extrair_sha256_de_release(dados, nome_asset)
+            except Exception:
+                pass
 
         if nome_asset.lower().endswith(".zip"):
             with tempfile.TemporaryDirectory() as pasta_tmp:
                 caminho_zip = os.path.join(pasta_tmp, nome_asset)
                 self._baixador.baixar(url, caminho_zip, ao_progredir=ao_progredir, cancelado=cancelado)
+                if sha256_esperado and not verificar_sha256(caminho_zip, sha256_esperado):
+                    raise ErroDownloadPermanente(
+                        "Falha na verificacao SHA-256 do pacote do Tradutor de Legendas."
+                    )
                 pasta_extracao = os.path.join(pasta_tmp, "extraido")
                 BaixadorReleasesGithub.extrair_zip_seguro(caminho_zip, pasta_extracao)
                 self._achatar_pasta_unica(pasta_extracao)
                 self._copiar_preservando_existentes(pasta_extracao, pasta_destino, chaves_preservar=set())
         else:
             destino_exe = os.path.join(pasta_destino, self._detector.EXE_TRADUTOR)
-            self._baixador.baixar(url, destino_exe, ao_progredir=ao_progredir, cancelado=cancelado)
+            destino_tmp = f"{destino_exe}.staging"
+            self._baixador.baixar(url, destino_tmp, ao_progredir=ao_progredir, cancelado=cancelado)
+            if sha256_esperado and not verificar_sha256(destino_tmp, sha256_esperado):
+                if os.path.isfile(destino_tmp):
+                    os.remove(destino_tmp)
+                raise ErroDownloadPermanente(
+                    "Falha na verificacao SHA-256 do executavel TradutorLegendas.exe."
+                )
+            if os.path.isfile(destino_exe):
+                os.replace(destino_tmp, destino_exe)
+            else:
+                os.rename(destino_tmp, destino_exe)
 
         deteccao = self._detector.detectar_tradutor()
+        if deteccao.encontrado and os.path.isfile(deteccao.caminho):
+            sha_real = sha256_esperado or calcular_sha256_arquivo(deteccao.caminho)
+            gravar_manifesto_tradutor(pasta_destino, tag_release, nome_asset, sha_real)
         return deteccao.caminho
 
     def baixar_mpchc_portatil(

@@ -101,6 +101,7 @@ class ModalConfiguracoesQt(QDialog):
         self.chk_auto_delete: QCheckBox = refs["chk_auto_delete"]  # type: ignore[assignment]
         self.chk_traduzir_sinopses: QCheckBox = refs["chk_traduzir_sinopses"]  # type: ignore[assignment]
         self.chk_dev_mode: QCheckBox = refs["chk_dev_mode"]  # type: ignore[assignment]
+        self.chk_verificar_atualizacoes: QCheckBox = refs["chk_verificar_atualizacoes"]  # type: ignore[assignment]
         self.secao_avancada_geral = refs["secao_avancada"]
         self.btn_deduplicar_hardlinks: QPushButton = refs["btn_deduplicar_hardlinks"]  # type: ignore[assignment]
         self.btn_mover_temp_legado: QPushButton = refs["btn_mover_temp_legado"]  # type: ignore[assignment]
@@ -173,6 +174,10 @@ class ModalConfiguracoesQt(QDialog):
             qb_profile_dir=self.secao_qb.profile_dir_selecionado(),
             qb_encerrar_ao_sair=self.secao_qb.encerrar_ao_sair_selecionado(),
             onboarding_dispensado=bool(getattr(self._config_atual, "onboarding_dispensado", False)),
+            verificar_atualizacoes_auto=self.chk_verificar_atualizacoes.isChecked(),
+            versao_atualizacao_ignorada=str(
+                getattr(self._config_atual, "versao_atualizacao_ignorada", "") or ""
+            ),
         )
 
     def _salvar(self) -> None:

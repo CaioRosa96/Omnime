@@ -97,6 +97,19 @@ class GestorAcoesSidecarQt:
         if self._controller is not None:
             self._controller.abrir_url_externa(url)
 
+    def atualizar_tradutor(self) -> None:
+        if self._controller is None:
+            return
+        self._definir_ocupado(True)
+        self._progress.setVisible(True)
+        self._progress.setValue(0)
+        self._lbl_status.setText("Verificando atualização do Tradutor de Legendas em bin/...")
+
+        def _fim(res: ToolActionResultDTO) -> None:
+            self._ao_concluir(TOOL_TRADUTOR, res)
+
+        self._controller.atualizar_tradutor_bin(self._ao_progredir, _fim)
+
     def _ao_progredir(self, fracao: float, msg: str) -> None:
         if not (
             widget_qt_valido(self._parent)
@@ -222,6 +235,14 @@ def construir_secao_sidecar_qt(
         btn_port.setProperty("variant", "primario")
         btn_port.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_PORTATIL))
         acoes_principais.addWidget(btn_port)
+        if tipo == TOOL_TRADUTOR:
+            btn_upd_tdl = QPushButton("Atualizar Tradutor", card)
+            btn_upd_tdl.setObjectName("btn_atualizar_tradutor_sidecar")
+            btn_upd_tdl.setProperty("variant", "secundario")
+            btn_upd_tdl.clicked.connect(gestor.atualizar_tradutor)
+            btn_upd_tdl.setVisible(bool(disp) or entry.text().strip().lower().endswith(".exe"))
+            acoes_principais.addWidget(btn_upd_tdl)
+            botoes.append(btn_upd_tdl)
         acoes_principais.addStretch(1)
         botoes.append(btn_port)
         box.addLayout(acoes_principais)

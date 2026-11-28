@@ -78,6 +78,8 @@ class ConfiguracaoSistema:
     qb_profile_dir: str = ""
     qb_encerrar_ao_sair: bool = True
     onboarding_dispensado: bool = False
+    verificar_atualizacoes_auto: bool = True
+    versao_atualizacao_ignorada: str = ""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))
@@ -230,6 +232,10 @@ class EnvJsonConfigStore(ConfigStorePort):
             qb_profile_dir=qb_profile_dir,
             qb_encerrar_ao_sair=self._parse_bool(mapa.get("QBITTORRENT_ENCERRAR_AO_SAIR", "true")),
             onboarding_dispensado=self._parse_bool(mapa.get("OMNIME_ONBOARDING_DISPENSADO", "false")),
+            verificar_atualizacoes_auto=self._parse_bool(
+                mapa.get("OMNIME_VERIFICAR_ATUALIZACOES", "true")
+            ),
+            versao_atualizacao_ignorada=mapa.get("OMNIME_ATUALIZACAO_IGNORADA", "").strip(),
         )
 
     @staticmethod
@@ -264,6 +270,12 @@ class EnvJsonConfigStore(ConfigStorePort):
             "OMNIME_ONBOARDING_DISPENSADO": (
                 "true" if getattr(config, "onboarding_dispensado", False) else "false"
             ),
+            "OMNIME_VERIFICAR_ATUALIZACOES": (
+                "true" if getattr(config, "verificar_atualizacoes_auto", True) else "false"
+            ),
+            "OMNIME_ATUALIZACAO_IGNORADA": str(
+                getattr(config, "versao_atualizacao_ignorada", "") or ""
+            ).strip(),
         }
 
     def salvar(self, caminho_env: str, config: Any) -> None:

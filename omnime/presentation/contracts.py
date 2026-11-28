@@ -22,9 +22,11 @@ from .dtos import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
     WatchedCleanupResultDTO,
 )
 from .protocols import (
+    AtualizacaoControllerPort,
     CatalogoControllerPort,
     CicloVidaControllerPort,
     ConfiguracaoControllerPort,
@@ -38,6 +40,7 @@ from .protocols import (
 __all__ = [
     "AnimeSeasonCardDTO",
     "AppConfigDTO",
+    "AtualizacaoControllerPort",
     "BatchReconciliationResultDTO",
     "CacheCleanupResultDTO",
     "CatalogoControllerPort",
@@ -64,5 +67,6 @@ __all__ = [
     "TOOL_TRADUTOR",
     "ToolActionResultDTO",
     "TrackedAnimeDTO",
+    "UpdateInfoDTO",
     "WatchedCleanupResultDTO",
 ]

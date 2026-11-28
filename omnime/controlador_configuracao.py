@@ -338,6 +338,8 @@ class ControladorConfiguracao:
             qb_profile_dir=getattr(c, "qb_profile_dir", ""),
             qb_encerrar_ao_sair=bool(getattr(c, "qb_encerrar_ao_sair", True)),
             onboarding_dispensado=bool(getattr(c, "onboarding_dispensado", False)),
+            verificar_atualizacoes_auto=bool(getattr(c, "verificar_atualizacoes_auto", True)),
+            versao_atualizacao_ignorada=str(getattr(c, "versao_atualizacao_ignorada", "") or ""),
         )
 
     def refresh_system_status(self) -> None:

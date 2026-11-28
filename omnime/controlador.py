@@ -17,8 +17,10 @@ from .contratos_ui import (
     ReleaseCandidateDTO,
     SearchProfileDTO,
     ToolActionResultDTO,
+    UpdateInfoDTO,
     WatchedCleanupResultDTO,
 )
+from .controlador_atualizacao import ControladorAtualizacao
 from .controlador_catalogo import ControladorCatalogo
 from .controlador_configuracao import ControladorConfiguracao
 from .controlador_episodios import ControladorEpisodios
@@ -42,6 +44,7 @@ from .mapeadores_ui import (
 from .orquestrador import OrquestradorOmnime
 from .ports.config_store_port import ConfigStorePort
 from .ports.system_launcher_port import SystemLauncherPort
+from .ports.updater_port import UpdaterPort
 from .presentation.cycle_status_formatter import formatar_status_ciclo_ui
 
 
@@ -56,9 +59,11 @@ class ControladorApp:
         caminho_env: Optional[str] = None,
         config_store: Optional[ConfigStorePort] = None,
         system_launcher: Optional[SystemLauncherPort] = None,
+        updater: Optional[UpdaterPort] = None,
     ) -> None:
         self._view = view
         self._assincrono = executor_assincrono
+        self._updater_explicito = updater is not None
         self._encerrando = False
         self._pool_io = ThreadPoolExecutor(max_workers=3, thread_name_prefix="OmnimeCtrl")
         self._pool_capas = ThreadPoolExecutor(max_workers=4, thread_name_prefix="OmnimeCapas")
@@ -111,6 +116,23 @@ class ControladorApp:
             assincrono=self._assincrono,
             esta_encerrando=lambda: self._encerrando,
             config_store=store_ativo,
+        )
+        updater_ativo = updater
+        if updater_ativo is None:
+            from .bootstrap import criar_servico_atualizacao
+
+            updater_ativo = criar_servico_atualizacao(config_store=store_ativo)
+        self._controlador_atualizacao = ControladorAtualizacao(
+            updater=updater_ativo,
+            config_store=store_ativo,
+            view=self._view,
+            executar_tarefa=self._executar_tarefa,
+            log_ui=self._log_ui,
+            ao_encerrar_app=self.on_closing,
+            registrar_caminho_ferramenta=self.registrar_caminho_ferramenta,
+            refresh_system_status=self.refresh_system_status,
+            get_settings=self.get_current_settings,
+            caminho_env=self._caminho_env,
         )
         self._view.set_controller(self)
 
@@ -231,6 +253,8 @@ class ControladorApp:
         self._view.set_dev_mode(cfg.dev_mode)
         self._view.apply_shortcuts(cfg.shortcuts)
         self._controlador_catalogo.load_initial_data()
+        if self._assincrono or self._updater_explicito:
+            self._controlador_atualizacao.verificar_automaticamente()
 
     def sync_season(
         self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
@@ -507,6 +531,36 @@ class ControladorApp:
                 self._view.dispatch(_entregar)
 
         self._controlador_ferramentas.obter(tipo, modo, _ao_progredir, _ao_concluir)
+
+    def verificar_atualizacoes(
+        self,
+        manual: bool = False,
+        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+    ) -> None:
+        self._controlador_atualizacao.verificar_atualizacoes(
+            manual=manual, ao_concluir=ao_concluir
+        )
+
+    def aplicar_atualizacao_omnime(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        self._controlador_atualizacao.aplicar_atualizacao_omnime(
+            ao_progredir=ao_progredir, ao_concluir=ao_concluir
+        )
+
+    def atualizar_tradutor_bin(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+    ) -> None:
+        self._controlador_atualizacao.atualizar_tradutor_bin(
+            ao_progredir=ao_progredir, ao_concluir=ao_concluir
+        )
+
+    def ignorar_versao_atualizacao(self, versao: str) -> None:
+        self._controlador_atualizacao.ignorar_versao(versao)
 
     def on_closing(self) -> None:
         """Encerra scheduler, monitoramento de player, pools em background, WAL e janela grafica."""

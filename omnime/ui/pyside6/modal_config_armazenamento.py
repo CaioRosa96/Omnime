@@ -165,6 +165,14 @@ def construir_secao_armazenamento_qt(
     chk_dev_mode.setChecked(bool(config_atual.dev_mode))
     av_box.addWidget(chk_dev_mode)
 
+    chk_verificar_atualizacoes = QCheckBox(
+        "Verificar atualizações automaticamente ao iniciar", secao_avancada.conteudo
+    )
+    chk_verificar_atualizacoes.setChecked(
+        bool(getattr(config_atual, "verificar_atualizacoes_auto", True))
+    )
+    av_box.addWidget(chk_verificar_atualizacoes)
+
     box.addWidget(secao_avancada)
 
     lbl_status_biblioteca = QLabel("", card)
@@ -215,6 +223,7 @@ def construir_secao_armazenamento_qt(
         "chk_auto_delete": chk_auto_delete,
         "chk_traduzir_sinopses": chk_traduzir_sinopses,
         "chk_dev_mode": chk_dev_mode,
+        "chk_verificar_atualizacoes": chk_verificar_atualizacoes,
         "secao_avancada": secao_avancada,
         "btn_deduplicar_hardlinks": btn_deduplicar_hardlinks,
         "btn_mover_temp_legado": btn_mover_temp_legado,

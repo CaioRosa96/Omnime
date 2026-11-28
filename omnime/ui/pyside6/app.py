@@ -22,6 +22,7 @@ from ...contratos_ui import (
     LibraryMigrationResultDTO,
     SystemStatusDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
 )
 from ...presentation.geometria import calcular_geometria_janela_principal
 from ...presentation.onboarding_presenter import formatar_status_rodape_completo
@@ -30,6 +31,7 @@ from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
 from ...presentation.watchlist_state import atualizar_episodio_em_animes
 from ...versao import InfoVersao
 from .acoes_janela_qt import AcoesJanelaQtMixin
+from .banner_atualizacao_qt import BannerAtualizacaoQt
 from .banner_onboarding_qt import BannerOnboardingQt
 from .carregador_capas_qt import encerrar_carregador_capas_qt
 from .footer import FooterQt
@@ -180,6 +182,13 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             on_install_mpchc=self._ao_instalar_mpchc_rapido,
         )
         layout_centro.addWidget(self.banner_onboarding)
+        self.banner_atualizacao = BannerAtualizacaoQt(
+            area_central,
+            on_apply_update=self._ao_aplicar_atualizacao_omnime,
+            on_open_release=self._ao_abrir_url_atualizacao,
+            on_ignore_version=self._ao_ignorar_atualizacao,
+        )
+        layout_centro.addWidget(self.banner_atualizacao)
         layout_centro.addWidget(self._stack_central, 1)
         corpo.addWidget(area_central, 1)
         layout_raiz.addLayout(corpo, 1)
@@ -251,6 +260,22 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
     def show_player_missing_prompt(self) -> None:
         """Exibe aviso inline não-bloqueante para instalar o MPC-HC em 1 clique."""
         self.dispatch(self.banner_onboarding.exibir_alerta_player_ausente)
+
+    def _ao_aplicar_atualizacao_omnime(self, ao_progredir: Any, ao_concluir: Any) -> None:
+        if self.controller is not None:
+            self.controller.aplicar_atualizacao_omnime(ao_progredir, ao_concluir)
+
+    def _ao_abrir_url_atualizacao(self, url: str) -> None:
+        if self.controller is not None:
+            self.controller.abrir_url_externa(url)
+
+    def _ao_ignorar_atualizacao(self, versao: str) -> None:
+        if self.controller is not None:
+            self.controller.ignorar_versao_atualizacao(versao)
+
+    def show_update_available(self, info: UpdateInfoDTO) -> None:
+        """Exibe faixa discreta notificando nova versao disponivel de forma thread-safe."""
+        self.dispatch(lambda: self.banner_atualizacao.exibir_atualizacao(info))
 
     def dispatch(self, callback: Callable[[], None]) -> None:
         if self._fechada:

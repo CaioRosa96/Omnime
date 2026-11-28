@@ -24,6 +24,7 @@ from omnime.contratos_ui import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
     WatchedCleanupResultDTO,
 )
 
@@ -479,6 +480,55 @@ class MockControladorApp:
                     sucesso=True, caminho=caminho, mensagem=f"{tipo} configurado com sucesso (simulado)."
                 )
             )
+
+    def verificar_atualizacoes(
+        self,
+        manual: bool = False,
+        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+    ) -> None:
+        app_info = UpdateInfoDTO(
+            alvo="omnime",
+            versao_atual=__version__,
+            versao_disponivel=__version__,
+            disponivel=False,
+        )
+        tdl_info = (
+            UpdateInfoDTO(alvo="tradutor", versao_atual="2.9.3", versao_disponivel="2.9.3", disponivel=False)
+            if manual
+            else None
+        )
+        if callable(ao_concluir):
+            ao_concluir(app_info, tdl_info)
+
+    def aplicar_atualizacao_omnime(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        if callable(ao_progredir):
+            ao_progredir(1.0, "Concluido (simulado)")
+        if callable(ao_concluir):
+            ao_concluir(False, "Auto-atualizacao desativada em modo simulado.")
+
+    def atualizar_tradutor_bin(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+    ) -> None:
+        if callable(ao_progredir):
+            ao_progredir(1.0, "Concluido (simulado)")
+        if callable(ao_concluir):
+            ao_concluir(
+                ToolActionResultDTO(
+                    sucesso=True,
+                    caminho=self._config.tradutor_exe_path,
+                    mensagem="Tradutor atualizado (simulado).",
+                )
+            )
+
+    def ignorar_versao_atualizacao(self, versao: str) -> None:
+        self._config = replace(self._config, versao_atualizacao_ignorada=versao)
+        self._view.log(f"[MOCK] Versao {versao} ignorada.")
 
     def on_closing(self) -> None:
         self._view.close()

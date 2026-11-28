@@ -17,6 +17,7 @@ from .dtos import (
     SystemStatusDTO,
     ToolActionResultDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
     WatchedCleanupResultDTO,
 )
 
@@ -154,6 +155,28 @@ class CicloVidaControllerPort(Protocol):
 
 
 @runtime_checkable
+class AtualizacaoControllerPort(Protocol):
+    """Operacoes de verificacao e aplicacao segura de atualizacoes."""
+
+    def verificar_atualizacoes(
+        self,
+        manual: bool = False,
+        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+    ) -> None: ...
+    def aplicar_atualizacao_omnime(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None: ...
+    def atualizar_tradutor_bin(
+        self,
+        ao_progredir: Optional[Callable[[float, str], None]] = None,
+        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+    ) -> None: ...
+    def ignorar_versao_atualizacao(self, versao: str) -> None: ...
+
+
+@runtime_checkable
 class ControladorViewPort(
     CatalogoControllerPort,
     EpisodiosControllerPort,
@@ -161,6 +184,7 @@ class ControladorViewPort(
     FerramentasControllerPort,
     DiagnosticoControllerPort,
     CicloVidaControllerPort,
+    AtualizacaoControllerPort,
     Protocol,
 ):
     """Contrato completo agregado do controlador consumido pela View principal."""
@@ -181,6 +205,7 @@ class InterfaceGraficaPort(Protocol):
     def log(self, msg: str) -> None: ...
     def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None: ...
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None: ...
+    def show_update_available(self, info: UpdateInfoDTO) -> None: ...
     def set_dev_mode(self, enabled: bool) -> None: ...
     def dispatch(self, callback: Callable[[], None]) -> None: ...
     def schedule(self, delay_ms: int, callback: Callable[[], None]) -> Any: ...
