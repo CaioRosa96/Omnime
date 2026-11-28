@@ -4,6 +4,25 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.7.0] - 2026-11-28
+
+### Adicionado
+- **Verificador e Auto-Atualizador Seguro (`Omnime` + `TradutorDeLegendas`):**
+  - Nova porta hexagonal `UpdaterPort` (`omnime/ports/updater_port.py`), presenter puro `update_presenter.py` e subcontrolador `ControladorAtualizacao`.
+  - Verificador SemVer e manifesto local `.versao.json` em `omnime/infra/verificador_atualizacao.py` consultando GitHub Releases API de forma silenciosa no boot (quando `OMNIME_VERIFICAR_ATUALIZACOES=true`) e sob demanda na aba **Sobre**.
+  - Validacao criptografica **SHA-256** obrigatoria (`SHA256SUMS.txt` ou `asset.digest`) via `hmac.compare_digest`, restricao estrita a URLs `https://` de dominios oficiais do GitHub e protecao anti-ZipSlip.
+  - Aplicador atomico `--onedir` (`omnime/infra/aplicador_atualizacao.py`) com suporte explicito a `sys.frozen`: realiza staging em pasta temporaria, valida presenca de `Omnime.exe` + `_internal/`, gera helper `.cmd` desacoplado com backup `.bak` e rollback automatico preservando intactos `.env`, `preferencias.json`, `omnime.db*`, `Biblioteca/`, `cache_capas/`, `logs/`, `bin/` e `qbittorrent_profile/`. Em codigo-fonte (`sys.frozen=False`), direciona para a pagina de Releases no navegador.
+  - Faixa discreta `BannerAtualizacaoQt` (com opcoes **Atualizar e Reiniciar** / **Ver no GitHub**, **Depois** e **Ignorar versao**), bloco **Atualizacoes** na aba **Sobre** e botao **Atualizar Tradutor** para instalacoes portateis em `bin/`.
+- **Conformidade LGPLv3/Sidecar e Empacotamento de Release:**
+  - Pasta `LICENSES/` versionada (`PySide6-LGPLv3.txt` e `THIRD_PARTY_NOTICES.txt`).
+  - Flag `--pacote-release` em `packaging/build.py` gerando `dist/Omnime/Omnime.exe` (`--onedir`), `dist/Omnime-v1.7.0-win64.zip` (limpo, sem `.env`, bancos ou binarios de terceiros em `bin/`) e `dist/SHA256SUMS.txt`.
+- Suites de testes unitarios `tests/unit/test_atualizador_seguro.py` e `tests/unit/test_atualizacao_ui.py`.
+
+### Corrigido
+- Corrigida `InfoVersao.URL_TRADUTOR_REPO` para `https://github.com/CaioRosa96/TradutorDeLegendas` e adicionada validacao SHA-256 em `InstaladorDependencias.baixar_tradutor()`.
+
+---
+
 ## [1.6.0] - 2026-11-28
 
 ### Adicionado

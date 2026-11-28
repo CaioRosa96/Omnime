@@ -201,9 +201,12 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
 
 ---
 
-## 8. Estado Atual e Evolucao Futura (v1.6.0)
+## 8. Estado Atual e Evolucao (v1.7.0)
 
-1. **Onboarding 1-Clique, Progressive Disclosure e MPC-HC Zero-Config (`onboarding_presenter.py`, `BannerOnboardingQt`, `SecaoExpansivelQt`, `mpchc_registro.py`):**
+1. **Verificador e Auto-Atualizador Seguro + Primeira Release Compilada (`UpdaterPort`, `verificador_atualizacao.py`, `aplicador_atualizacao.py`, `controlador_atualizacao.py`, `BannerAtualizacaoQt`):**
+   - Verificacao silenciosa opcional no boot (`OMNIME_VERIFICAR_ATUALIZACOES`) e manual na aba **Sobre** para Omnime e `TradutorDeLegendas` em `bin/`, com validacao **SHA-256** obrigatoria, restricao HTTPS a hosts oficiais do GitHub, staging anti-ZipSlip e substituicao `--onedir` com backup/rollback quando `sys.frozen=True` (ou link para GitHub Releases quando em codigo-fonte).
+   - Empacotamento oficial via `packaging/build.py --pacote-release` gerando `dist/Omnime/Omnime.exe`, `LICENSES/` (LGPLv3 + terceiros), `Omnime-v1.7.0-win64.zip` e `SHA256SUMS.txt`.
+2. **Onboarding 1-Clique, Progressive Disclosure e MPC-HC Zero-Config (`onboarding_presenter.py`, `BannerOnboardingQt`, `SecaoExpansivelQt`, `mpchc_registro.py`):**
    - Faixa inicial nao-bloqueante exibindo checklist dos 3 servicos essenciais com acao unica `preparar_todos_servicos()` e persistencia `OMNIME_ONBOARDING_DISPENSADO` em `preferencias.json`.
    - Secoes avancadas recolhidas por padrao na aba Geral, nos cartoes Sidecar e nos modais de Acompanhamento e Perfil de Anime, alem de configuracao automatica da Web Interface do MPC-HC no Registro HKCU e recuperacao Just-in-Time ("Tentar Novamente" em `ERRO` e prompt inline para player ausente).
 2. **qBittorrent Zero-Config, Perfil Isolado e Diagnostico Inteligente (`omnime/infra/qbittorrent_*.py`, `QBittorrentAdapter`):**
