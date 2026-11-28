@@ -152,6 +152,8 @@ class SidebarQt(QFrame):
             lbl = self._labels_status[chave]
             lbl.setText(texto)
             lbl.setStyleSheet(f"color: {cor};")
+        if "qb" in self._labels_status:
+            self._labels_status["qb"].setToolTip(status.qbittorrent_status_detalhe or "")
         self.btn_toggle_scheduler.setText(vm.botao_scheduler_texto)
         self.btn_configurar_integracoes.setVisible(vm.algum_servico_indisponivel)
 

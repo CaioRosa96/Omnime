@@ -41,12 +41,14 @@ class ControladorCatalogo:
         esta_encerrando: Optional[Callable[[], bool]] = None,
         pool_sinopses: Optional[ThreadPoolExecutor] = None,
         get_settings: Optional[Callable[[], AppConfigDTO]] = None,
+        garantir_qbittorrent_boot: Optional[Callable[[], None]] = None,
     ) -> None:
         self._orquestrador = orquestrador
         self._view = view
         self._pool_capas = pool_capas
         self._pool_sinopses = pool_sinopses
         self._get_settings = get_settings
+        self._garantir_qbittorrent_boot = garantir_qbittorrent_boot
         self._executar_tarefa = executar_tarefa
         self._renderizar_watchlist_ui = renderizar_watchlist_ui
         self._log_ui = log_ui
@@ -143,6 +145,8 @@ class ControladorCatalogo:
                     self.agendar_download_capas(cache_itens)
 
         self._executar_tarefa(_carregar_inicial, "carga inicial local")
+        if self._garantir_qbittorrent_boot is not None:
+            self._executar_tarefa(self._garantir_qbittorrent_boot, "iniciar qbittorrent gerenciado")
         self._orquestrador.iniciar_scheduler()
         self._executar_tarefa(self._refresh_system_status, "status inicial")
         self.sync_season()

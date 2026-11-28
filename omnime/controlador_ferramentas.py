@@ -8,6 +8,7 @@ from .contratos_ui import (
     TOOL_MODE_PORTATIL,
     TOOL_MODE_WINGET,
     TOOL_MPCHC,
+    TOOL_QBITTORRENT,
     TOOL_TRADUTOR,
     ResultadoAcaoFerramenta,
 )
@@ -21,6 +22,7 @@ class ControladorFerramentas:
 
     TIPO_MPCHC = TOOL_MPCHC
     TIPO_TRADUTOR = TOOL_TRADUTOR
+    TIPO_QBITTORRENT = TOOL_QBITTORRENT
     MODO_PORTATIL = TOOL_MODE_PORTATIL
     MODO_WINGET = TOOL_MODE_WINGET
 
@@ -45,6 +47,8 @@ class ControladorFerramentas:
                 det = self._detector.detectar_mpchc()
             elif tipo == self.TIPO_TRADUTOR:
                 det = self._detector.detectar_tradutor()
+            elif tipo == self.TIPO_QBITTORRENT:
+                det = self._detector.detectar_qbittorrent()
             else:
                 ao_concluir(ResultadoAcaoFerramenta(sucesso=False, mensagem=f"Tipo desconhecido: {tipo}"))
                 return
@@ -96,6 +100,18 @@ class ControladorFerramentas:
                         msg = "MPC-HC instalado com sucesso via winget."
                     else:
                         raise RuntimeError("A instalacao do MPC-HC via winget falhou ou nao foi concluida.")
+                elif tipo == self.TIPO_QBITTORRENT and modo == self.MODO_WINGET:
+                    self._log("[INFO] Solicitando instalacao do qBittorrent via winget (pode solicitar UAC)...")
+                    ao_progredir(0.3, "Instalando qBittorrent via winget...")
+                    ok = self._instalador.instalar_via_winget(self._instalador.WINGET_ID_QBITTORRENT)
+                    if ok:
+                        det = self._detector.detectar_qbittorrent()
+                        caminho = det.caminho
+                        msg = "qBittorrent instalado com sucesso via winget."
+                    else:
+                        raise RuntimeError(
+                            "A instalacao do qBittorrent via winget falhou ou foi cancelada."
+                        )
                 else:
                     raise ValueError(f"Parametros invalidos de instalacao: {tipo} ({modo})")
 

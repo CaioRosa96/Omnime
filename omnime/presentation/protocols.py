@@ -86,6 +86,10 @@ class ConfiguracaoControllerPort(Protocol):
         senha: str,
         ao_concluir: Optional[Callable[[bool, str], None]] = None,
     ) -> None: ...
+    def preparar_qbittorrent_gerenciado(
+        self,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None: ...
     def salvar_tema(self, tema: str) -> None: ...
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None

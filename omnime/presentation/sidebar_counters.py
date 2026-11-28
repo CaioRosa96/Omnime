@@ -87,7 +87,7 @@ def apresentar_status_sidebar(
     ambar = str(cores["destaque_ambar"])
 
     badges = {
-        "qb": ("● Conectado", verde) if status.qbittorrent_online else ("● Offline", vermelho),
+        "qb": _formatar_badge_qb(status, verde, vermelho, ambar),
         "tdl": ("● Pronto", verde) if status.tradutor_disponivel else ("● Ausente", vermelho),
         "mpchc": ("● Pronto", verde) if status.mpchc_disponivel else ("● Ausente", vermelho),
         "scheduler": ("● Ativa", verde) if status.scheduler_ativo else ("● Pausada", ambar),
@@ -101,3 +101,22 @@ def apresentar_status_sidebar(
         scheduler_ativo=bool(status.scheduler_ativo),
         algum_servico_indisponivel=indisponivel,
     )
+
+
+def _formatar_badge_qb(
+    status: SystemStatusDTO, verde: str, vermelho: str, ambar: str
+) -> tuple[str, str]:
+    if status.qbittorrent_online:
+        return ("● Conectado", verde)
+    cod = str(getattr(status, "qbittorrent_status_codigo", "") or "").strip().lower()
+    if cod == "nao_instalado":
+        return ("● Não instalado", vermelho)
+    if cod == "auth_invalida":
+        return ("● Erro login", vermelho)
+    if cod == "ip_banido":
+        return ("● IP bloqueado", ambar)
+    if cod == "porta_outro_servico":
+        return ("● Porta ocupada", vermelho)
+    if cod == "timeout":
+        return ("● Timeout", ambar)
+    return ("● Offline", vermelho)

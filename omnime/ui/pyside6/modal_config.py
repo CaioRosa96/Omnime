@@ -6,7 +6,6 @@ from typing import Callable, Optional
 from PySide6.QtWidgets import (
     QCheckBox,
     QDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -21,9 +20,9 @@ from PySide6.QtWidgets import (
 from ...contratos_ui import AppConfigDTO, ControladorViewPort, SystemStatusDTO
 from .modal_config_armazenamento import construir_secao_armazenamento_qt
 from .modal_config_atalhos import EditorAtalhosQt
+from .modal_config_qbittorrent import SecaoQBittorrentQt
 from .modal_config_sidecar import GestorAcoesSidecarQt, construir_secao_sidecar_qt
 from .modal_config_sobre import construir_aba_sobre_qt
-from .seguranca_qt import widget_qt_valido
 
 
 class ModalConfiguracoesQt(QDialog):
@@ -147,79 +146,22 @@ class ModalConfiguracoesQt(QDialog):
             status_sistema=self._status_sistema,
         )
 
-        card_qb = QFrame(conteudo)
-        card_qb.setProperty("variant", "card")
-        box_qb = QVBoxLayout(card_qb)
-        box_qb.setContentsMargins(12, 10, 12, 10)
-        box_qb.setSpacing(6)
-
-        topo_qb = QHBoxLayout()
-        lbl_qb = QLabel("qBittorrent WebUI", card_qb)
-        lbl_qb.setProperty("typo", "titulo_card")
-        topo_qb.addWidget(lbl_qb, 1)
-        if self._status_sistema is not None:
-            online = bool(self._status_sistema.qbittorrent_online)
-            badge_qb = QLabel("● Conectado" if online else "● Offline", card_qb)
-            badge_qb.setProperty("variant", "chip_sucesso" if online else "chip")
-            topo_qb.addWidget(badge_qb)
-        box_qb.addLayout(topo_qb)
-
-        form_qb = QFormLayout()
-        form_qb.setSpacing(6)
-        self.entry_qb_url = QLineEdit(self._config_atual.qb_url, card_qb)
-        self.entry_qb_user = QLineEdit(self._config_atual.qb_username, card_qb)
-        self.entry_qb_pass = QLineEdit(self._config_atual.qb_password, card_qb)
-        self.entry_qb_pass.setEchoMode(QLineEdit.EchoMode.Password)
-        form_qb.addRow("URL WebUI:", self.entry_qb_url)
-        form_qb.addRow("Usuário:", self.entry_qb_user)
-        form_qb.addRow("Senha:", self.entry_qb_pass)
-        box_qb.addLayout(form_qb)
-
-        linha_teste_qb = QHBoxLayout()
-        self.btn_testar_qb = QPushButton("Testar Conexão", card_qb)
-        self.btn_testar_qb.setProperty("variant", "primario")
-        self.btn_testar_qb.clicked.connect(self._testar_conexao_qb)
-        linha_teste_qb.addWidget(self.btn_testar_qb)
-
-        self.lbl_status_qb = QLabel("", card_qb)
-        self.lbl_status_qb.setProperty("role", "secundario")
-        self.lbl_status_qb.setWordWrap(True)
-        self.lbl_status_qb.setVisible(False)
-        linha_teste_qb.addWidget(self.lbl_status_qb, 1)
-        box_qb.addLayout(linha_teste_qb)
-
-        layout.addWidget(card_qb)
+        self.secao_qb = SecaoQBittorrentQt(
+            conteudo,
+            config_atual=self._config_atual,
+            controller=self._controller,
+            status_sistema=self._status_sistema,
+        )
+        self.entry_qb_url = self.secao_qb.entry_qb_url
+        self.entry_qb_user = self.secao_qb.entry_qb_user
+        self.entry_qb_pass = self.secao_qb.entry_qb_pass
+        self.btn_testar_qb = self.secao_qb.btn_testar_qb
+        self.lbl_status_qb = self.secao_qb.lbl_status_qb
+        layout.addWidget(self.secao_qb)
         layout.addStretch(1)
 
         scroll.setWidget(conteudo)
         raiz.addWidget(scroll)
-
-    def _testar_conexao_qb(self) -> None:
-        if self._controller is None:
-            return
-        self.btn_testar_qb.setEnabled(False)
-        self.lbl_status_qb.setProperty("role", "secundario")
-        self.lbl_status_qb.setText("Testando conexão...")
-        self.lbl_status_qb.setVisible(True)
-
-        def _fim(ok: bool, msg: str) -> None:
-            if not (widget_qt_valido(self) and widget_qt_valido(self.lbl_status_qb)):
-                return
-            self.btn_testar_qb.setEnabled(True)
-            self.lbl_status_qb.setProperty("role", "secundario" if ok else "erro")
-            estilo = self.lbl_status_qb.style()
-            if estilo is not None:
-                estilo.unpolish(self.lbl_status_qb)
-                estilo.polish(self.lbl_status_qb)
-            self.lbl_status_qb.setText(msg)
-            self.lbl_status_qb.setVisible(True)
-
-        self._controller.testar_conexao_qbittorrent(
-            self.entry_qb_url.text().strip(),
-            self.entry_qb_user.text().strip(),
-            self.entry_qb_pass.text(),
-            _fim,
-        )
 
     def _ao_alterar_conflito_atalhos(self, tem_conflito: bool) -> None:
         if hasattr(self, "btn_salvar"):
@@ -240,6 +182,10 @@ class ModalConfiguracoesQt(QDialog):
             temp_downloads_dir=self.entry_temp_downloads.text().strip(),
             auto_translate_synopses=self.chk_traduzir_sinopses.isChecked(),
             shortcuts=self.editor_atalhos.obter_atalhos(),
+            qb_modo=self.secao_qb.modo_selecionado(),
+            qb_exe_path=self.secao_qb.exe_path_selecionado(),
+            qb_profile_dir=self.secao_qb.profile_dir_selecionado(),
+            qb_encerrar_ao_sair=self.secao_qb.encerrar_ao_sair_selecionado(),
         )
 
     def _salvar(self) -> None:

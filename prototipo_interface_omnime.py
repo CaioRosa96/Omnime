@@ -9,6 +9,7 @@ from typing import Any, Callable, Optional, Sequence
 from omnime import __version__
 from omnime.contratos_ui import (
     TOOL_MPCHC,
+    TOOL_QBITTORRENT,
     AnimeSeasonCardDTO,
     AppConfigDTO,
     BatchReconciliationResultDTO,
@@ -83,7 +84,10 @@ class MockControladorApp:
             library_dir="Biblioteca",
             tradutor_exe_path="bin\\TradutorLegendas\\TradutorLegendas.exe",
             mpchc_exe_path="C:\\Program Files\\MPC-HC\\mpc-hc64.exe",
-            qb_url="http://127.0.0.1:8080", qb_username="admin", qb_password="",
+            qb_url="http://127.0.0.1:8080",
+            qb_username="admin",
+            qb_password="",
+            qb_modo="avancado",
         )
         self._season_cards, self._watchlist = _criar_dados_iniciais()
 
@@ -255,14 +259,22 @@ class MockControladorApp:
         if callable(ao_concluir):
             self._view.dispatch(lambda: ao_concluir(ok, msg))
 
+    def preparar_qbittorrent_gerenciado(
+        self, ao_concluir: Optional[Callable[[bool, str], None]] = None
+    ) -> None:
+        self._view.log("[MOCK] Perfil isolado do qBittorrent preparado e conectado (simulado).")
+        if callable(ao_concluir):
+            self._view.dispatch(lambda: ao_concluir(True, "Conexão simulada estabelecida com sucesso!"))
+
     def detectar_ferramenta(
         self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
     ) -> None:
-        caminho = (
-            self._config.mpchc_exe_path
-            if tipo == TOOL_MPCHC
-            else self._config.tradutor_exe_path
-        )
+        if tipo == TOOL_MPCHC:
+            caminho = self._config.mpchc_exe_path
+        elif tipo == TOOL_QBITTORRENT:
+            caminho = self._config.qb_exe_path or "C:\\Program Files\\qBittorrent\\qbittorrent.exe"
+        else:
+            caminho = self._config.tradutor_exe_path
         if callable(ao_concluir):
             ao_concluir(
                 ToolActionResultDTO(sucesso=bool(caminho), caminho=caminho, mensagem="Detectado (simulado)")
@@ -276,6 +288,8 @@ class MockControladorApp:
     ) -> None:
         if tipo == TOOL_MPCHC:
             self._config = replace(self._config, mpchc_exe_path=caminho)
+        elif tipo == TOOL_QBITTORRENT:
+            self._config = replace(self._config, qb_exe_path=caminho)
         else:
             self._config = replace(
                 self._config,
@@ -438,11 +452,12 @@ class MockControladorApp:
         ao_progredir: Callable[[float, str], None],
         ao_concluir: Callable[[ToolActionResultDTO], None],
     ) -> None:
-        caminho = (
-            self._config.mpchc_exe_path
-            if tipo == TOOL_MPCHC
-            else self._config.tradutor_exe_path
-        )
+        if tipo == TOOL_MPCHC:
+            caminho = self._config.mpchc_exe_path
+        elif tipo == TOOL_QBITTORRENT:
+            caminho = self._config.qb_exe_path or "C:\\Program Files\\qBittorrent\\qbittorrent.exe"
+        else:
+            caminho = self._config.tradutor_exe_path
         ao_progredir(1.0, "Concluido (simulado)")
         if callable(ao_concluir):
             ao_concluir(

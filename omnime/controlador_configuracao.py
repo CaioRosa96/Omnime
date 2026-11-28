@@ -7,6 +7,7 @@ from typing import Callable, Optional, Sequence
 
 from .contratos_ui import (
     TOOL_MPCHC,
+    TOOL_QBITTORRENT,
     TOOL_TRADUTOR,
     AppConfigDTO,
     InterfaceGraficaPort,
@@ -137,6 +138,37 @@ class ControladorConfiguracao:
 
         self._executar_tarefa(_tarefa, "testar conexao qbittorrent")
 
+    def preparar_qbittorrent_gerenciado(
+        self,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        forcar_inicio: bool = True,
+    ) -> None:
+        """Provisiona perfil isolado e inicia o qBittorrent gerenciado em background."""
+        def _tarefa() -> None:
+            diag = self._orquestrador.garantir_qbittorrent_pronto(
+                forcar_inicio=forcar_inicio,
+                caminho_env=self._caminho_env,
+            )
+            self._log_ui(
+                f"[INFO] qBittorrent gerenciado ({diag.codigo.value}): "
+                f"{'ONLINE' if diag.ok else 'PENDENTE'}"
+            )
+            self.refresh_system_status()
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(diag.ok, diag.mensagem))
+
+        self._executar_tarefa(_tarefa, "preparar qbittorrent gerenciado")
+
+    def garantir_qbittorrent_boot(self) -> None:
+        """Tenta iniciar silenciosamente o qBittorrent no boot caso modo gerenciado e instalado."""
+        cfg = self._config_store.carregar()
+        if cfg.qb_modo != "gerenciado" or not cfg.qb_exe_path:
+            return
+        self._orquestrador.garantir_qbittorrent_pronto(
+            forcar_inicio=False,
+            caminho_env=self._caminho_env,
+        )
+
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None
     ) -> None:
@@ -155,6 +187,8 @@ class ControladorConfiguracao:
                 tradutor_exe_path=caminho_limpo,
                 tradutor_python_path=py_resolvido,
             )
+        elif tipo == TOOL_QBITTORRENT:
+            nova = replace(cfg_atual, qb_exe_path=caminho_limpo)
         else:
             self._log_ui(f"[AVISO] Tipo de ferramenta desconhecido ignorado: {tipo}")
             return
@@ -186,6 +220,10 @@ class ControladorConfiguracao:
             temp_downloads_dir=c.temp_downloads_dir,
             auto_translate_synopses=c.auto_translate_synopses,
             shortcuts=c.shortcuts,
+            qb_modo=getattr(c, "qb_modo", "gerenciado"),
+            qb_exe_path=getattr(c, "qb_exe_path", ""),
+            qb_profile_dir=getattr(c, "qb_profile_dir", ""),
+            qb_encerrar_ao_sair=bool(getattr(c, "qb_encerrar_ao_sair", True)),
         )
 
     def refresh_system_status(self) -> None:
@@ -198,6 +236,9 @@ class ControladorConfiguracao:
                 bool(st.get("mpchc_disponivel")),
                 bool(st.get("scheduler_ativo")),
                 st.get("active_player_episode_id"),
+                qbittorrent_status_codigo=str(st.get("qbittorrent_status_codigo", "") or ""),
+                qbittorrent_status_detalhe=str(st.get("qbittorrent_status_detalhe", "") or ""),
+                qbittorrent_modo=str(st.get("qbittorrent_modo", "gerenciado") or "gerenciado"),
             )
         )
 
@@ -275,6 +316,14 @@ class ControladorConfiguracao:
         self._orquestrador.definir_temp_downloads_dir(novo_temp_cfg)
         self._orquestrador.definir_library_dir(nova_pasta)
         self._log_ui(f"[INFO] Configuracoes salvas (Biblioteca: {cfg.library_dir}, qBittorrent: {cfg.qb_url}).")
+        if getattr(cfg, "qb_modo", "gerenciado") == "gerenciado" and getattr(cfg, "qb_exe_path", ""):
+            def _assegurar_qb() -> None:
+                self._orquestrador.garantir_qbittorrent_pronto(
+                    forcar_inicio=False,
+                    caminho_env=self._caminho_env,
+                )
+
+            self._executar_tarefa(_assegurar_qb, "assegurar qbittorrent gerenciado")
         self._executar_tarefa(self.refresh_system_status, "revalidar integracoes")
 
     def otimizar_hardlinks_biblioteca(

@@ -99,6 +99,7 @@ class ControladorApp:
             esta_encerrando=lambda: self._encerrando,
             pool_sinopses=self._pool_sinopses,
             get_settings=self.get_current_settings,
+            garantir_qbittorrent_boot=self._controlador_config.garantir_qbittorrent_boot,
         )
         self._controlador_episodios = ControladorEpisodios(
             orquestrador=self._orquestrador,
@@ -383,6 +384,12 @@ class ControladorApp:
         self._controlador_config.testar_conexao_qbittorrent(
             url, usuario, senha, ao_concluir=ao_concluir
         )
+
+    def preparar_qbittorrent_gerenciado(
+        self,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        self._controlador_config.preparar_qbittorrent_gerenciado(ao_concluir=ao_concluir)
 
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None

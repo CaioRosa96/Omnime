@@ -11,6 +11,7 @@ from ..domain.models import normalizar_campos_perfil
 
 TOOL_MPCHC = "mpchc"
 TOOL_TRADUTOR = "tradutor"
+TOOL_QBITTORRENT = "qbittorrent"
 TOOL_MODE_PORTATIL = "portatil"
 TOOL_MODE_WINGET = "winget"
 
@@ -163,6 +164,9 @@ class SystemStatusDTO:
     mpchc_disponivel: bool
     scheduler_ativo: bool
     active_player_episode_id: Optional[str] = None
+    qbittorrent_status_codigo: str = ""
+    qbittorrent_status_detalhe: str = ""
+    qbittorrent_modo: str = "gerenciado"
 
 
 @dataclass(frozen=True, slots=True)
@@ -181,6 +185,10 @@ class AppConfigDTO:
     temp_downloads_dir: str = ""
     auto_translate_synopses: bool = True
     shortcuts: Mapping[str, str] = field(default_factory=dict)
+    qb_modo: str = "gerenciado"
+    qb_exe_path: str = ""
+    qb_profile_dir: str = ""
+    qb_encerrar_ao_sair: bool = True
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))

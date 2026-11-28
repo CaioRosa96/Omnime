@@ -24,6 +24,7 @@ from ...contratos_ui import (
     TrackedAnimeDTO,
 )
 from ...presentation.geometria import calcular_geometria_janela_principal
+from ...presentation.qbittorrent_presenter import formatar_status_rodape_integracoes
 from ...presentation.sidebar_counters import calcular_contadores_sidebar
 from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
 from ...presentation.watchlist_state import atualizar_episodio_em_animes
@@ -327,6 +328,9 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         def _aplicar() -> None:
             self._ultimo_status_sistema = status
             self.sidebar.atualizar_status_sistema(status)
+            alerta_qb = formatar_status_rodape_integracoes(status)
+            if alerta_qb and not self.footer.progressbar.isVisible():
+                self.footer.set_status(alerta_qb)
 
         self.dispatch(_aplicar)
 
