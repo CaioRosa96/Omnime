@@ -63,7 +63,7 @@ def test_enums_de_dominio_e_ui_serializam_como_valor_puro() -> None:
         (EpisodeStatus.AGUARDANDO_EXIBICAO, "2099-01-01T12:00:00Z", 0, 0, "AGUARDANDO", "Aguardando Exibição", False),
         (EpisodeStatus.PRONTO_PARA_ASSISTIR, "2020-01-01T12:00:00Z", 0, 0, "PRONTO", "Assistir", True),
         (EpisodeStatus.EM_ANDAMENTO, "2020-01-01T12:00:00Z", 65000, 1200000, "EM_ANDAMENTO", "Continuar (01:05)", True),
-        (EpisodeStatus.ATRASADO_OU_ERRO, "2020-01-01T12:00:00Z", 0, 0, "ERRO", "Buscar Agora", True),
+        (EpisodeStatus.ATRASADO_OU_ERRO, "2020-01-01T12:00:00Z", 0, 0, "ERRO", "Tentar Novamente", True),
     ],
 )
 def test_roundtrip_converter_para_presenter_com_enum_real(

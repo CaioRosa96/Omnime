@@ -33,6 +33,7 @@ class FakeView:
         self.destroyed: bool = False
         self.closed: bool = False
         self.running: bool = False
+        self.player_missing_prompts: int = 0
         self.evento_ep = threading.Event()
 
     def set_controller(self, controller: ControladorViewPort) -> None:
@@ -71,6 +72,9 @@ class FakeView:
 
     def set_dev_mode(self, enabled: bool) -> None:
         self.dev_mode = bool(enabled)
+
+    def show_player_missing_prompt(self) -> None:
+        self.player_missing_prompts += 1
 
     def dispatch(self, callback: Callable[[], None]) -> None:
         callback()
