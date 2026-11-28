@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence
 
+from omnime.domain.downloader_diagnostics import DiagnosticoConexaoDownloader
+from omnime.domain.enums import StatusConexaoDownloader
 from omnime.domain.models import (
     MediaIdentity,
     PlayerSessionStatus,
@@ -90,7 +92,36 @@ class FakeIndexer:
 class FakeDownloader:
     """Duble de DownloaderPort para testes de pipeline e migracao."""
 
+    def __init__(
+        self,
+        online: bool = True,
+        codigo: Optional[StatusConexaoDownloader] = None,
+        mensagem: str = "",
+    ) -> None:
+        self._online = online
+        self._codigo = codigo or (
+            StatusConexaoDownloader.CONECTADO if online else StatusConexaoDownloader.OFFLINE_RECUSADO
+        )
+        self._mensagem = mensagem or (
+            "Conexão estabelecida com sucesso!" if online else "qBittorrent offline (simulado)."
+        )
+        self.encerramentos_chamados = 0
+
     def esta_online(self) -> bool:
+        return self._online
+
+    def diagnosticar_conexao(self) -> DiagnosticoConexaoDownloader:
+        return DiagnosticoConexaoDownloader(
+            ok=self._online,
+            codigo=self._codigo,
+            mensagem=self._mensagem,
+            versao_app="v5.0.0" if self._online else None,
+            url_testada="http://127.0.0.1:18080",
+        )
+
+    def encerrar_aplicacao(self) -> bool:
+        self.encerramentos_chamados += 1
+        self._online = False
         return True
 
     def adicionar_torrent(

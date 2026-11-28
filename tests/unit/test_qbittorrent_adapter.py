@@ -5,8 +5,12 @@ import base64
 from pathlib import Path
 from unittest.mock import MagicMock
 
+from qbittorrentapi import exceptions as qb_exc
+import requests
+
 from omnime.adapters.qbittorrent_adapter import QBittorrentAdapter, extrair_hash_de_magnet
-from omnime.ports.downloader_port import DownloaderPort
+from omnime.domain.enums import StatusConexaoDownloader
+from omnime.ports.downloader_port import DownloaderDiagnosticsPort, DownloaderPort
 
 
 def _criar_adapter_com_mock() -> tuple[QBittorrentAdapter, MagicMock]:
@@ -26,6 +30,7 @@ def _criar_adapter_com_mock() -> tuple[QBittorrentAdapter, MagicMock]:
 def test_qbittorrent_adapter_satisfaz_contrato_downloader_port() -> None:
     adapter, _ = _criar_adapter_com_mock()
     assert isinstance(adapter, DownloaderPort)
+    assert isinstance(adapter, DownloaderDiagnosticsPort)
 
 
 def test_extrair_hash_de_magnet_hex_e_base32() -> None:
@@ -106,3 +111,47 @@ def test_obter_arquivo_principal_seleciona_maior_video_e_valida_conclusao(tmp_pa
     # 4. Arquivo presente e nao vazio em disco + estado uploading -> True
     arquivo_mkv.write_bytes(b"dados_video_mkv")
     assert adapter.esta_concluido_para_processamento(hash_hex) is True
+
+
+def test_diagnostico_granular_conexao_e_shutdown_sem_vazar_senha(caplog) -> None:
+    adapter, cliente = _criar_adapter_com_mock()
+    cliente.app_version.return_value = "v5.0.3"
+    ok_diag = adapter.diagnosticar_conexao()
+    assert ok_diag.ok is True
+    assert ok_diag.codigo == StatusConexaoDownloader.CONECTADO
+    assert ok_diag.versao_app == "v5.0.3"
+
+    adapter._resetar_cliente()
+    cliente.auth_log_in.side_effect = qb_exc.LoginFailed("Fails.")
+    auth_diag = adapter.diagnosticar_conexao()
+    assert auth_diag.ok is False
+    assert auth_diag.codigo == StatusConexaoDownloader.AUTH_INVALIDA
+
+    cliente.auth_log_in.side_effect = qb_exc.Forbidden403Error("Your IP is banned for too many failed login attempts")
+    ban_diag = adapter.diagnosticar_conexao()
+    assert ban_diag.ok is False
+    assert ban_diag.codigo == StatusConexaoDownloader.IP_BANIDO
+
+    cliente.auth_log_in.side_effect = requests.Timeout("timed out")
+    to_diag = adapter.diagnosticar_conexao()
+    assert to_diag.ok is False
+    assert to_diag.codigo == StatusConexaoDownloader.TIMEOUT
+
+    cliente.auth_log_in.side_effect = qb_exc.APIConnectionError("Connection refused")
+    off_diag = adapter.diagnosticar_conexao()
+    assert off_diag.ok is False
+    assert off_diag.codigo == StatusConexaoDownloader.OFFLINE_RECUSADO
+
+    cliente.auth_log_in.side_effect = qb_exc.HTTP404Error("Not Found")
+    porta_diag = adapter.diagnosticar_conexao()
+    assert porta_diag.ok is False
+    assert porta_diag.codigo == StatusConexaoDownloader.PORTA_OUTRO_SERVICO
+
+    assert "segredo_nao_logar" not in caplog.text
+
+    cliente.auth_log_in.side_effect = None
+    assert adapter.encerrar_aplicacao() is True
+    cliente.app_shutdown.assert_called_once()
+
+    cliente.app_shutdown.side_effect = RuntimeError("ja fechado")
+    assert adapter.encerrar_aplicacao() is False
