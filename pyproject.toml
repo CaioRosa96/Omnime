@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "omnime"
 dynamic = ["version"]
 description = "Gerenciador autonomo de animes de temporada, torrents, legendas e reproducao."
-readme = "CONTEXTO.md"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "PySide6>=6.7.0",

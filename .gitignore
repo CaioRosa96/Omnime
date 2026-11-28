@@ -80,3 +80,6 @@ preferencias.json
 *~
 .DS_Store
 Thumbs.db
+
+# Rascunhos e prompts locais
+docs/rascunhos/
