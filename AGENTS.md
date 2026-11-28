@@ -22,11 +22,11 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
 - **Performance de UI, Capas e Rede:**
   - `CarregadorCapasQt` (`omnime/ui/pyside6/carregador_capas_qt.py`) + `CarregadorCapas` (`omnime/ui/carregador_capas.py`): decodificacao e resize `LANCZOS` ajustado ao fator DPI em `ThreadPoolExecutor` dedicado (`max_workers=2`), com deduplicacao concorrente, cache LRU (`250` entradas) e conversao de `PIL.Image` para `QPixmap` exclusivamente na thread da GUI.
   - `AniListAdapter` + `CoverCacheAdapter` (`omnime/adapters/cover_cache_adapter.py`) + `GoogleTranslateAdapter` (`omnime/adapters/google_translate_adapter.py`) e `ControladorCatalogo`: `requests.Session` thread-local (HTTP Keep-Alive), gravacao atomica (`.tmp` + `os.replace`), pool de `4` workers para capas com deduplicacao em voo (`_capas_em_download`), traducao resiliente sob demanda de sinopses em PT-BR (`TradutorSinopsesService` + `SynopsisCacheStore` com disjuntor e backoff exponencial) e carga inicial do cache em background.
-  - `PainelGradeSemanalQt` (filtro local independente do dia, seletores estacao/ano `1970..ano+1`, ordenacao e sinopse expansivel in-place), `PainelWatchlistQt` (`QStackedWidget` com containers independentes por filtro, recolhimento persistido com resumo de baixados/progresso/espaco deduplicado via `StorageStatsService`, limpeza inline de assistidos e ordenacao), `HeaderQt` (Busca Global dedicada com debounce no `ModalBuscaGlobalQt`), `GestorAtalhosQt` + aba **Atalhos** (`QKeySequenceEdit`), `FooterQt`, `RepositorioSqlite` e `QBittorrentAdapter`: diff por estado, cache de cards por ID, paginacao de `24` itens com botao **Carregar mais**, debounce de busca (`200ms`/`500ms`), limite de `400` linhas no console do rodape, consulta em lote (`obter_status_torrents_em_lote`) e carregamento O(1) da watchlist (`listar_episodios_agrupados`).
+  - `PainelGradeSemanalQt` (filtro local independente do dia, seletores trimestrais PT-BR `Jan-Mar`..`Out-Dez` + ano `1970..ano+1`, ordenacao e sinopse expansivel in-place), `PainelWatchlistQt` (`QStackedWidget` com containers independentes por filtro, chips compactos, menu contextual `Mais`, estado vazio orientativo, recolhimento persistido com resumo de baixados/progresso/espaco deduplicado via `StorageStatsService`, limpeza inline de assistidos e ordenacao), `HeaderQt` (Busca Global dedicada com debounce no `ModalBuscaGlobalQt`), `GestorAtalhosQt` + aba **Atalhos** (`QKeySequenceEdit`), `FooterQt`, `RepositorioSqlite` e `QBittorrentAdapter`: diff por estado, cache de cards por ID, paginacao de `24` itens com botao **Carregar mais**, debounce de busca (`200ms`/`500ms`), limite de `400` linhas no console do rodape, consulta em lote (`obter_status_torrents_em_lote`) e carregamento O(1) da watchlist (`listar_episodios_agrupados`).
   - **Geometria Inicial Dinamica:** `calcular_geometria_janela_principal` (`omnime/presentation/geometria.py`) ajusta a janela principal conforme resolucao disponivel para manter o rodape visivel acima da barra de tarefas sem depender de tela cheia.
 - **Modo Desenvolvedor (`OMNIME_DEV_MODE`):**
-  - Configuravel via switch em **Config -> Geral** (`ModalConfiguracoes` com abas `Geral`, `Integrações` rolavel e `Sobre`, apontando para `https://github.com/CaioRosa96/Omnime`), persistido em `.env` e `preferencias.json` (padrao `false`) e aplicado ao vivo via `set_dev_mode()`.
-  - Desabilitado por padrao: oculta botoes de log (`Console de Logs`, `Pasta de Logs`), `Ferramentas Dev` (`ModalFerramentasDev`), atalhos de banco/cache, limpeza de cache com confirmacao inline, diagnostico sem segredos, nivel `INFO`/`DEBUG`, metadados tecnicos (`AniList ID`, `ID`, `Retries`, `UTC`, `Hash`), `Resetar Erro` e `Forçar Busca (Dev)` (`forcar_futuro=True`).
+  - Configuravel via switch em **Config -> Geral** (`ModalConfiguracoesQt` com abas `Geral`, `Integrações` rolavel com botao `Testar Conexão` no qBittorrent, `Atalhos` e `Sobre`, apontando para `https://github.com/CaioRosa96/Omnime`), persistido em `.env` e `preferencias.json` (padrao `false`) e aplicado ao vivo via `set_dev_mode()`.
+  - Desabilitado por padrao: oculta botoes de log (`Console de Logs`, `Pasta de Logs`), `Ferramentas Dev` (`ModalFerramentasDevQt`), atalhos de banco/cache, limpeza de cache com confirmacao inline, diagnostico sem segredos, nivel `INFO`/`DEBUG`, metadados tecnicos (`AniList ID`, `ID`, `Retries`, `UTC`, `Hash`), `Resetar Erro` e `Forçar Busca (Dev)` (`forcar_futuro=True`).
 - **O que NAO fazer (guardado por Fitness Functions AST em `tests/unit/test_arquitetura_hexagonal_dry.py`):**
   - Proibir `tkinter`, `_tkinter` e `customtkinter` em todo o repositorio `omnime/`, e nao importar `PySide6` fora de `omnime/ui/pyside6/`.
   - Nao importar `omnime.adapters`, `omnime.repositories`, `GerenciadorConfig` ou mutar `os.environ` em `presentation/`, `ui/`, `controlador*.py`, `services/` ou `orquestrador.py`.
@@ -83,8 +83,17 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   .\venv\Scripts\ruff.exe check omnime tests packaging Omnime.py
   .\venv\Scripts\mypy.exe omnime
   ```
-- **Inicializacao e Diagnostico da Aplicacao:**
+- **Inicializacao e Diagnostico da Aplicacao (v1.4.0):**
   ```powershell
   .\venv\Scripts\python.exe Omnime.py --check
   .\venv\Scripts\python.exe Omnime.py
   ```
+
+---
+
+## 5. Mapa da Documentacao
+
+- [README.md](README.md): visao geral, instalacao, comandos e recursos do usuario final.
+- [CHANGELOG.md](CHANGELOG.md): historico versionado de mudancas e decisoes concluidas.
+- [docs/README.md](docs/README.md): indice central da documentacao tecnica sob `docs/`.
+- [docs/arquitetura/CONTEXTO.md](docs/arquitetura/CONTEXTO.md): contexto arquitetural completo, contratos hexagonais e historico de decisoes.

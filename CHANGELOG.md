@@ -1,0 +1,75 @@
+# Histórico de Versões (Changelog)
+
+Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seguindo o padrão [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/) e o esquema de versionamento semântico.
+
+---
+
+## [1.4.0] - 2026-11-28
+
+### Adicionado
+- Criação do guia oficial do projeto em `README.md`, deste histórico centralizado em `CHANGELOG.md` e do índice técnico em `docs/README.md`.
+
+### Alterado
+- Reorganização estrutural da documentação na raiz movendo `CONTEXTO.md` para `docs/arquitetura/CONTEXTO.md` e o contrato CLI com `TradutorLegendas26` para `docs/especificacoes/contrato_cli_tradutorlegendas26.md` preservando o histórico no Git.
+- Atualização de `pyproject.toml` (`readme = "README.md"`), `AGENTS.md` (com Mapa da Documentação), `docs/arquitetura/CONTEXTO.md` e `InfoVersao.NUMERO` (`1.4.0`).
+
+### Removido
+- Limpeza de duplicatas preliminares, prompts pontuais, planos já concluídos e especificação legada do antigo front-end CustomTkinter na árvore versionada, mantendo o registro histórico consolidado neste changelog e nos commits anteriores.
+
+---
+
+## [1.3.0] - 2026-11-28
+
+### Alterado
+- Consolidação exclusiva do **PySide6 (Qt 6)** em `omnime/ui/pyside6/` como interface gráfica única do Omnime (`BACKENDS_UI_SUPORTADOS = ("pyside6",)` em `omnime/ui/factory.py`).
+- Simplificação de `Omnime.py`, `prototipo_interface_omnime.py` e `packaging/build.py` (distribuição `--onedir` em conformidade LGPLv3 sem `--add-binary`).
+- Portada a limpeza automática de `entry_tradutor_python` em `omnime/ui/pyside6/modal_config_sidecar.py` quando o executável do Tradutor é alterado manualmente.
+- Endurecimento da Fitness Function AST em `tests/unit/test_arquitetura_hexagonal_dry.py` proibindo `tkinter`, `_tkinter` e `customtkinter` em 100% do pacote `omnime/`, além da migração integral da suíte de testes para widgets `*Qt` e camada `omnime/presentation/` Zero-GUI.
+
+### Removido
+- Remoção completa do pacote legado `omnime/ui/ctk/`, do shim `omnime/interface.py`, da flag `--ui ctk`, da dependência `customtkinter`, da função `garantir_tcl_tk_windows()`, da chave `"ctk_mode"` em `TEMAS`, do cache `_cache_ctk` e das fixtures Tcl/Tk de `tests/conftest.py`.
+
+---
+
+## [1.2.0] - 2026-11-27
+
+### Adicionado
+- Seletor de temporadas na Grade Semanal em Português do Brasil por trimestre (`Jan–Mar`, `Abr–Jun`, `Jul–Set`, `Out–Dez`), com suporte bilíngue no parser em `omnime/presentation/profile_options.py`.
+- Botão inline **Testar Conexão** na aba `Integrações` (`ModalConfiguracoesQt`), validando WebUI do qBittorrent sob demanda pela fronteira hexagonal sem salvar `.env` nem registrar credenciais.
+- Chips compactos de perfil na Watchlist, menu contextual **Mais** (`Vincular Pacote (Batch)`, `Limpar assistidos`, `Remover da Watchlist`), estados vazios orientativos com CTA para a Grade Semanal e barra de progresso de conclusão na faixa recolhida.
+- Atalho contextual **Configurar serviços** na Sidebar quando houver integração ausente ou offline.
+
+### Alterado
+- Polimento de textos e acentuação PT-BR em toda a interface PySide6, eliminação de repetição nos títulos de episódios (ex.: `Episódio 08` em vez de `Ep. 08 - Episodio 08`) e destaque visual `Hoje • HH:MM` + borda diferenciada nos cards acompanhados da Grade.
+- Ocultação de barra de progresso quando ocioso no rodapé e nos cartões de episódio sem download ou reprodução ativa.
+
+---
+
+## [1.1.1] - 2026-11-27
+
+### Alterado
+- Centralização de versão, título e URLs oficiais em `InfoVersao` (`omnime/versao.py`) como Fonte Única da Verdade sincronizada dinamicamente com `pyproject.toml`, janela, logger e diagnóstico.
+- Ajuste no carregamento de fontes Qt para eliminar warnings de `QFont` em runtime.
+
+### Corrigido
+- Correção de loop na auditoria periódica, tratamento de erros em episódios já marcados como assistidos e resumo conciso de tracebacks em log.
+
+---
+
+## [1.1.0] - 2026-11-27
+
+### Adicionado
+- Interface desktop nativa em **PySide6 (Qt 6)** em `omnime/ui/pyside6/` com folhas de estilo QSS dinâmicas (4 temas: `Escuro`, `Clean`, `Alto Contraste` e `MS-DOS Retrô`), ponte cross-thread `_PonteSinaisQt` e containers independentes em `QStackedWidget`.
+- Tradução automática e sob demanda de sinopses para PT-BR (`TradutorSinopsesService`, `GoogleTranslateAdapter` e `SynopsisCacheStore` com disjuntor e backoff exponencial).
+- Busca Global de animes no AniList (`ModalBuscaGlobalQt`), seletor de temporadas históricas (`1970` até o próximo ano), métricas de espaço deduplicado (`StorageStatsService`), recolhimento persistido de obras e atalhos de teclado personalizáveis (`GestorAtalhosQt`).
+
+---
+
+## [1.0.0] - 2026-11-25
+
+### Adicionado
+- Núcleo desacoplado em **Arquitetura Hexagonal (Portas e Adaptadores)** com camada de apresentação Zero-GUI (`omnime/presentation/`), Composition Root (`omnime/bootstrap.py`), Value Objects imutáveis e eventos tipados (`AppEvent`).
+- Suporte nativo a pacotes de temporada (**Batches**) com prioridade seletiva de arquivos no qBittorrent (`ON_DEMAND` e `FAIXA`), cache intra-ciclo do Nyaa e reconciliador local de batches sem modificar arquivos em seeding.
+- Proteção de seeding com downloads isolados em `<biblioteca>_temp_downloads` e vinculação na Biblioteca via **hardlink NTFS atômico** (com fallback automático para cópia entre volumes e deduplicação SHA-256).
+- Integração CLI Headless com **TradutorLegendas26**, monitoramento e retomada automática de reprodução com check-in >= 85% via **MPC-HC**, persistência SQLite WAL com migrações versionadas e empacotamento Sidecar (`packaging/build.py` sem `--add-binary`).
+- Base inicial construída com suporte temporário a CustomTkinter, substituído pela interface PySide6 a partir da v1.1.0 e removido definitivamente na v1.3.0.

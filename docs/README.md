@@ -1,0 +1,21 @@
+# Índice da Documentação Técnica — Omnime
+
+Este diretório centraliza os documentos técnicos vivos de arquitetura e contratos de integração do **Omnime**. O histórico de versões e decisões já concluídas fica consolidado em [CHANGELOG.md](../CHANGELOG.md).
+
+---
+
+## Estrutura de Documentos
+
+### Arquitetura
+- [Contexto Técnico e Arquitetural (CONTEXTO.md)](arquitetura/CONTEXTO.md): visão completa dos requisitos funcionais, decisões do MVP, máquina de estados, regras de domínio, contratos hexagonais, interface PySide6 e estado atual da versão **v1.4.0**.
+
+### Especificações de Integração
+- [Contrato CLI Headless com TradutorLegendas26](especificacoes/contrato_cli_tradutorlegendas26.md): protocolo de flags, variáveis de ambiente UTF-8, códigos de retorno (`0` a `5`) e payload JSON trocado por processo filho.
+
+---
+
+## Navegação na Raiz
+
+- [README Principal do Projeto](../README.md)
+- [Histórico de Versões (CHANGELOG.md)](../CHANGELOG.md)
+- [Contexto e Regras para Agentes de IA (AGENTS.md)](../AGENTS.md)
