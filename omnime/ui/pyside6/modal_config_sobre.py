@@ -38,8 +38,8 @@ def construir_aba_sobre_qt(
     box.addWidget(lbl_nome)
 
     lbl_desc = QLabel(
-        "Gerenciador automatico de animes com integracao AniList, Nyaa, qBittorrent WebUI, "
-        "TradutorLegendas26 e MPC-HC em arquitetura sidecar desacoplada.",
+        "Organize sua temporada de animes com acompanhamento semanal automático, "
+        "download de episódios, tradução de legendas e controle do que já foi assistido.",
         card,
     )
     lbl_desc.setProperty("role", "secundario")
@@ -47,8 +47,8 @@ def construir_aba_sobre_qt(
     box.addWidget(lbl_desc)
 
     lbl_lic = QLabel(
-        "Dependencias externas GPL/LGPLv3 residem isoladas fora do nucleo para manter "
-        "fronteira limpa de processos e conformidade de licencas.",
+        "Utilitários externos (MPC-HC, MKVToolNix e TradutorLegendas26) operam como processos "
+        "independentes fora do núcleo para respeitar suas licenças originais.",
         card,
     )
     lbl_lic.setProperty("role", "escuro")
@@ -56,7 +56,7 @@ def construir_aba_sobre_qt(
     box.addWidget(lbl_lic)
 
     linha = QHBoxLayout()
-    btn_repo = QPushButton("Abrir Repositorio GitHub", card)
+    btn_repo = QPushButton("Abrir Repositório GitHub", card)
     btn_repo.setProperty("variant", "primario")
     btn_repo.clicked.connect(
         lambda: controller.abrir_url_externa(_URL_REPOSITORIO) if controller is not None else None

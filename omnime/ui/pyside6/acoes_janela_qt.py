@@ -193,9 +193,9 @@ class AcoesJanelaQtMixin:
         if self._modais is not None:
             self._modais.abrir_temas()
 
-    def _abrir_modal_configuracoes(self) -> None:
+    def _abrir_modal_configuracoes(self, aba_inicial: int = 0) -> None:
         if self._modais is not None:
-            self._modais.abrir_configuracoes()
+            self._modais.abrir_configuracoes(aba_inicial=aba_inicial)
 
     def _abrir_modal_ferramentas_dev(self) -> None:
         if self._modais is not None:

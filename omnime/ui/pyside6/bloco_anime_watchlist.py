@@ -1,6 +1,7 @@
 """Bloco colapsavel PySide6 de um anime acompanhado dentro da Watchlist."""
 from __future__ import annotations
 
+import html
 from typing import Callable, Mapping, Optional
 
 from PySide6.QtCore import Qt
@@ -8,6 +9,7 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QMenu,
     QPushButton,
     QSizePolicy,
     QVBoxLayout,
@@ -19,9 +21,12 @@ from ...contratos_ui import (
     TrackedAnimeDTO,
     WatchedCleanupResultDTO,
 )
-from ...domain.formatadores import formatar_tamanho_bytes
 from ...presentation.theme_tokens import TEMAS
-from ...presentation.watchlist_summary import calcular_resumo_bloco_watchlist
+from ...presentation.watchlist_summary import (
+    calcular_resumo_bloco_watchlist,
+    formatar_chips_perfil_watchlist,
+    formatar_tooltip_perfil,
+)
 from .card_episodio import CardEpisodioQt
 from .faixa_resumo_watchlist_qt import FaixaResumoWatchlistQt
 from .seguranca_qt import widget_qt_valido
@@ -66,6 +71,7 @@ class BlocoAnimeWatchlistQt(QFrame):
         self._episodio_continuar_id: Optional[str] = None
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
         self._cards_episodios: list[CardEpisodioQt] = []
+        self._chips_perfil: list[QLabel] = []
         self._construir_widgets()
         if anime is not None:
             self.atualizar_cabecalho(anime, len(anime.episodes), False, False, False)
@@ -97,11 +103,12 @@ class BlocoAnimeWatchlistQt(QFrame):
         self.lbl_titulo.setProperty("typo", "titulo_bloco")
         esq.addWidget(self.lbl_titulo)
 
-        self.lbl_perfil = QLabel("", self)
-        self.lbl_perfil.setProperty("role", "secundario")
-        self.lbl_perfil.setProperty("typo", "meta")
-        self.lbl_perfil.setWordWrap(True)
-        esq.addWidget(self.lbl_perfil)
+        self._container_chips = QWidget(self)
+        self._layout_chips = QHBoxLayout(self._container_chips)
+        self._layout_chips.setContentsMargins(0, 2, 0, 0)
+        self._layout_chips.setSpacing(6)
+        self._layout_chips.addStretch(1)
+        esq.addWidget(self._container_chips)
         cabecalho.addLayout(esq, 1)
 
         self._acoes_cabecalho = QWidget(self)
@@ -120,11 +127,6 @@ class BlocoAnimeWatchlistQt(QFrame):
         self.btn_pasta_obra.clicked.connect(self._ao_abrir_pasta_obra)
         dir_box.addWidget(self.btn_pasta_obra)
 
-        self.btn_reconciliar = QPushButton("Reconciliar Batch", self._acoes_cabecalho)
-        self.btn_reconciliar.setProperty("variant", "secundario")
-        self.btn_reconciliar.clicked.connect(self._acionar_reconciliacao_batch)
-        dir_box.addWidget(self.btn_reconciliar)
-
         self.btn_expandir = QPushButton("Ver todos", self._acoes_cabecalho)
         self.btn_expandir.setProperty("variant", "secundario")
         self.btn_expandir.clicked.connect(self._ao_alternar_expansao)
@@ -136,10 +138,18 @@ class BlocoAnimeWatchlistQt(QFrame):
         self.btn_editar.clicked.connect(self._ao_editar)
         dir_box.addWidget(self.btn_editar)
 
-        self.btn_remover = QPushButton("Remover", self._acoes_cabecalho)
-        self.btn_remover.setProperty("variant", "perigo")
-        self.btn_remover.clicked.connect(self._ao_remover)
-        dir_box.addWidget(self.btn_remover)
+        self.btn_mais = QPushButton("Mais ▾", self._acoes_cabecalho)
+        self.btn_mais.setProperty("variant", "secundario")
+        self.menu_mais = QMenu(self.btn_mais)
+        self._acao_reconciliar_batch = self.menu_mais.addAction("Vincular Pacote (Batch)")
+        self._acao_reconciliar_batch.triggered.connect(self._acionar_reconciliacao_batch)
+        self._acao_limpar_assistidos = self.menu_mais.addAction("Limpar assistidos")
+        self._acao_limpar_assistidos.triggered.connect(self._acionar_limpeza_menu)
+        self.menu_mais.addSeparator()
+        self._acao_remover = self.menu_mais.addAction("Remover da Watchlist")
+        self._acao_remover.triggered.connect(self._ao_remover)
+        self.btn_mais.setMenu(self.menu_mais)
+        dir_box.addWidget(self.btn_mais)
 
         cabecalho.addWidget(self._acoes_cabecalho, 0, Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignRight)
         raiz.addLayout(cabecalho)
@@ -198,17 +208,10 @@ class BlocoAnimeWatchlistQt(QFrame):
         prefixo_id = f"[ID {anime.anilist_id}] " if self._modo_dev else ""
         self.lbl_titulo.setText(f"{prefixo_id}{anime.canonical_title}")
 
-        p = anime.profile
-        grupos = ", ".join(p.preferred_groups) if p.preferred_groups else "Auto"
-        espaco_suf = (
-            f" | Espaco: {formatar_tamanho_bytes(anime.disk_usage_bytes)}"
-            if anime.disk_usage_bytes > 0
-            else ""
+        chips = formatar_chips_perfil_watchlist(
+            anime, total_filtrados, incluir_espaco=not self._recolhido
         )
-        self.lbl_perfil.setText(
-            f"Modo: {p.modo_download} | Resolucao: {p.resolution} | Codec: {p.codec} "
-            f"| Grupos: {grupos} | Ep inicial: {p.start_from_episode} ({total_filtrados} ep.){espaco_suf}"
-        )
+        self._atualizar_chips_perfil(chips, formatar_tooltip_perfil(anime))
 
         self.btn_recolher.setText("Expandir" if self._recolhido else "Recolher")
         if mostrar_expandir and not self._recolhido:
@@ -220,14 +223,43 @@ class BlocoAnimeWatchlistQt(QFrame):
         resumo = calcular_resumo_bloco_watchlist(anime)
         self._episodio_continuar_id = resumo.episodio_continuar_id
         self.container_episodios.setVisible(not self._recolhido)
+        espaco_html = (
+            f"  &nbsp;|&nbsp;  <span>{html.escape(resumo.texto_espaco)}</span>"
+            if resumo.tem_espaco_disco
+            else ""
+        )
+        texto_rich = (
+            f"<span>{html.escape(resumo.texto_baixados)}</span>"
+            f"  &nbsp;|&nbsp;  <b>{html.escape(resumo.texto_posicao)}</b>"
+            f"{espaco_html}"
+        )
+        self._acao_limpar_assistidos.setVisible(resumo.assistidos_com_video_count > 0)
+        self._acao_limpar_assistidos.setEnabled(resumo.assistidos_com_video_count > 0)
+        if resumo.botao_limpar_assistidos_texto:
+            self._acao_limpar_assistidos.setText(resumo.botao_limpar_assistidos_texto)
         self._faixas.atualizar_resumo(
-            texto_resumo=resumo.texto_resumo_completo,
+            texto_resumo=texto_rich,
             botao_continuar_texto=resumo.botao_continuar_texto,
             tem_continuar=bool(resumo.episodio_continuar_id and resumo.botao_continuar_texto),
             recolhido=self._recolhido,
             assistidos_com_video=resumo.assistidos_com_video_count,
             botao_limpar_texto=resumo.botao_limpar_assistidos_texto,
+            progresso_ratio=resumo.progresso_assistidos_ratio,
         )
+
+    def _atualizar_chips_perfil(
+        self, chips: tuple[tuple[str, str], ...], tooltip: str
+    ) -> None:
+        self._container_chips.setToolTip(tooltip)
+        for chip in self._chips_perfil:
+            self._layout_chips.removeWidget(chip)
+            chip.deleteLater()
+        self._chips_perfil.clear()
+        for idx, (texto, variante) in enumerate(chips):
+            lbl = QLabel(texto, self._container_chips)
+            lbl.setProperty("variant", variante)
+            self._layout_chips.insertWidget(idx, lbl)
+            self._chips_perfil.append(lbl)
 
     def definir_cards_episodios(
         self, cards: list[CardEpisodioQt], preservar_removidos: bool = False
@@ -301,18 +333,21 @@ class BlocoAnimeWatchlistQt(QFrame):
         if self._anime is not None and self._on_open_anime_folder is not None:
             self._on_open_anime_folder(self._anime.anilist_id)
 
+    def _acionar_limpeza_menu(self) -> None:
+        self._faixas.iniciar_confirmacao_limpeza()
+
     def _acionar_reconciliacao_batch(self) -> None:
         if self._anime is None or self._on_reconcile_batch is None:
             return
-        self.btn_reconciliar.setEnabled(False)
-        self.lbl_feedback_batch.setText("Reconciliando arquivos de Batch...")
+        self._acao_reconciliar_batch.setEnabled(False)
+        self.lbl_feedback_batch.setText("Reconciliando arquivos de pacote (Batch)...")
         self.lbl_feedback_batch.setVisible(True)
         self._on_reconcile_batch(self._anime.anilist_id, self._ao_concluir_reconciliacao)
 
     def _ao_concluir_reconciliacao(self, res: BatchReconciliationResultDTO) -> None:
         if not (widget_qt_valido(self) and widget_qt_valido(self.lbl_feedback_batch)):
             return
-        self.btn_reconciliar.setEnabled(True)
+        self._acao_reconciliar_batch.setEnabled(True)
         self.lbl_feedback_batch.setText(res.mensagem)
         self.lbl_feedback_batch.setVisible(True)
 

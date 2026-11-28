@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Callable, Mapping, Optional
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
 from ...versao import InfoVersao
@@ -29,29 +30,20 @@ class HeaderQt(QFrame):
     def _construir_widgets(self) -> None:
         layout = QHBoxLayout(self)
         layout.setContentsMargins(14, 8, 12, 8)
-        layout.setSpacing(6)
+        layout.setSpacing(8)
 
         self.lbl_logo = QLabel("OMNIME", self)
         self.lbl_logo.setProperty("typo", "logo")
-        layout.addWidget(self.lbl_logo)
-
-        self.lbl_sep = QLabel("|", self)
-        self.lbl_sep.setProperty("role", "escuro")
-        layout.addWidget(self.lbl_sep)
-
-        self.lbl_sub = QLabel("Gerenciador de Temporada", self)
-        self.lbl_sub.setProperty("role", "secundario")
-        layout.addWidget(self.lbl_sub)
+        layout.addWidget(self.lbl_logo, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.badge_versao = QLabel(InfoVersao.tag(), self)
         self.badge_versao.setProperty("role", "secundario")
         self.badge_versao.setProperty("typo", "mono")
-        layout.addWidget(self.badge_versao)
+        layout.addWidget(self.badge_versao, 0, Qt.AlignmentFlag.AlignVCenter)
 
-        self.lbl_status = QLabel("Pronto", self)
-        self.lbl_status.setProperty("role", "secundario")
-        self.lbl_status.setProperty("typo", "mono")
-        layout.addWidget(self.lbl_status, 1)
+        self.lbl_status = QLabel("", self)
+        self.lbl_status.setVisible(False)
+        layout.addStretch(1)
 
         self.entry_busca = QLineEdit(self)
         self.entry_busca.setPlaceholderText("Buscar qualquer anime no AniList... (Ctrl+K)")

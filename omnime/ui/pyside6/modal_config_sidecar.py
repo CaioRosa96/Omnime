@@ -21,6 +21,7 @@ from ...contratos_ui import (
     TOOL_MPCHC,
     TOOL_TRADUTOR,
     ControladorViewPort,
+    SystemStatusDTO,
     ToolActionResultDTO,
 )
 from ...versao import InfoVersao
@@ -60,9 +61,13 @@ class GestorAcoesSidecarQt:
             btn.setEnabled(not ocupado)
 
     def procurar_executavel(self, tipo: str) -> None:
-        titulo = "Selecionar executavel do MPC-HC" if tipo == TOOL_MPCHC else "Selecionar executavel do Tradutor"
+        titulo = (
+            "Selecionar executável do MPC-HC"
+            if tipo == TOOL_MPCHC
+            else "Selecionar executável do Tradutor"
+        )
         caminho, _ = QFileDialog.getOpenFileName(
-            self._parent, titulo, "", "Executaveis (*.exe *.py *.bat);;Todos (*.*)"
+            self._parent, titulo, "", "Executáveis (*.exe *.py *.bat);;Todos (*.*)"
         )
         if caminho:
             self._persistir_caminho(tipo, caminho)
@@ -138,15 +143,19 @@ def construir_secao_sidecar_qt(
     entry_mpchc: QLineEdit,
     entry_tradutor: QLineEdit,
     entry_tradutor_python: QLineEdit,
+    status_sistema: Optional[SystemStatusDTO] = None,
 ) -> GestorAcoesSidecarQt:
-    """Monta os blocos MPC-HC e TradutorLegendas na aba Integracoes."""
+    """Monta os blocos MPC-HC e Tradutor de Legendas na aba Integracoes."""
     card_status = QFrame(parent)
     card_status.setProperty("variant", "card")
     box_st = QVBoxLayout(card_status)
     box_st.setContentsMargins(12, 10, 12, 10)
     box_st.setSpacing(6)
 
-    lbl_status = QLabel("Gerencie executaveis sidecar sem acoplamento de licenca.", card_status)
+    lbl_status = QLabel(
+        "Configure ou detecte automaticamente os programas auxiliares usados para tradução, download e reprodução.",
+        card_status,
+    )
     lbl_status.setProperty("role", "secundario")
     lbl_status.setWordWrap(True)
     progress = QProgressBar(card_status)
@@ -160,9 +169,14 @@ def construir_secao_sidecar_qt(
     )
     botoes: list[QPushButton] = []
 
+    disponibilidades: dict[str, Optional[bool]] = {
+        TOOL_MPCHC: status_sistema.mpchc_disponivel if status_sistema is not None else None,
+        TOOL_TRADUTOR: status_sistema.tradutor_disponivel if status_sistema is not None else None,
+    }
+
     for titulo, tipo, entry, modo_winget, url in (
         ("Player MPC-HC (clsid2/mpc-hc)", TOOL_MPCHC, entry_mpchc, True, _URL_MPCHC_RELEASES),
-        ("TradutorLegendas26", TOOL_TRADUTOR, entry_tradutor, False, _URL_TRADUTOR_REPO),
+        ("Tradutor de Legendas (TradutorLegendas26)", TOOL_TRADUTOR, entry_tradutor, False, _URL_TRADUTOR_REPO),
     ):
         card = QFrame(parent)
         card.setProperty("variant", "card")
@@ -170,9 +184,17 @@ def construir_secao_sidecar_qt(
         box.setContentsMargins(12, 10, 12, 10)
         box.setSpacing(6)
 
+        topo_card = QHBoxLayout()
         lbl = QLabel(titulo, card)
         lbl.setProperty("typo", "titulo_card")
-        box.addWidget(lbl)
+        topo_card.addWidget(lbl, 1)
+
+        disp = disponibilidades.get(tipo)
+        if disp is not None:
+            badge = QLabel("● Pronto" if disp else "● Ausente", card)
+            badge.setProperty("variant", "chip_sucesso" if disp else "chip")
+            topo_card.addWidget(badge)
+        box.addLayout(topo_card)
 
         linha_path = QHBoxLayout()
         linha_path.addWidget(entry, 1)
@@ -183,17 +205,31 @@ def construir_secao_sidecar_qt(
         box.addLayout(linha_path)
 
         if tipo == TOOL_TRADUTOR:
-            lbl_py = QLabel("Interpretador Python do Tradutor (opcional):", card)
+            bloco_py = QWidget(card)
+            box_py = QVBoxLayout(bloco_py)
+            box_py.setContentsMargins(0, 0, 0, 0)
+            box_py.setSpacing(4)
+            lbl_py = QLabel("Interpretador Python do Tradutor (opcional):", bloco_py)
             lbl_py.setProperty("role", "secundario")
-            box.addWidget(lbl_py)
-            box.addWidget(entry_tradutor_python)
+            box_py.addWidget(lbl_py)
+            box_py.addWidget(entry_tradutor_python)
+            box.addWidget(bloco_py)
+
+            def _alternar_bloco_python(_texto: str = "") -> None:
+                eh_script_py = entry_tradutor.text().strip().lower().endswith(".py")
+                bloco_py.setVisible(eh_script_py)
+                lbl_py.setVisible(eh_script_py)
+                entry_tradutor_python.setVisible(eh_script_py)
+
+            entry_tradutor.textChanged.connect(_alternar_bloco_python)
+            _alternar_bloco_python()
 
         acoes = QHBoxLayout()
         btn_det = QPushButton("Auto-Detectar", card)
         btn_det.clicked.connect(lambda _c=False, t=tipo: gestor.detectar(t))
         acoes.addWidget(btn_det)
 
-        btn_port = QPushButton("Baixar Portatil", card)
+        btn_port = QPushButton("Baixar Portátil", card)
         btn_port.setProperty("variant", "primario")
         btn_port.clicked.connect(lambda _c=False, t=tipo: gestor.obter(t, TOOL_MODE_PORTATIL))
         acoes.addWidget(btn_port)

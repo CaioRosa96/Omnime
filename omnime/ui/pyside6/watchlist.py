@@ -28,6 +28,7 @@ from ...presentation.watchlist_state import (
     atualizar_episodio_em_animes,
     episodio_mudou_criterio_filtro,
     montar_plano_watchlist,
+    obter_estado_vazio_watchlist,
     selecionar_episodios_exibicao_watchlist,
 )
 from ...presentation.watchlist_summary import OPCOES_ORDENACAO_WATCHLIST
@@ -67,6 +68,7 @@ class PainelWatchlistQt(QWidget):
         on_clean_watched: Optional[
             Callable[[int, Callable[[WatchedCleanupResultDTO], None]], None]
         ] = None,
+        on_open_grade: Optional[Callable[[], None]] = None,
     ) -> None:
         super().__init__(parent)
         self._on_edit_profile = on_edit_profile
@@ -85,6 +87,7 @@ class PainelWatchlistQt(QWidget):
         self._on_change_collapsed_ids = on_change_collapsed_ids
         self._on_open_anime_folder = on_open_anime_folder
         self._on_clean_watched = on_clean_watched
+        self._on_open_grade = on_open_grade
 
         self._modo_filtro = "todos"
         self._termo_busca = ""
@@ -147,7 +150,7 @@ class PainelWatchlistQt(QWidget):
 
         self._stack = QStackedWidget(self)
         for modo in _MODOS_WATCHLIST:
-            cont = ContainerModoWatchlistQt(self._stack)
+            cont = ContainerModoWatchlistQt(self._stack, on_open_grade=self._on_open_grade)
             self._stack.addWidget(cont.scroll)
             self._containers[modo] = cont
 
@@ -314,6 +317,9 @@ class PainelWatchlistQt(QWidget):
         )
         ids_obras_ativas = {a.anilist_id for a in self._animes}
         ids_episodios_ativos = {ep.episode_id for a in self._animes for ep in a.episodes}
+        estado_vazio = obter_estado_vazio_watchlist(
+            modo, bool(self._termo_busca.strip()), len(self._animes)
+        )
 
         self._containers[modo].renderizar(
             planos=planos,
@@ -323,7 +329,12 @@ class PainelWatchlistQt(QWidget):
             paleta=self._paleta_atual,
             criar_bloco=self._criar_bloco,
             criar_card=self._criar_card,
+            estado_vazio=estado_vazio,
         )
+        tem_blocos = bool(planos)
+        self.combo_ordenacao.setEnabled(tem_blocos)
+        self.btn_recolher_todos.setEnabled(tem_blocos)
+        self.entry_filtro.setEnabled(bool(self._animes) or bool(self._termo_busca.strip()))
         self._chave_por_modo[modo] = chave
         self._atualizar_rotulo_recolher_todos()
 

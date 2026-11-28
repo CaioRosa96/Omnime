@@ -18,11 +18,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import AppConfigDTO, ControladorViewPort
+from ...contratos_ui import AppConfigDTO, ControladorViewPort, SystemStatusDTO
 from .modal_config_armazenamento import construir_secao_armazenamento_qt
 from .modal_config_atalhos import EditorAtalhosQt
 from .modal_config_sidecar import GestorAcoesSidecarQt, construir_secao_sidecar_qt
 from .modal_config_sobre import construir_aba_sobre_qt
+from .seguranca_qt import widget_qt_valido
 
 
 class ModalConfiguracoesQt(QDialog):
@@ -34,15 +35,19 @@ class ModalConfiguracoesQt(QDialog):
         config_atual: Optional[AppConfigDTO] = None,
         on_save: Optional[Callable[[AppConfigDTO], None]] = None,
         controller: Optional[ControladorViewPort] = None,
+        aba_inicial: int = 0,
+        status_sistema: Optional[SystemStatusDTO] = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Configuracoes do Omnime")
+        self.setWindowTitle("Configurações do Omnime")
         self.setModal(True)
         self.resize(650, 620)
         self.setMinimumSize(540, 480)
         self._config_atual = config_atual or AppConfigDTO("", "", "", "http://127.0.0.1:8080", "admin", "")
         self._on_save = on_save
         self._controller = controller
+        self._aba_inicial = int(aba_inicial)
+        self._status_sistema = status_sistema
         self._gestor_sidecar: Optional[GestorAcoesSidecarQt] = None
         self._construir_widgets()
 
@@ -69,6 +74,8 @@ class ModalConfiguracoesQt(QDialog):
         self.tabview.addTab(tab_integ, "Integrações")
         self.tabview.addTab(self.editor_atalhos, "Atalhos")
         self.tabview.addTab(tab_sobre, "Sobre")
+        if 0 <= self._aba_inicial < self.tabview.count():
+            self.tabview.setCurrentIndex(self._aba_inicial)
         raiz.addWidget(self.tabview, 1)
 
         rodape = QHBoxLayout()
@@ -78,7 +85,7 @@ class ModalConfiguracoesQt(QDialog):
         self.btn_cancelar.clicked.connect(self.reject)
         rodape.addWidget(self.btn_cancelar)
 
-        self.btn_salvar = QPushButton("Salvar Configuracoes", self)
+        self.btn_salvar = QPushButton("Salvar Configurações", self)
         self.btn_salvar.setProperty("variant", "sucesso")
         self.btn_salvar.clicked.connect(self._salvar)
         rodape.addWidget(self.btn_salvar)
@@ -109,7 +116,7 @@ class ModalConfiguracoesQt(QDialog):
         self.chk_traduzir_sinopses.setChecked(bool(self._config_atual.auto_translate_synopses))
         box_dev.addWidget(self.chk_traduzir_sinopses)
 
-        self.chk_dev_mode = QCheckBox("Modo Desenvolvedor (logs tecnicos, IDs e diagnostico)", card_dev)
+        self.chk_dev_mode = QCheckBox("Modo Desenvolvedor (logs técnicos, IDs e diagnóstico)", card_dev)
         self.chk_dev_mode.setChecked(bool(self._config_atual.dev_mode))
         box_dev.addWidget(self.chk_dev_mode)
         layout.addWidget(card_dev)
@@ -137,15 +144,25 @@ class ModalConfiguracoesQt(QDialog):
             self.entry_mpchc,
             self.entry_tradutor,
             self.entry_tradutor_python,
+            status_sistema=self._status_sistema,
         )
 
         card_qb = QFrame(conteudo)
         card_qb.setProperty("variant", "card")
         box_qb = QVBoxLayout(card_qb)
         box_qb.setContentsMargins(12, 10, 12, 10)
+        box_qb.setSpacing(6)
+
+        topo_qb = QHBoxLayout()
         lbl_qb = QLabel("qBittorrent WebUI", card_qb)
         lbl_qb.setProperty("typo", "titulo_card")
-        box_qb.addWidget(lbl_qb)
+        topo_qb.addWidget(lbl_qb, 1)
+        if self._status_sistema is not None:
+            online = bool(self._status_sistema.qbittorrent_online)
+            badge_qb = QLabel("● Conectado" if online else "● Offline", card_qb)
+            badge_qb.setProperty("variant", "chip_sucesso" if online else "chip")
+            topo_qb.addWidget(badge_qb)
+        box_qb.addLayout(topo_qb)
 
         form_qb = QFormLayout()
         form_qb.setSpacing(6)
@@ -154,14 +171,55 @@ class ModalConfiguracoesQt(QDialog):
         self.entry_qb_pass = QLineEdit(self._config_atual.qb_password, card_qb)
         self.entry_qb_pass.setEchoMode(QLineEdit.EchoMode.Password)
         form_qb.addRow("URL WebUI:", self.entry_qb_url)
-        form_qb.addRow("Usuario:", self.entry_qb_user)
+        form_qb.addRow("Usuário:", self.entry_qb_user)
         form_qb.addRow("Senha:", self.entry_qb_pass)
         box_qb.addLayout(form_qb)
+
+        linha_teste_qb = QHBoxLayout()
+        self.btn_testar_qb = QPushButton("Testar Conexão", card_qb)
+        self.btn_testar_qb.setProperty("variant", "primario")
+        self.btn_testar_qb.clicked.connect(self._testar_conexao_qb)
+        linha_teste_qb.addWidget(self.btn_testar_qb)
+
+        self.lbl_status_qb = QLabel("", card_qb)
+        self.lbl_status_qb.setProperty("role", "secundario")
+        self.lbl_status_qb.setWordWrap(True)
+        self.lbl_status_qb.setVisible(False)
+        linha_teste_qb.addWidget(self.lbl_status_qb, 1)
+        box_qb.addLayout(linha_teste_qb)
+
         layout.addWidget(card_qb)
         layout.addStretch(1)
 
         scroll.setWidget(conteudo)
         raiz.addWidget(scroll)
+
+    def _testar_conexao_qb(self) -> None:
+        if self._controller is None:
+            return
+        self.btn_testar_qb.setEnabled(False)
+        self.lbl_status_qb.setProperty("role", "secundario")
+        self.lbl_status_qb.setText("Testando conexão...")
+        self.lbl_status_qb.setVisible(True)
+
+        def _fim(ok: bool, msg: str) -> None:
+            if not (widget_qt_valido(self) and widget_qt_valido(self.lbl_status_qb)):
+                return
+            self.btn_testar_qb.setEnabled(True)
+            self.lbl_status_qb.setProperty("role", "secundario" if ok else "erro")
+            estilo = self.lbl_status_qb.style()
+            if estilo is not None:
+                estilo.unpolish(self.lbl_status_qb)
+                estilo.polish(self.lbl_status_qb)
+            self.lbl_status_qb.setText(msg)
+            self.lbl_status_qb.setVisible(True)
+
+        self._controller.testar_conexao_qbittorrent(
+            self.entry_qb_url.text().strip(),
+            self.entry_qb_user.text().strip(),
+            self.entry_qb_pass.text(),
+            _fim,
+        )
 
     def _ao_alterar_conflito_atalhos(self, tem_conflito: bool) -> None:
         if hasattr(self, "btn_salvar"):

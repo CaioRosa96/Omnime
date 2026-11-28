@@ -205,7 +205,7 @@ class GerenciadorModaisQt:
         self._modal_temas = modal
         modal.show()
 
-    def abrir_configuracoes(self) -> None:
+    def abrir_configuracoes(self, aba_inicial: int = 0) -> None:
         """Abre configuracoes do sistema e ferramentas sidecar."""
         self._fechar_dialogo(self._modal_config)
         ctrl = self._janela.controller
@@ -219,6 +219,8 @@ class GerenciadorModaisQt:
             config_atual=cfg,
             on_save=ctrl.save_settings if ctrl is not None else None,
             controller=ctrl,
+            aba_inicial=aba_inicial,
+            status_sistema=self._janela._ultimo_status_sistema,
         )
         self._modal_config = modal
         modal.show()

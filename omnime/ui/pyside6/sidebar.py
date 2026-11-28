@@ -24,12 +24,14 @@ class SidebarQt(QFrame):
         parent=None,
         on_select_tab: Optional[Callable[[str], None]] = None,
         on_toggle_scheduler: Optional[Callable[[bool], None]] = None,
+        on_open_integrations: Optional[Callable[[], None]] = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "sidebar")
         self.setFixedWidth(234)
         self._on_select_tab = on_select_tab
         self._on_toggle_scheduler = on_toggle_scheduler
+        self._on_open_integrations = on_open_integrations
         self._aba_ativa = "grade"
         self._scheduler_ativo = True
         self._ultimo_status: Optional[SystemStatusDTO] = None
@@ -45,7 +47,7 @@ class SidebarQt(QFrame):
         layout.setContentsMargins(12, 14, 12, 12)
         layout.setSpacing(6)
 
-        self.lbl_nav = QLabel("NAVEGACAO", self)
+        self.lbl_nav = QLabel("NAVEGAÇÃO", self)
         self.lbl_nav.setProperty("role", "escuro")
         self.lbl_nav.setProperty("typo", "titulo_episodio")
         layout.addWidget(self.lbl_nav)
@@ -70,7 +72,7 @@ class SidebarQt(QFrame):
         box_int.setContentsMargins(10, 10, 10, 10)
         box_int.setSpacing(6)
 
-        self.lbl_titulo_int = QLabel("Status das Integracoes", self.frame_integracoes)
+        self.lbl_titulo_int = QLabel("Serviços do Sistema", self.frame_integracoes)
         self.lbl_titulo_int.setProperty("typo", "titulo_card")
         box_int.addWidget(self.lbl_titulo_int)
 
@@ -79,18 +81,24 @@ class SidebarQt(QFrame):
             lbl_nome = QLabel(nome_svc, self.frame_integracoes)
             lbl_nome.setProperty("role", "secundario")
             lbl_nome.setProperty("typo", "meta")
-            lbl_val = QLabel("[--]", self.frame_integracoes)
+            lbl_val = QLabel("● --", self.frame_integracoes)
             lbl_val.setProperty("role", "escuro")
-            lbl_val.setProperty("typo", "mono_bold")
+            lbl_val.setProperty("typo", "mono_sm")
             linha.addWidget(lbl_nome, 1)
             linha.addWidget(lbl_val)
             box_int.addLayout(linha)
             self._labels_status[chave_svc] = lbl_val
 
-        self.btn_toggle_scheduler = QPushButton("Pausar Scheduler", self.frame_integracoes)
+        self.btn_toggle_scheduler = QPushButton("Pausar Automação", self.frame_integracoes)
         self.btn_toggle_scheduler.setProperty("variant", "secundario")
         self.btn_toggle_scheduler.clicked.connect(self._alternar_scheduler)
         box_int.addWidget(self.btn_toggle_scheduler)
+
+        self.btn_configurar_integracoes = QPushButton("Configurar serviços", self.frame_integracoes)
+        self.btn_configurar_integracoes.setProperty("variant", "secundario")
+        self.btn_configurar_integracoes.clicked.connect(self._abrir_config_integracoes)
+        self.btn_configurar_integracoes.setVisible(False)
+        box_int.addWidget(self.btn_configurar_integracoes)
         layout.addWidget(self.frame_integracoes)
 
     def _clicar_aba(self, aba: str) -> None:
@@ -103,6 +111,10 @@ class SidebarQt(QFrame):
     def _alternar_scheduler(self) -> None:
         if self._on_toggle_scheduler is not None:
             self._on_toggle_scheduler(not self._scheduler_ativo)
+
+    def _abrir_config_integracoes(self) -> None:
+        if self._on_open_integrations is not None:
+            self._on_open_integrations()
 
     def selecionar_aba(self, aba: str) -> None:
         """Destaca visualmente a aba selecionada na navegacao lateral."""
@@ -141,6 +153,7 @@ class SidebarQt(QFrame):
             lbl.setText(texto)
             lbl.setStyleSheet(f"color: {cor};")
         self.btn_toggle_scheduler.setText(vm.botao_scheduler_texto)
+        self.btn_configurar_integracoes.setVisible(vm.algum_servico_indisponivel)
 
     def aplicar_tema(self, cores: Mapping[str, str | int]) -> None:
         """Propaga o tema ativo para os indicadores da barra lateral."""

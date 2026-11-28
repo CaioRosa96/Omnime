@@ -74,6 +74,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self._watchlist_render_pendente = False
         self._watchlist_dados_cache: list[TrackedAnimeDTO] = []
         self._total_grade_cache = 0
+        self._ultimo_status_sistema: Optional[SystemStatusDTO] = None
         self._modais = GerenciadorModaisQt(self)
         self._ponte = _PonteSinaisQt(self)
 
@@ -129,6 +130,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             raiz,
             on_select_tab=self._ao_selecionar_aba,
             on_toggle_scheduler=self._ao_alternar_scheduler,
+            on_open_integrations=lambda: self._abrir_modal_configuracoes(aba_inicial=1),
         )
         corpo.addWidget(self.sidebar)
 
@@ -158,6 +160,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             on_change_collapsed_ids=self._ao_alterar_animes_recolhidos,
             on_open_anime_folder=self._ao_abrir_pasta_obra,
             on_clean_watched=self._ao_limpar_assistidos_obra,
+            on_open_grade=lambda: self._ativar_aba_por_atalho("grade"),
         )
         self._stack_central.addWidget(self.painel_grade)
         self._stack_central.addWidget(self.painel_watchlist)
@@ -321,7 +324,11 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self.dispatch(_aplicar)
 
     def update_system_status(self, status: SystemStatusDTO) -> None:
-        self.dispatch(lambda: self.sidebar.atualizar_status_sistema(status))
+        def _aplicar() -> None:
+            self._ultimo_status_sistema = status
+            self.sidebar.atualizar_status_sistema(status)
+
+        self.dispatch(_aplicar)
 
     def log(self, msg: str) -> None:
         self.dispatch(lambda: self.footer.escrever_log(msg))
@@ -329,12 +336,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
     def update_progress(
         self, current: int, total: int, status_msg: Optional[str] = None
     ) -> None:
-        def _aplicar() -> None:
-            self.footer.set_progresso(current, total, status_msg)
-            if status_msg:
-                self.header.set_status(status_msg)
-
-        self.dispatch(_aplicar)
+        self.dispatch(lambda: self.footer.set_progresso(current, total, status_msg))
 
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:
         self.dispatch(lambda: self._exibir_aviso_migracao(result))

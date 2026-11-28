@@ -90,11 +90,19 @@ class CardAnimeQt(QFrame):
         self.lbl_titulo.setProperty("typo", "titulo_card")
         col.addWidget(self.lbl_titulo)
 
-        self.lbl_meta = QLabel("", self)
-        self.lbl_meta.setProperty("role", "secundario")
-        self.lbl_meta.setProperty("typo", "meta")
-        self.lbl_meta.setWordWrap(True)
-        col.addWidget(self.lbl_meta)
+        linha_meta = QHBoxLayout()
+        linha_meta.setSpacing(6)
+        self.lbl_estudio = QLabel("", self)
+        self.lbl_estudio.setProperty("role", "secundario")
+        self.lbl_estudio.setProperty("typo", "meta")
+        self.lbl_estudio.setWordWrap(True)
+        self.lbl_meta = self.lbl_estudio
+        linha_meta.addWidget(self.lbl_estudio, 1)
+
+        self.lbl_horario_badge = QLabel("", self)
+        self.lbl_horario_badge.setProperty("variant", "chip")
+        linha_meta.addWidget(self.lbl_horario_badge, 0, Qt.AlignmentFlag.AlignRight)
+        col.addLayout(linha_meta)
 
         self.lbl_dev_id = QLabel("", self)
         self.lbl_dev_id.setProperty("role", "escuro")
@@ -102,13 +110,22 @@ class CardAnimeQt(QFrame):
         self.lbl_dev_id.setVisible(False)
         col.addWidget(self.lbl_dev_id)
 
+        linha_badges = QHBoxLayout()
+        linha_badges.setSpacing(6)
         self.lbl_badge_ep = QLabel("", self)
         self.lbl_badge_ep.setProperty("typo", "mono_bold")
         self.lbl_badge_ep.setSizePolicy(self.lbl_badge_ep.sizePolicy())
-        col.addWidget(self.lbl_badge_ep, 0, Qt.AlignmentFlag.AlignLeft)
+        linha_badges.addWidget(self.lbl_badge_ep)
+
+        self.lbl_badge_acompanhando = QLabel("Acompanhando", self)
+        self.lbl_badge_acompanhando.setProperty("variant", "chip_sucesso")
+        self.lbl_badge_acompanhando.setVisible(False)
+        linha_badges.addWidget(self.lbl_badge_acompanhando)
+        linha_badges.addStretch(1)
+        col.addLayout(linha_badges)
 
         self.lbl_sinopse = _LabelSinopseQt(self, on_click=self.alternar_sinopse)
-        self.lbl_sinopse.setProperty("role", "escuro")
+        self.lbl_sinopse.setProperty("role", "secundario")
         self.lbl_sinopse.setProperty("typo", "meta")
         self.lbl_sinopse.setWordWrap(True)
         self.lbl_sinopse.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
@@ -180,13 +197,25 @@ class CardAnimeQt(QFrame):
         self._vm_atual = vm
 
         self.lbl_titulo.setText(vm.titulo)
-        self.lbl_meta.setText(vm.meta_texto)
+        self.lbl_estudio.setText(vm.estudio_texto)
+        self.lbl_horario_badge.setText(vm.horario_texto)
+        aplicar_propriedade(
+            self.lbl_horario_badge,
+            "variant",
+            "chip_hoje" if vm.exibe_hoje else "chip",
+        )
         self._aplicar_texto_sinopse(vm)
         self.lbl_badge_ep.setText(vm.badge_texto)
         raio = int(paleta["raio_card"])
         self.lbl_badge_ep.setStyleSheet(
             f"background-color: {vm.badge_bg}; color: {vm.badge_txt}; "
             f"border-radius: {raio}px; padding: 2px 8px;"
+        )
+        self.lbl_badge_acompanhando.setVisible(bool(vm.badge_acompanhando))
+        aplicar_propriedade(
+            self,
+            "variant",
+            "card_acompanhado" if vm.is_tracked else "card",
         )
         self.btn_acao.setText(vm.acao_texto)
         aplicar_propriedade(self.btn_acao, "variant", "secundario" if vm.is_tracked else "primario")

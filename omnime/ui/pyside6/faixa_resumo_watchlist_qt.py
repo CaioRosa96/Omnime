@@ -3,10 +3,12 @@ from __future__ import annotations
 
 from typing import Callable, Optional
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QProgressBar,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -38,13 +40,17 @@ class FaixaResumoWatchlistQt(QWidget):
 
         self.frame_resumo = QFrame(self)
         self.frame_resumo.setProperty("variant", "card_sub")
-        resumo_box = QHBoxLayout(self.frame_resumo)
-        resumo_box.setContentsMargins(10, 6, 10, 6)
+        resumo_col = QVBoxLayout(self.frame_resumo)
+        resumo_col.setContentsMargins(10, 6, 10, 6)
+        resumo_col.setSpacing(5)
+
+        resumo_box = QHBoxLayout()
         resumo_box.setSpacing(8)
 
         self.lbl_resumo_metricas = QLabel("", self.frame_resumo)
         self.lbl_resumo_metricas.setProperty("role", "secundario")
-        self.lbl_resumo_metricas.setProperty("typo", "mono")
+        self.lbl_resumo_metricas.setProperty("typo", "meta")
+        self.lbl_resumo_metricas.setTextFormat(Qt.TextFormat.RichText)
         self.lbl_resumo_metricas.setWordWrap(True)
         resumo_box.addWidget(self.lbl_resumo_metricas, 1)
 
@@ -53,6 +59,14 @@ class FaixaResumoWatchlistQt(QWidget):
         self.btn_continuar_rapido.clicked.connect(self._on_play_quick)
         self.btn_continuar_rapido.setVisible(False)
         resumo_box.addWidget(self.btn_continuar_rapido)
+        resumo_col.addLayout(resumo_box)
+
+        self.barra_progresso_obra = QProgressBar(self.frame_resumo)
+        self.barra_progresso_obra.setRange(0, 1000)
+        self.barra_progresso_obra.setValue(0)
+        self.barra_progresso_obra.setFixedHeight(4)
+        self.barra_progresso_obra.setTextVisible(False)
+        resumo_col.addWidget(self.barra_progresso_obra)
 
         self.frame_resumo.setVisible(False)
         raiz.addWidget(self.frame_resumo)
@@ -101,7 +115,7 @@ class FaixaResumoWatchlistQt(QWidget):
         self.lbl_confirma_remocao.setWordWrap(True)
         rem_box.addWidget(self.lbl_confirma_remocao, 1)
 
-        self.btn_confirmar_remocao = QPushButton("Confirmar Remocao", self.frame_confirma_remocao)
+        self.btn_confirmar_remocao = QPushButton("Confirmar Remoção", self.frame_confirma_remocao)
         self.btn_confirmar_remocao.setProperty("variant", "perigo")
         self.btn_confirmar_remocao.clicked.connect(self._executar_confirmacao_remocao)
         rem_box.addWidget(self.btn_confirmar_remocao)
@@ -122,9 +136,12 @@ class FaixaResumoWatchlistQt(QWidget):
         recolhido: bool,
         assistidos_com_video: int,
         botao_limpar_texto: Optional[str],
+        progresso_ratio: float = 0.0,
     ) -> None:
         """Sincroniza metricas recolhidas e botoes de acao rapida e limpeza."""
         self.lbl_resumo_metricas.setText(texto_resumo)
+        ratio = min(1.0, max(0.0, float(progresso_ratio)))
+        self.barra_progresso_obra.setValue(int(round(ratio * 1000)))
         if tem_continuar and botao_continuar_texto:
             self.btn_continuar_rapido.setText(botao_continuar_texto)
             self.btn_continuar_rapido.setVisible(True)
@@ -145,7 +162,7 @@ class FaixaResumoWatchlistQt(QWidget):
         """Exibe botoes inline para confirmar exclusao dos videos assistidos."""
         self._confirmando_limpeza = True
         self.btn_limpar_assistidos.setVisible(False)
-        self.lbl_confirma_limpeza.setText("Remover videos ja assistidos da Biblioteca?")
+        self.lbl_confirma_limpeza.setText("Remover vídeos já assistidos da Biblioteca?")
         self.lbl_confirma_limpeza.setVisible(True)
         self.btn_confirmar_limpeza.setVisible(True)
         self.btn_cancelar_limpeza.setVisible(True)

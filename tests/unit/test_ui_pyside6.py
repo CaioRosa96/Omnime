@@ -130,11 +130,17 @@ def test_pyside6_bloco_watchlist_titulo_longo_e_reconciliacao(app_qt: InterfaceG
     QApplication.processEvents()
 
     assert bloco.lbl_titulo.wordWrap() is True
-    assert bloco.btn_remover.width() > 20
-    assert (bloco.btn_remover.x() + bloco.btn_remover.width()) <= bloco.width()
-    bloco._acionar_reconciliacao_batch()
+    assert bloco.btn_mais.width() > 20
+    assert (bloco.btn_mais.x() + bloco.btn_mais.width()) <= bloco.width()
+    chips_texto = [c.text() for c in bloco._chips_perfil]
+    assert "Padrão" in chips_texto
+    assert "1080p" in chips_texto
+    assert "Qualquer" not in chips_texto
+    bloco._acao_reconciliar_batch.trigger()
     assert chamadas_rec == [9901]
     assert "Batch reconciliado" in bloco.lbl_feedback_batch.text()
+    bloco._acao_remover.trigger()
+    assert not bloco.frame_confirma_remocao.isHidden()
     bloco.close()
 
 
@@ -364,7 +370,13 @@ def test_pyside6_qol_v1_1_grade_sinopse_watchlist_busca_e_atalhos(app_qt: Interf
     from omnime.contratos_ui import WatchedCleanupResultDTO
     from omnime.ui.pyside6.card_anime import CardAnimeQt
 
-    # 1. Grade Semanal: seletores de estacao/ano (1970+) e filtro local ignorando dia
+    # 1. Grade Semanal: seletores de estacao PT-BR/ano (1970+) e filtro local ignorando dia
+    estacoes_ui = [
+        app_qt.painel_grade.combo_estacao.itemText(i)
+        for i in range(app_qt.painel_grade.combo_estacao.count())
+    ]
+    assert estacoes_ui == ["Jan–Mar", "Abr–Jun", "Jul–Set", "Out–Dez"]
+    assert app_qt.painel_grade.btn_sync.text() == "Atualizar"
     assert "1970" in [
         app_qt.painel_grade.combo_ano.itemText(i)
         for i in range(app_qt.painel_grade.combo_ano.count())
@@ -387,6 +399,8 @@ def test_pyside6_qol_v1_1_grade_sinopse_watchlist_busca_e_atalhos(app_qt: Interf
     assert app_qt.painel_grade._ids_renderizados_ordem == []
     app_qt.painel_grade.filtrar_por_texto("sabado")
     assert app_qt.painel_grade._ids_renderizados_ordem == [701]
+    app_qt.painel_grade.combo_estacao.setCurrentIndex(1)
+    assert app_qt.painel_grade.obter_temporada_selecionada()[0] == "SPRING"
 
     # 2. CardAnimeQt: clique para expandir sinopse in-place + atualizacao PT-BR
     expansoes: list[int] = []
@@ -467,5 +481,52 @@ def test_pyside6_qol_v1_1_grade_sinopse_watchlist_busca_e_atalhos(app_qt: Interf
     app_qt.apply_shortcuts({"aba_grade": "Ctrl+Alt+1"})
     QApplication.processEvents()
     assert app_qt._gestor_atalhos.obter_mapa_ativo()["aba_grade"] == "Ctrl+Alt+1"
+
+
+def test_pyside6_ux_v1_2_rodape_vazio_integracoes_e_teste_qb(app_qt: InterfaceGraficaQt) -> None:
+    """Valida polimento v1.2.0: rodape ocioso limpo, estado vazio CTA, aba Integracoes e Testar Conexao."""
+    ctrl = MockControladorApp(app_qt)
+    ctrl.load_initial_data()
+    QApplication.processEvents()
+
+    # Rodape inicia ocultando barra/porcentagem; exibe somente em operacao ativa e oculta ao concluir
+    assert app_qt.footer.progressbar.isHidden()
+    assert app_qt.footer.lbl_porcentagem.isHidden()
+    app_qt.update_progress(1, 3, "Sincronizando...")
+    QApplication.processEvents()
+    assert not app_qt.footer.progressbar.isHidden()
+    assert app_qt.footer.lbl_porcentagem.text() == "33%"
+    app_qt.update_progress(1, 1, "Última verificação às 18:00 • Nenhuma novidade")
+    QApplication.processEvents()
+    assert app_qt.footer.progressbar.isHidden()
+    assert app_qt.footer.lbl_porcentagem.isHidden()
+
+    # Estado vazio da Watchlist exibe card orientativo com CTA de explorar grade
+    app_qt.render_watchlist([])
+    app_qt.sidebar.selecionar_aba("watchlist")
+    app_qt._ao_selecionar_aba("watchlist")
+    QApplication.processEvents()
+    cont = app_qt.painel_watchlist._containers["todos"]
+    assert not cont.card_vazio.isHidden()
+    assert not cont.btn_vazio_acao.isHidden()
+    cont.btn_vazio_acao.click()
+    assert app_qt._aba_atual == "grade"
+
+    # ModalConfiguracoesQt abre direto em Integracoes, oculta Python quando .exe e testa qBittorrent
+    modal_cfg = ModalConfiguracoesQt(
+        app_qt,
+        ctrl.get_current_settings(),
+        controller=ctrl,
+        aba_inicial=1,
+    )
+    assert modal_cfg.tabview.currentIndex() == 1
+    assert modal_cfg.entry_tradutor_python.isHidden()
+    modal_cfg.entry_tradutor.setText("C:\\Tools\\TradutorLegendas26.py")
+    assert not modal_cfg.entry_tradutor_python.isHidden()
+
+    modal_cfg.btn_testar_qb.click()
+    QApplication.processEvents()
+    assert "Conexão simulada estabelecida com sucesso!" in modal_cfg.lbl_status_qb.text()
+    modal_cfg.close()
 
 

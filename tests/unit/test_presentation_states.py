@@ -12,11 +12,14 @@ from omnime.presentation.contracts import (
     SystemStatusDTO,
     TrackedAnimeDTO,
 )
+from omnime.presentation.cycle_status_formatter import formatar_status_ciclo_ui
 from omnime.presentation.mappers import montar_watchlist_dtos
 from omnime.presentation.profile_options import (
+    ESTACOES_TRIMESTRE_PT,
     construir_perfil_edicao,
     construir_perfil_selecao_download,
     parsear_temporada_selecionada,
+    rotulo_estacao_pt,
 )
 from omnime.presentation.season_grid_state import (
     atualizar_capa_em_lista_grade,
@@ -39,6 +42,7 @@ from omnime.presentation.watchlist_state import (
     atualizar_episodio_em_animes,
     episodio_mudou_criterio_filtro,
     montar_plano_watchlist,
+    obter_estado_vazio_watchlist,
 )
 
 
@@ -96,13 +100,17 @@ def test_sidebar_counters_e_status_vm() -> None:
         "downloads": 1,
     }
     assert formatar_rotulo_aba_sidebar("Grade Semanal", 0) == "Grade Semanal"
-    assert formatar_rotulo_aba_sidebar("Downloads Ativos", 3) == "Downloads Ativos (3)"
+    assert formatar_rotulo_aba_sidebar("Downloads em Andamento", 3) == "Downloads em Andamento (3)"
 
     vm = apresentar_status_sidebar(SystemStatusDTO(True, False, True, False), TEMAS["escuro"])
-    assert vm.badges["qb"][0] == "[OK]"
-    assert vm.badges["tdl"][0] == "[OFF]"
-    assert vm.badges["scheduler"][0] == "[PAUSADO]"
-    assert vm.botao_scheduler_texto == "Retomar Scheduler"
+    assert vm.badges["qb"][0] == "● Conectado"
+    assert vm.badges["tdl"][0] == "● Ausente"
+    assert vm.badges["scheduler"][0] == "● Pausada"
+    assert vm.botao_scheduler_texto == "Retomar Automação"
+    assert vm.algum_servico_indisponivel is True
+
+    vm_ok = apresentar_status_sidebar(SystemStatusDTO(True, True, True, True), TEMAS["escuro"])
+    assert vm_ok.algum_servico_indisponivel is False
 
 
 def test_season_grid_state_filtro_paginacao_e_capa() -> None:
@@ -138,8 +146,24 @@ def test_profile_options_temas_e_mappers_puros() -> None:
     assert perfil_faixa.start_from_episode == 3
     assert perfil_faixa.faixa_fim == 9
 
+    assert ESTACOES_TRIMESTRE_PT == (
+        ("WINTER", "Jan–Mar"),
+        ("SPRING", "Abr–Jun"),
+        ("SUMMER", "Jul–Set"),
+        ("FALL", "Out–Dez"),
+    )
+    assert rotulo_estacao_pt("SPRING") == "Abr–Jun"
+    assert rotulo_estacao_pt("FALL") == "Out–Dez"
     assert parsear_temporada_selecionada("Spring 2026") == ("SPRING", 2026)
+    assert parsear_temporada_selecionada("Abr–Jun 2026") == ("SPRING", 2026)
+    assert parsear_temporada_selecionada("Out-Dez 2026") == ("FALL", 2026)
     assert parsear_temporada_selecionada("invalido", referencia=datetime(2026, 1, 15)) == ("WINTER", 2026)
+
+    vazio_wl = obter_estado_vazio_watchlist("todos", tem_busca=False, total_animes=0)
+    assert vazio_wl.acao_texto == "Explorar Grade da Temporada"
+    assert obter_estado_vazio_watchlist("downloads", tem_busca=False, total_animes=2).acao_texto is None
+    assert formatar_status_ciclo_ui(0, 0, "17:30") == "Última verificação às 17:30 • Nenhuma novidade"
+    assert "2 buscas" in formatar_status_ciclo_ui(2, 1, "17:35")
 
     assert len(TEMAS_SUPORTADOS) == 4
     assert resolver_chave_tema("nao_existe") == "escuro"

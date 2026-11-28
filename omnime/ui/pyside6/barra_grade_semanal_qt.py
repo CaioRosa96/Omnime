@@ -15,8 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...domain.formatadores import ESTACOES_ANO
-from ...presentation.profile_options import gerar_opcoes_anos
+from ...presentation.profile_options import ESTACOES_TRIMESTRE_PT, gerar_opcoes_anos
 from ...presentation.season_grid_state import OPCOES_DIA_SEMANA, OPCOES_ORDENACAO_GRADE
 from .tema_qss import aplicar_propriedade
 
@@ -87,9 +86,12 @@ class BarraGradeSemanalQt(QWidget):
         topo.addWidget(self.entry_filtro, 1)
 
         self.combo_estacao = QComboBox(self)
-        self.combo_estacao.addItems(list(ESTACOES_ANO))
-        self.combo_estacao.setCurrentText(est_atual)
-        self.combo_estacao.setFixedWidth(92)
+        for codigo, rotulo in ESTACOES_TRIMESTRE_PT:
+            self.combo_estacao.addItem(rotulo, userData=codigo)
+        idx_est = self.combo_estacao.findData(str(est_atual or "").strip().upper())
+        if idx_est >= 0:
+            self.combo_estacao.setCurrentIndex(idx_est)
+        self.combo_estacao.setFixedWidth(104)
         self.combo_estacao.activated.connect(lambda _: on_sync(False))
         topo.addWidget(self.combo_estacao)
 
@@ -102,8 +104,9 @@ class BarraGradeSemanalQt(QWidget):
         self.combo_ano.activated.connect(lambda _: on_sync(False))
         topo.addWidget(self.combo_ano)
 
-        self.btn_sync = QPushButton("Sincronizar", self)
+        self.btn_sync = QPushButton("Atualizar", self)
         self.btn_sync.setProperty("variant", "primario")
+        self.btn_sync.setToolTip("Atualizar grade da temporada (F5)")
         self.btn_sync.clicked.connect(lambda: on_sync(True))
         topo.addWidget(self.btn_sync)
         raiz.addLayout(topo)

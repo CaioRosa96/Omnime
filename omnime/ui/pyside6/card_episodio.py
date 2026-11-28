@@ -96,7 +96,7 @@ class CardEpisodioQt(QFrame):
         topo.addWidget(self.lbl_status)
 
         self.lbl_exibicao = QLabel("", self)
-        self.lbl_exibicao.setProperty("role", "escuro")
+        self.lbl_exibicao.setProperty("role", "secundario")
         self.lbl_exibicao.setProperty("typo", "meta")
         topo.addWidget(self.lbl_exibicao)
         raiz.addLayout(topo)
@@ -135,12 +135,12 @@ class CardEpisodioQt(QFrame):
         self.btn_primario.clicked.connect(self._ao_clicar_primario)
         acoes.addWidget(self.btn_primario)
 
-        self.btn_recomecar = QPushButton("Recomecar do 00:00", self)
+        self.btn_recomecar = QPushButton("Recomeçar do 00:00", self)
         self.btn_recomecar.setProperty("variant", "secundario")
         self.btn_recomecar.clicked.connect(self._ao_clicar_recomecar)
         acoes.addWidget(self.btn_recomecar)
 
-        self.btn_watched = QPushButton("Marcar Assistido", self)
+        self.btn_watched = QPushButton("Marcar como Assistido", self)
         self.btn_watched.setProperty("variant", "secundario")
         self.btn_watched.clicked.connect(self._ao_clicar_watched)
         acoes.addWidget(self.btn_watched)
@@ -209,7 +209,9 @@ class CardEpisodioQt(QFrame):
             f"QProgressBar {{ background-color: {paleta['progressbar_bg']}; border: none; }} "
             f"QProgressBar::chunk {{ background-color: {vm.progresso_cor}; }}"
         )
+        self.progress_bar.setVisible(vm.mostrar_barra_progresso)
         self.lbl_progresso.setText(vm.progresso_texto)
+        self.lbl_progresso.setVisible(bool(vm.progresso_texto))
 
         if vm.erro_texto:
             self.lbl_erro.setText(vm.erro_texto)
@@ -231,7 +233,7 @@ class CardEpisodioQt(QFrame):
             _MAPA_ESTILO_PRIMARIO.get(vm.primario_estilo, "secundario"),
         )
 
-        self.btn_recomecar.setText(vm.recomecar_texto or "Recomecar do 00:00")
+        self.btn_recomecar.setText(vm.recomecar_texto or "Recomeçar do 00:00")
         self.btn_recomecar.setVisible(vm.mostrar_recomecar)
         self.btn_recomecar.setEnabled(vm.controles_habilitados and vm.mostrar_recomecar)
 

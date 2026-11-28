@@ -52,6 +52,7 @@ class FooterQt(QFrame):
         self.progressbar.setValue(0)
         self.progressbar.setTextVisible(False)
         self.progressbar.setFixedHeight(6)
+        self.progressbar.setVisible(False)
         raiz.addWidget(self.progressbar)
 
         linha = QHBoxLayout()
@@ -78,12 +79,13 @@ class FooterQt(QFrame):
         box_dev.addWidget(self.btn_ferramentas_dev)
         linha.addWidget(self._grupo_dev)
 
-        self.lbl_status = QLabel("Aguardando proximo ciclo do scheduler.", self)
+        self.lbl_status = QLabel("Automação pronta — clique em Verificar Agora para checar novidades", self)
         self.lbl_status.setProperty("role", "secundario")
         linha.addWidget(self.lbl_status, 1)
 
-        self.lbl_porcentagem = QLabel("0%", self)
+        self.lbl_porcentagem = QLabel("", self)
         self.lbl_porcentagem.setProperty("typo", "mono_bold")
+        self.lbl_porcentagem.setVisible(False)
         linha.addWidget(self.lbl_porcentagem)
 
         self.btn_verificar = QPushButton("Verificar Agora", self)
@@ -100,7 +102,7 @@ class FooterQt(QFrame):
         box_gaveta.setSpacing(4)
 
         topo_gaveta = QHBoxLayout()
-        self.lbl_nivel_log = QLabel("Nivel de Log:", self.frame_gaveta)
+        self.lbl_nivel_log = QLabel("Nível de Log:", self.frame_gaveta)
         self.lbl_nivel_log.setProperty("role", "secundario")
         topo_gaveta.addWidget(self.lbl_nivel_log)
 
@@ -183,10 +185,13 @@ class FooterQt(QFrame):
         self.lbl_status.setText(msg)
 
     def set_progresso(self, atual: int, total: int, msg_status: Optional[str] = None) -> None:
-        """Atualiza barra de progresso, porcentagem e status."""
+        """Exibe barra de progresso durante execucoes ativas e oculta quando ocioso."""
+        em_andamento = total > 0 and atual < total
         razao = 0.0 if total <= 0 else min(1.0, max(0.0, atual / total))
-        self.progressbar.setValue(int(round(razao * 1000)))
-        self.lbl_porcentagem.setText(f"{int(round(razao * 100))}%")
+        self.progressbar.setValue(int(round(razao * 1000)) if em_andamento else 0)
+        self.lbl_porcentagem.setText(f"{int(round(razao * 100))}%" if em_andamento else "")
+        self.progressbar.setVisible(em_andamento)
+        self.lbl_porcentagem.setVisible(em_andamento)
         if msg_status is not None:
             self.set_status(msg_status)
 

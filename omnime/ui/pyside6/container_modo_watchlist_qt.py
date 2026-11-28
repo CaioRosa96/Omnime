@@ -4,11 +4,11 @@ from __future__ import annotations
 from typing import Callable, Mapping, Optional
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
 from ...contratos_ui import EpisodeViewDTO, TrackedAnimeDTO
 from ...presentation.theme_tokens import TEMAS
-from ...presentation.watchlist_state import WatchlistBlocoPlano
+from ...presentation.watchlist_state import EstadoVazioWatchlistVM, WatchlistBlocoPlano
 from .bloco_anime_watchlist import BlocoAnimeWatchlistQt
 from .card_episodio import CardEpisodioQt
 
@@ -16,7 +16,12 @@ from .card_episodio import CardEpisodioQt
 class ContainerModoWatchlistQt:
     """Gerencia o scroll, o cache de blocos por anilist_id e de cards por episode_id."""
 
-    def __init__(self, parent_stack: QWidget) -> None:
+    def __init__(
+        self,
+        parent_stack: QWidget,
+        on_open_grade: Optional[Callable[[], None]] = None,
+    ) -> None:
+        self._on_open_grade = on_open_grade
         self.scroll = QScrollArea(parent_stack)
         self.scroll.setWidgetResizable(True)
         self.conteudo = QWidget(self.scroll)
@@ -26,11 +31,33 @@ class ContainerModoWatchlistQt:
         self.layout.setSpacing(10)
         self.layout.setAlignment(Qt.AlignmentFlag.AlignTop)
 
-        self.lbl_vazio = QLabel("Nenhum anime encontrado nesta visao.", self.conteudo)
-        self.lbl_vazio.setProperty("role", "escuro")
+        self.card_vazio = QFrame(self.conteudo)
+        self.card_vazio.setProperty("variant", "vazio_card")
+        box_vazio = QVBoxLayout(self.card_vazio)
+        box_vazio.setContentsMargins(24, 24, 24, 24)
+        box_vazio.setSpacing(8)
+        box_vazio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.lbl_vazio_titulo = QLabel("Nenhum anime encontrado", self.card_vazio)
+        self.lbl_vazio_titulo.setProperty("typo", "titulo_card")
+        self.lbl_vazio_titulo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        box_vazio.addWidget(self.lbl_vazio_titulo)
+
+        self.lbl_vazio = QLabel("Nenhum anime encontrado nesta visão.", self.card_vazio)
+        self.lbl_vazio.setProperty("role", "secundario")
+        self.lbl_vazio.setProperty("typo", "meta")
+        self.lbl_vazio.setWordWrap(True)
         self.lbl_vazio.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_vazio.setVisible(False)
-        self.layout.addWidget(self.lbl_vazio)
+        box_vazio.addWidget(self.lbl_vazio)
+
+        self.btn_vazio_acao = QPushButton("Explorar Grade da Temporada", self.card_vazio)
+        self.btn_vazio_acao.setProperty("variant", "primario")
+        self.btn_vazio_acao.clicked.connect(self._ao_clicar_acao_vazio)
+        self.btn_vazio_acao.setVisible(False)
+        box_vazio.addWidget(self.btn_vazio_acao, 0, Qt.AlignmentFlag.AlignCenter)
+
+        self.card_vazio.setVisible(False)
+        self.layout.addWidget(self.card_vazio)
 
         self.scroll.setWidget(self.conteudo)
 
@@ -41,6 +68,10 @@ class ContainerModoWatchlistQt:
         self._paleta_aplicada: Mapping[str, str | int] = TEMAS["escuro"]
         self._modo_dev_aplicado = False
 
+    def _ao_clicar_acao_vazio(self) -> None:
+        if self._on_open_grade is not None:
+            self._on_open_grade()
+
     def renderizar(
         self,
         planos: list[WatchlistBlocoPlano],
@@ -50,6 +81,7 @@ class ContainerModoWatchlistQt:
         paleta: Mapping[str, str | int],
         criar_bloco: Callable[[QWidget, TrackedAnimeDTO], BlocoAnimeWatchlistQt],
         criar_card: Callable[[QWidget, EpisodeViewDTO], CardEpisodioQt],
+        estado_vazio: Optional[EstadoVazioWatchlistVM] = None,
     ) -> None:
         """Sincroniza blocos e cards in-place preservando feedback, scroll e instancias vivas."""
         barra_v = self.scroll.verticalScrollBar()
@@ -107,7 +139,14 @@ class ContainerModoWatchlistQt:
 
             self.blocos_visiveis = novos_blocos
             self.cards_visiveis = novos_cards_visiveis
-            self.lbl_vazio.setVisible(not novos_blocos)
+            if not novos_blocos and estado_vazio is not None:
+                self.lbl_vazio_titulo.setText(estado_vazio.titulo)
+                self.lbl_vazio.setText(estado_vazio.descricao)
+                tem_acao = bool(estado_vazio.acao_texto and self._on_open_grade is not None)
+                if estado_vazio.acao_texto:
+                    self.btn_vazio_acao.setText(estado_vazio.acao_texto)
+                self.btn_vazio_acao.setVisible(tem_acao)
+            self.card_vazio.setVisible(not novos_blocos)
             self._podar_removidos(ids_obras_ativas, ids_episodios_ativos)
             self._paleta_aplicada = paleta
             self._modo_dev_aplicado = modo_dev

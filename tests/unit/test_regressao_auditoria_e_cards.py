@@ -116,7 +116,7 @@ def test_presenter_oculta_erro_e_retraducao_em_assistido_e_resume_traceback_long
     vm_assistido = apresentar_card_episodio(dto_assistido, TEMAS["escuro"])
     assert vm_assistido.erro_texto is None
     assert vm_assistido.mostrar_retraduzir is False
-    assert vm_assistido.primario_texto == "Video Excluido"
+    assert vm_assistido.primario_texto == "Vídeo Excluído"
 
     traceback_longo = (
         "Traceback (most recent call last):\n"

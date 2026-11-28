@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...contratos_ui import AnimeSeasonCardDTO
-from ...presentation.profile_options import obter_temporada_atual
+from ...presentation.profile_options import normalizar_codigo_estacao, obter_temporada_atual
 from ...presentation.season_grid_state import (
     OPCOES_DIA_SEMANA,
     atualizar_capa_em_lista_grade,
@@ -154,7 +154,11 @@ class PainelGradeSemanalQt(QWidget):
 
     def obter_temporada_selecionada(self) -> tuple[str, int]:
         """Retorna o par (estacao_uppercase, ano) selecionado nos seletores da Grade."""
-        season = self.combo_estacao.currentText().strip().upper() or "WINTER"
+        dado = self.combo_estacao.currentData()
+        if dado:
+            season = str(dado).strip().upper()
+        else:
+            season = normalizar_codigo_estacao(self.combo_estacao.currentText()) or "WINTER"
         ano_txt = self.combo_ano.currentText().strip()
         year = int(ano_txt) if ano_txt.isdigit() else self._temporada_ativa[1]
         return season, year

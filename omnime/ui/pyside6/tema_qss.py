@@ -321,5 +321,70 @@ def gerar_qss_tema(nome_tema: str) -> tuple[str, dict[str, str | int]]:
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{
         height: 0px;
     }}
+    QFrame[variant="card_acompanhado"] {{
+        background-color: {bg_card};
+        border: {borda}px solid {azul};
+        border-radius: {raio}px;
+    }}
+    QFrame[variant="vazio_card"] {{
+        background-color: {bg_card};
+        border: {borda}px solid {borda_cor};
+        border-radius: {raio}px;
+    }}
+    QLabel[variant="chip"] {{
+        background-color: {bg_side};
+        color: {txt_sec};
+        border: 1px solid {borda_cor};
+        border-radius: 3px;
+        padding: 1px 6px;
+        font-size: 11px;
+    }}
+    QLabel[variant="chip_destaque"] {{
+        background-color: {bg_hov};
+        color: {txt_pri};
+        border: 1px solid {azul};
+        border-radius: 3px;
+        padding: 1px 6px;
+        font-size: 11px;
+        font-weight: bold;
+    }}
+    QLabel[variant="chip_sucesso"] {{
+        background-color: {c['badge_assistido_bg']};
+        color: {c['badge_assistido_txt']};
+        border-radius: 3px;
+        padding: 1px 6px;
+        font-size: 11px;
+        font-weight: bold;
+    }}
+    QLabel[variant="chip_hoje"] {{
+        background-color: {c['badge_em_andamento_bg']};
+        color: {c['badge_em_andamento_txt']};
+        border-radius: 3px;
+        padding: 1px 6px;
+        font-size: 11px;
+        font-weight: bold;
+    }}
+    QMenu {{
+        background-color: {bg_card};
+        color: {txt_pri};
+        border: {borda}px solid {borda_cor};
+        padding: 4px;
+    }}
+    QMenu::item {{
+        padding: 6px 18px;
+        border-radius: {raio}px;
+    }}
+    QMenu::item:selected {{
+        background-color: {azul};
+        color: {btn_txt};
+    }}
+    QMenu::item:disabled {{
+        color: {txt_esc};
+    }}
+    QMenu::separator {{
+        height: 1px;
+        background-color: {borda_cor};
+        margin: 4px 6px;
+    }}
     """
     return qss, c

@@ -348,11 +348,11 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
         card = CardEpisodio(root, dto_pos_85, on_concluir=concluidos.append)
         assert card.btn_primario.cget("text") == "Reassistir"
         assert card.btn_primario.cget("state") == "normal"
-        assert card.btn_recomecar.cget("text") == "Confirmar Conclusao"
+        assert card.btn_recomecar.cget("text") == "Concluir e Limpar Vídeo"
         card.btn_recomecar.invoke()
         assert len(concluidos) == 1 and concluidos[0].episode_id == "700:ep02"
 
-        # Caso 2: video excluido -> botao primario desabilitado ("Video Excluido")
+        # Caso 2: video excluido -> botao primario desabilitado ("Vídeo Excluído")
         dto_excluido = EpisodeViewDTO(
             episode_id="700:ep02",
             anilist_id=700,
@@ -365,7 +365,7 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
         )
         card.atualizar_dados(dto_excluido)
         assert card.btn_primario.cget("state") == "disabled"
-        assert card.btn_primario.cget("text") == "Video Excluido"
+        assert card.btn_primario.cget("text") == "Vídeo Excluído"
 
         # Caso 3: episodio em retraducao (possui processed_file_path mas status TRADUZINDO) -> desabilitado
         dto_retrad = EpisodeViewDTO(

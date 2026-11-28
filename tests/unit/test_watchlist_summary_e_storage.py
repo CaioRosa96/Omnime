@@ -10,6 +10,8 @@ from omnime.domain.models import SearchProfile, TrackedEpisode
 from omnime.presentation.watchlist_state import montar_plano_watchlist
 from omnime.presentation.watchlist_summary import (
     calcular_resumo_bloco_watchlist,
+    formatar_chips_perfil_watchlist,
+    formatar_tooltip_perfil,
     ordenar_animes_watchlist,
 )
 from omnime.repositories.sqlite_repository import RepositorioSqlite
@@ -51,7 +53,23 @@ def test_calcular_resumo_bloco_e_plano_recolhido_em_andamento() -> None:
     assert resumo.episodio_continuar_id == "10:ep02"
     assert resumo.botao_continuar_texto == "Continuar Ep. 02"
     assert resumo.assistidos_com_video_count == 1
+    assert resumo.assistidos_count == 1
+    assert resumo.tem_espaco_disco is True
     assert "1.00 MB" in (resumo.botao_limpar_assistidos_texto or "")
+
+    chips = formatar_chips_perfil_watchlist(anime, total_filtrados=3, incluir_espaco=False)
+    textos_chips = [t for t, _ in chips]
+    assert "Padrão" in textos_chips
+    assert "1080p" in textos_chips
+    assert "3 ep." in textos_chips
+    assert "Qualquer" not in textos_chips
+    assert "2.00 MB" not in textos_chips
+    assert "Grupos preferidos:" in formatar_tooltip_perfil(anime)
+
+    anime_zero = TrackedAnimeDTO(11, "Anime Zero", None, 12, SearchProfileDTO(), (), disk_usage_bytes=0)
+    resumo_zero = calcular_resumo_bloco_watchlist(anime_zero)
+    assert resumo_zero.tem_espaco_disco is False
+    assert "0 B" not in resumo_zero.texto_resumo_completo
 
     planos, _ = montar_plano_watchlist(
         [anime],

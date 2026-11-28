@@ -214,6 +214,22 @@ def test_controlador_reproducao_config_sem_vazar_senha_e_fechamento(tmp_path, mo
     assert ctrl.get_current_settings().qb_username == "caio"
     assert all(segredo not in msg for msg in view.logs)
 
+    resultados_teste: list[tuple[bool, str]] = []
+    orq._adapter_factory = type(
+        "_FactoryTesteQb",
+        (),
+        {"criar_downloader": staticmethod(lambda _cfg: FakeDownloader())},
+    )()
+    ctrl.testar_conexao_qbittorrent(
+        "http://127.0.0.1:9999",
+        "tester",
+        "senha_teste_secreta",
+        ao_concluir=lambda ok, msg: resultados_teste.append((ok, msg)),
+    )
+    assert resultados_teste == [(True, "Conexão estabelecida com sucesso!")]
+    assert ctrl.get_current_settings().qb_url == "http://127.0.0.1:8888"
+    assert all("senha_teste_secreta" not in msg for msg in view.logs)
+
     ctrl.on_closing()
     assert view.closed is True
 

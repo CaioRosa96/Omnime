@@ -94,7 +94,7 @@ def test_watchlist_reuso_inplace_e_atualizacao_bloco_recolhido(app_qt: Interface
 
     bloco_inicial = painel._blocos_anime[0]
     card_inicial = painel._cards_episodios["500:ep02"]
-    bloco_inicial.btn_reconciliar.click()
+    bloco_inicial._acao_reconciliar_batch.trigger()
     assert "Batch reconciliado com sucesso." in bloco_inicial.lbl_feedback_batch.text()
 
     # Nova renderizacao com progresso atualizado preserva instancia e feedback
@@ -126,8 +126,8 @@ def test_watchlist_reuso_inplace_e_atualizacao_bloco_recolhido(app_qt: Interface
 
     assert bloco_inicial.anime is not None
     assert bloco_inicial.anime.disk_usage_bytes == 2048
-    assert "2.00 KB" in bloco_inicial.lbl_perfil.text()
     assert "2.00 KB" in bloco_inicial.lbl_resumo_metricas.text()
+    assert not any("2.00 KB" in c.text() for c in bloco_inicial._chips_perfil)
     assert not bloco_inicial.frame_limpeza.isHidden()
 
 
@@ -157,7 +157,7 @@ def test_confirmacoes_inline_remover_e_buscar_pt_sem_qmessagebox(
     QApplication.processEvents()
 
     bloco = painel._blocos_anime[0]
-    bloco.btn_remover.click()
+    bloco._acao_remover.trigger()
     assert not bloco.frame_confirma_remocao.isHidden()
     assert removidos == []
 
@@ -165,7 +165,7 @@ def test_confirmacoes_inline_remover_e_buscar_pt_sem_qmessagebox(
     assert bloco.frame_confirma_remocao.isHidden()
     assert removidos == []
 
-    bloco.btn_remover.click()
+    bloco._acao_remover.trigger()
     bloco.btn_confirmar_remocao.click()
     assert removidos == [777]
 
