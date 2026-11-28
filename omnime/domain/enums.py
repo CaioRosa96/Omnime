@@ -59,3 +59,23 @@ class CodigoSaidaCli(IntEnum):
     ERRO_REDE_OU_DISJUNTOR = 3
     SEM_LEGENDA_DISPONIVEL = 4
     DEPENDENCIA_AUSENTE = 5
+
+
+class ModoQBittorrent(StrEnum):
+    """Modo de operacao da integracao com o cliente qBittorrent."""
+
+    GERENCIADO = "gerenciado"
+    AVANCADO = "avancado"
+
+
+class StatusConexaoDownloader(StrEnum):
+    """Classificacao granular do estado de conexao com o cliente de download."""
+
+    CONECTADO = "conectado"
+    NAO_INSTALADO = "nao_instalado"
+    OFFLINE_RECUSADO = "offline_recusado"
+    AUTH_INVALIDA = "auth_invalida"
+    IP_BANIDO = "ip_banido"
+    TIMEOUT = "timeout"
+    PORTA_OUTRO_SERVICO = "porta_outro_servico"
+    ERRO_DESCONHECIDO = "erro_desconhecido"

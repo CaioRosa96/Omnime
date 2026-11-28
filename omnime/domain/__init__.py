@@ -1,6 +1,14 @@
 """Subpacote de entidades e regras de dominio puras do Omnime."""
 
-from .enums import EpisodeStatus, MediaType, RecapPolicy, CodigoSaidaCli
+from .downloader_diagnostics import DiagnosticoConexaoDownloader
+from .enums import (
+    CodigoSaidaCli,
+    EpisodeStatus,
+    MediaType,
+    ModoQBittorrent,
+    RecapPolicy,
+    StatusConexaoDownloader,
+)
 from .formatadores import (
     DIAS_SEMANA_ABREV,
     ESTACOES_ANO,
@@ -34,6 +42,9 @@ __all__ = [
     "EpisodeStatus",
     "RecapPolicy",
     "CodigoSaidaCli",
+    "ModoQBittorrent",
+    "StatusConexaoDownloader",
+    "DiagnosticoConexaoDownloader",
     "MediaIdentity",
     "SearchProfile",
     "ReleaseCandidate",

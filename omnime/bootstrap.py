@@ -16,12 +16,14 @@ from .adapters.cover_cache_adapter import CoverCacheAdapter
 from .detector_ferramentas import DetectorFerramentas
 from .infra.config_store import ConfiguracaoSistema, EnvJsonConfigStore
 from .infra.instalador_dependencias import InstaladorDependencias
+from .infra.qbittorrent_process_manager import QBittorrentProcessManager
 from .infra.system_launcher import SystemLauncher
 from .ports.adapter_factory_port import AdapterFactoryPort
 from .ports.config_store_port import ConfigStorePort
 from .ports.cover_cache_port import CoverCachePort
 from .ports.downloader_port import DownloaderPort
 from .ports.indexer_port import IndexerPort
+from .ports.managed_qbittorrent_port import ManagedQBittorrentPort
 from .ports.metadata_port import MetadataPort
 from .ports.player_port import PlayerPort
 from .ports.post_processor_port import PostProcessorPort
@@ -119,9 +121,22 @@ def criar_instalador_ferramentas(
     return InstaladorDependencias(det)
 
 
+def criar_gerenciador_qbittorrent(
+    detector: Optional[DetectorFerramentas] = None,
+    config_store: Optional[ConfigStorePort] = None,
+) -> ManagedQBittorrentPort:
+    """Instancia o gerenciador de perfil isolado e auto-start do qBittorrent."""
+    det = detector
+    if det is None:
+        store = config_store or criar_config_store()
+        det = DetectorFerramentas(store.obter_diretorio_execucao())
+    return QBittorrentProcessManager(det)
+
+
 def criar_orquestrador(
     config_store: Optional[ConfigStorePort] = None,
     adapter_factory: Optional[AdapterFactoryPort] = None,
+    managed_qbittorrent: Optional[ManagedQBittorrentPort] = None,
 ) -> Any:
     """Compoe OrquestradorOmnime completo com adaptadores e repositorio de producao."""
     from .orquestrador import OrquestradorOmnime
@@ -130,6 +145,7 @@ def criar_orquestrador(
     factory = adapter_factory or criar_fabrica_adaptadores()
     cfg = store.carregar()
     cover_cache = factory.criar_cover_cache(cfg)
+    gerenciador_qb = managed_qbittorrent or criar_gerenciador_qbittorrent(config_store=store)
     return OrquestradorOmnime(
         repo=criar_repositorio_padrao(cfg),
         metadata=factory.criar_metadata(cfg, cover_cache),
@@ -142,6 +158,7 @@ def criar_orquestrador(
         config_store=store,
         adapter_factory=factory,
         synopsis_translator=factory.criar_synopsis_translator(cfg),
+        managed_qbittorrent=gerenciador_qb,
     )
 
 

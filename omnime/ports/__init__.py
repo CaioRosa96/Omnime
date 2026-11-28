@@ -3,8 +3,9 @@
 from .adapter_factory_port import AdapterFactoryPort
 from .config_store_port import ConfigStorePort
 from .cover_cache_port import CoverCachePort
-from .downloader_port import DownloaderPort
+from .downloader_port import DownloaderDiagnosticsPort, DownloaderPort
 from .indexer_port import IndexerPort
+from .managed_qbittorrent_port import ManagedQBittorrentPort, ResultadoPreparacaoQB
 from .metadata_port import MetadataPort
 from .player_port import PlayerPort
 from .post_processor_port import PostProcessorPort
@@ -17,12 +18,15 @@ __all__ = [
     "AdapterFactoryPort",
     "ConfigStorePort",
     "CoverCachePort",
+    "DownloaderDiagnosticsPort",
     "DownloaderPort",
     "IndexerPort",
+    "ManagedQBittorrentPort",
     "MetadataPort",
     "PlayerPort",
     "PostProcessorPort",
     "RepositoryPort",
+    "ResultadoPreparacaoQB",
     "SynopsisTranslatorPort",
     "SystemLauncherPort",
     "ToolInstallerPort",

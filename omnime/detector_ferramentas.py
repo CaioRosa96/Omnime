@@ -34,6 +34,7 @@ class DetectorFerramentas:
     NOME_PASTA_BIN = "bin"
     PASTA_MPCHC = "mpc-hc"
     PASTA_TRADUTOR = "TradutorLegendas"
+    PASTA_QBITTORRENT = "qbittorrent"
     EXES_MPCHC = ("mpc-hc64.exe", "mpc-hc.exe")
     EXE_TRADUTOR = "TradutorLegendas.exe"
     EXES_TRADUTOR = (
@@ -84,7 +85,8 @@ class DetectorFerramentas:
         )
 
     def detectar_qbittorrent(self) -> ResultadoDeteccao:
-        return self._resolver([], (self.EXE_QBITTORRENT,), ("qBittorrent",))
+        locais = [os.path.join(self.pasta_portatil(self.PASTA_QBITTORRENT), self.EXE_QBITTORRENT)]
+        return self._resolver(locais, (self.EXE_QBITTORRENT,), ("qBittorrent",))
 
     def _resolver(
         self,

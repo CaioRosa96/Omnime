@@ -9,6 +9,7 @@ class ToolInstallerPort(Protocol):
     """Contrato formal para provisionamento de executaveis externos na pasta bin/."""
 
     WINGET_ID_MPCHC: str
+    WINGET_ID_QBITTORRENT: str
 
     def baixar_tradutor(
         self,

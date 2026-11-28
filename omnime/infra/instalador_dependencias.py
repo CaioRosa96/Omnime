@@ -17,6 +17,7 @@ class InstaladorDependencias(ToolInstallerPort):
     """Instala utilitarios na pasta bin/ local ou aciona instaladores oficiais do sistema."""
 
     WINGET_ID_MPCHC = "clsid2.mpc-hc"
+    WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
     URL_API_TDL = "https://api.github.com/repos/CaioRosa96/TradutorDeLegendas/releases/latest"
     URL_API_MPCHC = "https://api.github.com/repos/clsid2/mpc-hc/releases/latest"
 

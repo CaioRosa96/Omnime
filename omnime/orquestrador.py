@@ -7,7 +7,8 @@ import os
 import threading
 from typing import Any, Callable, Mapping, Optional, Sequence
 
-from .domain.enums import EpisodeStatus
+from .domain.downloader_diagnostics import DiagnosticoConexaoDownloader
+from .domain.enums import EpisodeStatus, StatusConexaoDownloader
 from .domain.models import (
     ReleaseCandidate,
     ResultadoMigracaoBiblioteca,
@@ -33,6 +34,7 @@ from .ports import (
     ConfigStorePort,
     DownloaderPort,
     IndexerPort,
+    ManagedQBittorrentPort,
     MetadataPort,
     PlayerPort,
     PostProcessorPort,
@@ -76,6 +78,7 @@ class OrquestradorOmnime:
         on_event: Optional[Callable[[AppEvent], None]] = None,
         temp_downloads_dir: Optional[str] = None,
         synopsis_translator: Optional[SynopsisTranslatorPort] = None,
+        managed_qbittorrent: Optional[ManagedQBittorrentPort] = None,
     ) -> None:
         self._config_store: ConfigStorePort = config_store or EnvJsonConfigStore()
         if adapter_factory is not None:
@@ -166,6 +169,7 @@ class OrquestradorOmnime:
             library_dir=self.library_dir,
             temp_downloads_dir=self._temp_downloads_dir,
         )
+        self._managed_qbittorrent: Optional[ManagedQBittorrentPort] = managed_qbittorrent
         self.pipeline = PipelineEpisodiosService(
             self.repo,
             self.indexer,
@@ -173,6 +177,7 @@ class OrquestradorOmnime:
             self.post_processor,
             self.library_dir,
             temp_downloads_dir=self._temp_downloads_dir,
+            assegurar_downloader_online=self._assegurar_downloader_para_pipeline,
         )
         self.migrador = MigradorBibliotecaService(
             self.repo, self.downloader, temp_downloads_dir=self._temp_downloads_dir
@@ -617,9 +622,144 @@ class OrquestradorOmnime:
     def alternar_episodio_assistido(self, episode_id: str, watched: bool) -> Optional[TrackedEpisode]:
         return self.player_mgr.alternar_episodio_assistido(episode_id, watched=watched)
 
+    def _diagnosticar_downloader_alvo(
+        self, downloader: DownloaderPort, url_padrao: str = ""
+    ) -> DiagnosticoConexaoDownloader:
+        diag_fn = getattr(downloader, "diagnosticar_conexao", None)
+        if callable(diag_fn):
+            res = diag_fn()
+            if type(res) is DiagnosticoConexaoDownloader:
+                return res
+        online = bool(downloader.esta_online())
+        return DiagnosticoConexaoDownloader(
+            ok=online,
+            codigo=StatusConexaoDownloader.CONECTADO if online else StatusConexaoDownloader.OFFLINE_RECUSADO,
+            mensagem="Conexão estabelecida com sucesso!" if online else "qBittorrent offline ou inacessível.",
+            url_testada=url_padrao,
+        )
+
+    def _assegurar_downloader_para_pipeline(self) -> bool:
+        if self.downloader.esta_online():
+            return True
+        if self._managed_qbittorrent is None:
+            return False
+        cfg = self._config_store.carregar()
+        if cfg.qb_modo != "gerenciado":
+            return False
+        diag = self.garantir_qbittorrent_pronto(forcar_inicio=False)
+        return diag.ok
+
+    def diagnosticar_qbittorrent(
+        self,
+        url: Optional[str] = None,
+        usuario: Optional[str] = None,
+        senha: Optional[str] = None,
+        modo: Optional[str] = None,
+        exe_path: Optional[str] = None,
+    ) -> DiagnosticoConexaoDownloader:
+        """Executa diagnostico passivo do qBittorrent sem disparar novos processos."""
+        cfg = self._config_store.carregar()
+        modo_efetivo = str(modo or cfg.qb_modo or "gerenciado").strip().lower()
+        exe_efetivo = str(exe_path if exe_path is not None else cfg.qb_exe_path or "").strip()
+        if not exe_efetivo and self._managed_qbittorrent is not None:
+            exe_efetivo = self._managed_qbittorrent.detectar_executavel("")
+
+        if modo_efetivo == "gerenciado" and not exe_efetivo:
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.NAO_INSTALADO,
+                mensagem="qBittorrent não encontrado. Instale com 1 clique ou selecione o executável.",
+                url_testada=str(url or cfg.qb_url),
+            )
+
+        if url is None and usuario is None and senha is None:
+            return self._diagnosticar_downloader_alvo(self.downloader, cfg.qb_url)
+
+        cfg_teste = replace(
+            cfg,
+            qb_url=str(url or cfg.qb_url).strip(),
+            qb_username=str(usuario if usuario is not None else cfg.qb_username).strip(),
+            qb_password=str(senha if senha is not None else cfg.qb_password),
+        )
+        dl_teste = self._adapter_factory.criar_downloader(cfg_teste)
+        return self._diagnosticar_downloader_alvo(dl_teste, cfg_teste.qb_url)
+
+    def garantir_qbittorrent_pronto(
+        self,
+        forcar_inicio: bool = False,
+        caminho_env: Optional[str] = None,
+    ) -> DiagnosticoConexaoDownloader:
+        """Provisiona perfil isolado no modo gerenciado e inicia o qBittorrent se necessario."""
+        cfg = self._config_store.carregar()
+        if cfg.qb_modo != "gerenciado":
+            return self.diagnosticar_qbittorrent()
+        if self._managed_qbittorrent is None:
+            return self.diagnosticar_qbittorrent()
+
+        exe = self._managed_qbittorrent.detectar_executavel(cfg.qb_exe_path)
+        if not exe:
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.NAO_INSTALADO,
+                mensagem="qBittorrent não encontrado. Instale com 1 clique ou informe o executável.",
+                url_testada=cfg.qb_url,
+            )
+
+        diag_atual = self._diagnosticar_downloader_alvo(self.downloader, cfg.qb_url)
+        if diag_atual.ok:
+            return diag_atual
+
+        prep = self._managed_qbittorrent.garantir_perfil_e_credenciais(
+            profile_dir=cfg.qb_profile_dir,
+            url_atual=cfg.qb_url,
+            usuario_atual=cfg.qb_username,
+            senha_atual=cfg.qb_password,
+        )
+        precisou_salvar = (
+            prep.alterou_credenciais
+            or prep.url != cfg.qb_url
+            or prep.usuario != cfg.qb_username
+            or prep.senha != cfg.qb_password
+            or exe != cfg.qb_exe_path
+        )
+        if precisou_salvar:
+            nova_cfg = replace(
+                cfg,
+                qb_url=prep.url,
+                qb_username=prep.usuario,
+                qb_password=prep.senha,
+                qb_exe_path=exe,
+            )
+            env_alvo = caminho_env or os.path.join(self._config_store.obter_diretorio_projeto(), ".env")
+            self._config_store.salvar(env_alvo, nova_cfg)
+            self.recarregar_adaptadores_da_config()
+
+        iniciou, msg_inicio = self._managed_qbittorrent.garantir_em_execucao(
+            exe_path=exe,
+            profile_dir=cfg.qb_profile_dir,
+            url=prep.url,
+            testar_online=lambda: self.downloader.esta_online(),
+            forcar=forcar_inicio,
+        )
+        diag_final = self._diagnosticar_downloader_alvo(self.downloader, prep.url)
+        if not diag_final.ok and not iniciou and msg_inicio:
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=diag_final.codigo,
+                mensagem=msg_inicio,
+                versao_app=diag_final.versao_app,
+                url_testada=prep.url,
+            )
+        return diag_final
+
     def obter_status_sistema(self) -> dict[str, Any]:
+        cfg = self._config_store.carregar()
+        diag_qb = self.diagnosticar_qbittorrent()
         return {
-            "qbittorrent_online": self.downloader.esta_online(),
+            "qbittorrent_online": bool(diag_qb.ok),
+            "qbittorrent_status_codigo": diag_qb.codigo.value,
+            "qbittorrent_status_detalhe": diag_qb.mensagem,
+            "qbittorrent_modo": cfg.qb_modo,
             "tradutor_disponivel": self.post_processor.esta_disponivel(),
             "mpchc_disponivel": self.player.esta_disponivel(),
             "scheduler_ativo": self._scheduler.ativo,
@@ -633,23 +773,19 @@ class OrquestradorOmnime:
         url_limpa = str(url or "").strip()
         if not url_limpa:
             return False, "Informe a URL do qBittorrent WebUI."
-        cfg_base = self._config_store.carregar()
-        cfg_teste = replace(
-            cfg_base,
-            qb_url=url_limpa,
-            qb_username=str(usuario or "").strip(),
-            qb_password=str(senha or ""),
-        )
         try:
-            downloader = self._adapter_factory.criar_downloader(cfg_teste)
-            if downloader.esta_online():
-                return True, "Conexão estabelecida com sucesso!"
+            diag = self.diagnosticar_qbittorrent(
+                url=url_limpa,
+                usuario=str(usuario or "").strip(),
+                senha=str(senha or ""),
+                modo="avancado",
+            )
+            return diag.ok, diag.mensagem
         except Exception:
-            pass
-        return (
-            False,
-            "Não foi possível conectar. Verifique URL, usuário, senha e se a WebUI está ativa.",
-        )
+            return (
+                False,
+                "Não foi possível conectar. Verifique URL, usuário, senha e se a WebUI está ativa.",
+            )
 
     def limpar_cache_temporada_e_capas(self) -> dict[str, int]:
         """Limpa os caches de temporada, capas e sinopses armazenados em disco."""
@@ -669,6 +805,15 @@ class OrquestradorOmnime:
 
     def encerrar(self) -> None:
         self.parar_scheduler()
+        if self._managed_qbittorrent is not None:
+            try:
+                cfg = self._config_store.carregar()
+                if cfg.qb_modo == "gerenciado" and cfg.qb_encerrar_ao_sair:
+                    encerrar_fn = getattr(self.downloader, "encerrar_aplicacao", None)
+                    if callable(encerrar_fn):
+                        self._managed_qbittorrent.encerrar_se_gerenciado(lambda: bool(encerrar_fn()))
+            except Exception:
+                pass
         try:
             self.metadata.fechar()
         except Exception:

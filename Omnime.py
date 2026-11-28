@@ -43,10 +43,13 @@ def _executar_verificacao_sistema() -> int:
     orquestrador = criar_orquestrador(config_store=store)
     try:
         status = orquestrador.obter_status_sistema()
+        modo_qb = status.get("qbittorrent_modo", cfg.qb_modo)
+        cod_qb = status.get("qbittorrent_status_codigo", "")
+        sufixo_qb = f" ({modo_qb}, {cod_qb})" if cod_qb else f" ({modo_qb})"
         print("Omnime Diagnostics [OK]")
         print(f"  Biblioteca : {cfg.library_dir}")
         print(f"  Banco WAL  : {cfg.db_path}")
-        print(f"  qBittorrent: {'ONLINE' if status['qbittorrent_online'] else 'OFFLINE'} ({cfg.qb_url})")
+        print(f"  qBittorrent: {'ONLINE' if status['qbittorrent_online'] else 'OFFLINE'} ({cfg.qb_url}){sufixo_qb}")
         print(f"  Tradutor   : {'DISPONIVEL' if status['tradutor_disponivel'] else 'AUSENTE'}")
         print(f"  MPC-HC     : {'DISPONIVEL' if status['mpchc_disponivel'] else 'AUSENTE'}")
         return 0

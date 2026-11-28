@@ -79,6 +79,9 @@ class DiagnosticoSistemaService:
                 "tradutor_python_path": cfg.tradutor_python_path or "",
                 "mpchc_exe_path": cfg.mpchc_exe_path,
                 "qb_url": cfg.qb_url,
+                "qb_modo": getattr(cfg, "qb_modo", "gerenciado"),
+                "qb_exe_path": getattr(cfg, "qb_exe_path", ""),
+                "qb_profile_dir": getattr(cfg, "qb_profile_dir", ""),
             },
             "arquivos_config": {
                 "env_existe": os.path.isfile(os.path.join(proj_dir, ".env")),

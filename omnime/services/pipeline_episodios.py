@@ -50,6 +50,7 @@ class PipelineEpisodiosService:
         library_dir: Optional[str] = None,
         max_busca_retries: int = 10,
         temp_downloads_dir: Optional[str] = None,
+        assegurar_downloader_online: Optional[Callable[[], bool]] = None,
     ) -> None:
         self._repo = repo
         self._indexer = indexer
@@ -57,6 +58,7 @@ class PipelineEpisodiosService:
         self._post_processor = post_processor
         self._library_dir = library_dir or obter_library_dir_padrao()
         self._temp_downloads_dir = temp_downloads_dir
+        self._assegurar_downloader_online = assegurar_downloader_online
         self._max_retries = max(1, max_busca_retries)
         self._processador_legendas = ProcessadorLegendasService(
             repo=self._repo, post_processor=self._post_processor,
@@ -190,6 +192,32 @@ class PipelineEpisodiosService:
             promovidos.append(atualizado)
         return promovidos
 
+    def _downloader_disponivel(self) -> bool:
+        try:
+            if self._downloader.esta_online():
+                return True
+        except Exception:
+            pass
+        if self._assegurar_downloader_online is not None:
+            try:
+                if self._assegurar_downloader_online():
+                    return True
+            except Exception:
+                pass
+        return False
+
+    def _marcar_aguardando_downloader(self, ep: TrackedEpisode) -> TrackedEpisode:
+        msg = "Aguardando qBittorrent ficar online para iniciar o download."
+        if ep.status != EpisodeStatus.NA_JANELA_DE_BUSCA or ep.error_message != msg:
+            atualizado = replace(
+                ep,
+                status=EpisodeStatus.NA_JANELA_DE_BUSCA,
+                error_message=msg,
+            )
+            self._repo.salvar_episodio(atualizado)
+            return atualizado
+        return ep
+
     def _criar_buscador_cacheado(
         self, cache_ciclo: Optional[dict[str, list[ReleaseCandidate]]] = None
     ) -> Callable[[str], list[ReleaseCandidate]]:
@@ -268,6 +296,9 @@ class PipelineEpisodiosService:
                 ep, EpisodeStatus.NA_JANELA_DE_BUSCA, "Nenhum release compativel encontrado ate o momento."
             )
 
+        if not self._downloader_disponivel():
+            return self._marcar_aguardando_downloader(ep)
+
         app_logger.info(
             "[BUSCA] Release selecionado para %s: %s (score=%d)", ep.episode_id, candidato.raw_title, melhor_score
         )
@@ -277,6 +308,8 @@ class PipelineEpisodiosService:
         os.makedirs(caminho_temp, exist_ok=True)
         info_hash = self._downloader.adicionar_torrent(candidato.magnet_url, save_path=caminho_temp)
         if not info_hash:
+            if not self._downloader_disponivel():
+                return self._marcar_aguardando_downloader(ep)
             return self._registrar_tentativa_ou_erro(
                 ep, EpisodeStatus.NA_JANELA_DE_BUSCA, "Falha ao enviar torrent para o qBittorrent."
             )
@@ -302,6 +335,16 @@ class PipelineEpisodiosService:
                 rebaixados.append(self._rebaixar_para_aguardando(ep))
         if not liberados:
             return rebaixados
+
+        if not self._downloader_disponivel():
+            app_logger.warning(
+                "[BUSCA] qBittorrent indisponivel neste ciclo; %d episodio(s) aguardam sem consumir tentativas.",
+                len(liberados),
+            )
+            aguardando_dl: list[TrackedEpisode] = []
+            for ep in liberados:
+                aguardando_dl.append(self._marcar_aguardando_downloader(ep))
+            return rebaixados + aguardando_dl
 
         cache_rss = self._indexer.obter_ultimos_lancamentos(limit=75)
         cache_ciclo: dict[str, list[ReleaseCandidate]] = {}

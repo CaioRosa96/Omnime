@@ -67,3 +67,16 @@ def obter_log_dir_padrao(
     if env_dir:
         return os.path.abspath(env_dir)
     return os.path.abspath(os.path.join(raiz, "logs"))
+
+
+def obter_qbittorrent_profile_dir_padrao(
+    diretorio_base: Optional[str] = None,
+    env: Optional[Mapping[str, str]] = None,
+) -> str:
+    """Resolve o diretorio isolado do perfil qBittorrent gerenciado pelo Omnime."""
+    raiz = diretorio_base or obter_diretorio_projeto()
+    mapa = env if env is not None else os.environ
+    env_dir = (mapa.get("QBITTORRENT_PROFILE_DIR") or "").strip()
+    if env_dir:
+        return os.path.abspath(env_dir)
+    return os.path.abspath(os.path.join(raiz, "qbittorrent_profile"))

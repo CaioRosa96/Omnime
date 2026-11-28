@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Optional, Protocol, Sequence, runtime_checkable
 
+from ..domain.downloader_diagnostics import DiagnosticoConexaoDownloader
 from ..domain.models import TorrentFileEntry, TorrentStatus
 
 
@@ -47,3 +48,12 @@ class DownloaderPort(Protocol):
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool: ...
 
     def remover_torrent(self, torrent_hash: str, apagar_dados: bool = False) -> bool: ...
+
+
+@runtime_checkable
+class DownloaderDiagnosticsPort(Protocol):
+    """Extensao opcional para diagnostico granular e encerramento gracioso do cliente."""
+
+    def diagnosticar_conexao(self) -> DiagnosticoConexaoDownloader: ...
+
+    def encerrar_aplicacao(self) -> bool: ...

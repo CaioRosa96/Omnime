@@ -23,7 +23,9 @@ from .paths import (
     obter_diretorio_execucao,
     obter_library_dir_padrao,
     obter_log_dir_padrao,
+    obter_qbittorrent_profile_dir_padrao,
 )
+from .qbittorrent_ini import obter_caminho_ini_perfil
 
 
 def ler_arquivo_env(diretorio_base: str) -> dict[str, str]:
@@ -71,9 +73,17 @@ class ConfiguracaoSistema:
     temp_downloads_dir: str = ""
     auto_translate_synopses: bool = True
     shortcuts: Mapping[str, str] = field(default_factory=dict)
+    qb_modo: str = "gerenciado"
+    qb_exe_path: str = ""
+    qb_profile_dir: str = ""
+    qb_encerrar_ao_sair: bool = True
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "shortcuts", MappingProxyType(dict(self.shortcuts or {})))
+        modo_norm = str(self.qb_modo or "gerenciado").strip().lower()
+        if modo_norm not in ("gerenciado", "avancado"):
+            modo_norm = "gerenciado"
+        object.__setattr__(self, "qb_modo", modo_norm)
 
 
 class EnvJsonConfigStore(ConfigStorePort):
@@ -159,6 +169,27 @@ class EnvJsonConfigStore(ConfigStorePort):
             return deteccao.caminho
         return mpc_env or ""
 
+    def _resolver_qbittorrent_exe(self, mapa: Mapping[str, str]) -> str:
+        qb_env = mapa.get("QBITTORRENT_EXE_PATH", "").strip()
+        if qb_env and os.path.isfile(qb_env):
+            return os.path.abspath(qb_env)
+        deteccao = self.criar_detector().detectar_qbittorrent()
+        if deteccao.encontrado:
+            return deteccao.caminho
+        return qb_env or ""
+
+    @staticmethod
+    def _resolver_qb_modo(mapa: Mapping[str, str], profile_dir: str) -> str:
+        modo_explicito = mapa.get("QBITTORRENT_MODO", "").strip().lower()
+        if modo_explicito in ("gerenciado", "avancado"):
+            return modo_explicito
+        tem_cfg_manual = bool(
+            mapa.get("QBITTORRENT_URL", "").strip() or mapa.get("QBITTORRENT_PASSWORD", "").strip()
+        )
+        if tem_cfg_manual and not os.path.isfile(obter_caminho_ini_perfil(profile_dir)):
+            return "avancado"
+        return "gerenciado"
+
     @staticmethod
     def _parse_bool(valor: str) -> bool:
         return valor.strip().lower() in ("1", "true", "sim", "yes")
@@ -167,6 +198,10 @@ class EnvJsonConfigStore(ConfigStorePort):
         """Retorna ConfiguracaoSistema completa sem mutar os.environ."""
         mapa = self._montar_mapa_efetivo()
         tradutor_exe, tradutor_py = self._resolver_tradutor(mapa)
+        qb_profile_dir = obter_qbittorrent_profile_dir_padrao(self._dir_projeto, env=mapa)
+        qb_modo = self._resolver_qb_modo(mapa, qb_profile_dir)
+        url_padrao = "http://127.0.0.1:18080" if qb_modo == "gerenciado" else "http://127.0.0.1:8080"
+        user_padrao = "omnime" if qb_modo == "gerenciado" else "admin"
         return ConfiguracaoSistema(
             library_dir=obter_library_dir_padrao(self._dir_projeto, env=mapa),
             db_path=obter_db_path_padrao(self._dir_projeto, env=mapa),
@@ -175,9 +210,9 @@ class EnvJsonConfigStore(ConfigStorePort):
             tradutor_exe_path=tradutor_exe,
             tradutor_python_path=tradutor_py,
             mpchc_exe_path=self._resolver_mpchc(mapa),
-            qb_url=mapa.get("QBITTORRENT_URL", "http://127.0.0.1:8080"),
-            qb_username=mapa.get("QBITTORRENT_USERNAME", "admin"),
-            qb_password=mapa.get("QBITTORRENT_PASSWORD", "adminadmin"),
+            qb_url=mapa.get("QBITTORRENT_URL", "").strip() or url_padrao,
+            qb_username=mapa.get("QBITTORRENT_USERNAME", "").strip() or user_padrao,
+            qb_password=mapa.get("QBITTORRENT_PASSWORD", ""),
             qb_category=mapa.get("QBITTORRENT_CATEGORY", "omnime"),
             anilist_api_url=mapa.get("ANILIST_API_URL", "https://graphql.anilist.co"),
             nyaa_rss_url=mapa.get("NYAA_RSS_URL", "https://nyaa.si/?page=rss&c=1_2&f=0"),
@@ -189,6 +224,10 @@ class EnvJsonConfigStore(ConfigStorePort):
             shortcuts=mesclar_atalhos_personalizados(
                 desserializar_atalhos_json(mapa.get("OMNIME_SHORTCUTS_JSON", ""))
             ),
+            qb_modo=qb_modo,
+            qb_exe_path=self._resolver_qbittorrent_exe(mapa),
+            qb_profile_dir=qb_profile_dir,
+            qb_encerrar_ao_sair=self._parse_bool(mapa.get("QBITTORRENT_ENCERRAR_AO_SAIR", "true")),
         )
 
     @staticmethod
@@ -198,6 +237,8 @@ class EnvJsonConfigStore(ConfigStorePort):
         if exe_trad.lower().endswith(".py") and not py_trad:
             py_trad = resolver_python_venv(exe_trad)
         py_trad_str = str(py_trad or "").strip() if exe_trad.lower().endswith(".py") else ""
+        modo_raw = str(getattr(config, "qb_modo", "gerenciado") or "gerenciado").strip().lower()
+        modo_norm = modo_raw if modo_raw in ("gerenciado", "avancado") else "gerenciado"
         return {
             "OMNIME_LIBRARY_DIR": str(getattr(config, "library_dir", "")).strip(),
             "OMNIME_TEMP_DOWNLOADS_DIR": str(getattr(config, "temp_downloads_dir", "")).strip(),
@@ -207,6 +248,12 @@ class EnvJsonConfigStore(ConfigStorePort):
             "QBITTORRENT_URL": str(getattr(config, "qb_url", "")).strip(),
             "QBITTORRENT_USERNAME": str(getattr(config, "qb_username", "")).strip(),
             "QBITTORRENT_PASSWORD": str(getattr(config, "qb_password", "")),
+            "QBITTORRENT_MODO": modo_norm,
+            "QBITTORRENT_EXE_PATH": str(getattr(config, "qb_exe_path", "") or "").strip(),
+            "QBITTORRENT_PROFILE_DIR": str(getattr(config, "qb_profile_dir", "") or "").strip(),
+            "QBITTORRENT_ENCERRAR_AO_SAIR": (
+                "true" if getattr(config, "qb_encerrar_ao_sair", True) else "false"
+            ),
             "OMNIME_AUTO_DELETE_WATCHED": "true" if getattr(config, "auto_delete_watched_video", False) else "false",
             "OMNIME_DEV_MODE": "true" if getattr(config, "dev_mode", False) else "false",
             "OMNIME_TRANSLATE_SYNOPSES": (

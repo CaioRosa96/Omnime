@@ -8,10 +8,14 @@ import threading
 from typing import Any, Callable, Optional, Sequence
 
 import qbittorrentapi
+from qbittorrentapi import exceptions as qb_exc
+import requests
 
+from ..domain.downloader_diagnostics import DiagnosticoConexaoDownloader
+from ..domain.enums import StatusConexaoDownloader
 from ..domain.models import TorrentFileEntry, TorrentStatus
 from ..logger import app_logger
-from ..ports.downloader_port import DownloaderPort
+from ..ports.downloader_port import DownloaderDiagnosticsPort, DownloaderPort
 from ..services.resolvedor_arquivos_batch import (
     EXTENSOES_VIDEO_SUPORTADAS,
     ResolvedorArquivosBatchService,
@@ -45,7 +49,7 @@ def _ler_campo(obj: Any, chave: str, padrao: Any = None) -> Any:
     return getattr(obj, chave, padrao)
 
 
-class QBittorrentAdapter(DownloaderPort):
+class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
     """Gerencia envio e monitoramento de torrents via qbittorrent-api."""
 
     def __init__(
@@ -56,9 +60,9 @@ class QBittorrentAdapter(DownloaderPort):
         category: Optional[str] = None,
         client_factory: Optional[Callable[..., Any]] = None,
     ) -> None:
-        self._url = url or os.environ.get("QBITTORRENT_URL", "http://127.0.0.1:8080")
-        self._username = username if username is not None else os.environ.get("QBITTORRENT_USERNAME", "admin")
-        self._password = password if password is not None else os.environ.get("QBITTORRENT_PASSWORD", "adminadmin")
+        self._url = url or os.environ.get("QBITTORRENT_URL", "http://127.0.0.1:18080")
+        self._username = username if username is not None else os.environ.get("QBITTORRENT_USERNAME", "omnime")
+        self._password = password if password is not None else os.environ.get("QBITTORRENT_PASSWORD", "")
         self._category = category or os.environ.get("QBITTORRENT_CATEGORY", "omnime")
         self._client_factory = client_factory or qbittorrentapi.Client
         self._cliente: Any = None
@@ -88,14 +92,113 @@ class QBittorrentAdapter(DownloaderPort):
         with self._lock:
             self._cliente = None
 
-    def esta_online(self) -> bool:
-        """Verifica se a WebUI do qBittorrent esta acessivel e autenticavel."""
+    def _classificar_excecao(self, exc: Exception) -> DiagnosticoConexaoDownloader:
+        texto = str(exc or "").lower()
+        if isinstance(exc, (qb_exc.Forbidden403Error, qb_exc.HTTP403Error)) and (
+            "banned" in texto or "ban" in texto or "too many" in texto
+        ):
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.IP_BANIDO,
+                mensagem="IP bloqueado temporariamente pelo qBittorrent apos tentativas invalidas.",
+                url_testada=self._url,
+            )
+        if isinstance(
+            exc,
+            (
+                qb_exc.LoginFailed,
+                qb_exc.Unauthorized401Error,
+                qb_exc.HTTP401Error,
+                qb_exc.Forbidden403Error,
+                qb_exc.HTTP403Error,
+            ),
+        ):
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.AUTH_INVALIDA,
+                mensagem="Usuario ou senha invalidos na WebUI do qBittorrent.",
+                url_testada=self._url,
+            )
+        if isinstance(exc, (requests.Timeout, TimeoutError)) or "timed out" in texto or "timeout" in texto:
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.TIMEOUT,
+                mensagem="Tempo esgotado ao aguardar resposta da WebUI do qBittorrent.",
+                url_testada=self._url,
+            )
+        if isinstance(
+            exc,
+            (
+                qb_exc.NotFound404Error,
+                qb_exc.HTTP404Error,
+                qb_exc.UnsupportedQbittorrentVersion,
+                qb_exc.HTTP4XXError,
+                qb_exc.HTTP5XXError,
+            ),
+        ):
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.PORTA_OUTRO_SERVICO,
+                mensagem="A porta configurada respondeu, mas nao parece ser uma WebUI valida do qBittorrent.",
+                url_testada=self._url,
+            )
+        if isinstance(
+            exc,
+            (
+                ConnectionRefusedError,
+                qb_exc.APIConnectionError,
+                requests.ConnectionError,
+            ),
+        ) or "connection refused" in texto or "actively refused" in texto or "recusou" in texto:
+            return DiagnosticoConexaoDownloader(
+                ok=False,
+                codigo=StatusConexaoDownloader.OFFLINE_RECUSADO,
+                mensagem="qBittorrent fechado ou WebUI desativada na porta configurada.",
+                url_testada=self._url,
+            )
+        return DiagnosticoConexaoDownloader(
+            ok=False,
+            codigo=StatusConexaoDownloader.ERRO_DESCONHECIDO,
+            mensagem="Nao foi possivel conectar ao qBittorrent.",
+            url_testada=self._url,
+        )
+
+    def diagnosticar_conexao(self) -> DiagnosticoConexaoDownloader:
+        """Executa verificacao passiva na WebUI retornando codigo e acao recomendada."""
         with self._lock:
             try:
-                self._obter_cliente().app_version()
+                versao = self._obter_cliente().app_version()
+                return DiagnosticoConexaoDownloader(
+                    ok=True,
+                    codigo=StatusConexaoDownloader.CONECTADO,
+                    mensagem="Conexão estabelecida com sucesso!",
+                    versao_app=str(versao) if versao else None,
+                    url_testada=self._url,
+                )
+            except Exception as exc:
+                self._resetar_cliente()
+                diag = self._classificar_excecao(exc)
+                app_logger.warning(
+                    "[QBITTORRENT] Diagnostico WebUI (%s): %s",
+                    diag.codigo.value,
+                    diag.mensagem,
+                )
+                return diag
+
+    def esta_online(self) -> bool:
+        """Verifica se a WebUI do qBittorrent esta acessivel e autenticavel."""
+        return self.diagnosticar_conexao().ok
+
+    def encerrar_aplicacao(self) -> bool:
+        """Solicita encerramento gracioso da instancia do qBittorrent via WebUI API."""
+        with self._lock:
+            try:
+                cliente = self._obter_cliente()
+                cliente.app_shutdown()
+                self._resetar_cliente()
                 return True
             except Exception as exc:
-                app_logger.warning("[QBITTORRENT] Falha ao verificar status online: %s", exc, exc_info=True)
+                app_logger.warning("[QBITTORRENT] Falha ao encerrar aplicacao via WebUI: %s", exc)
                 self._resetar_cliente()
                 return False
 
