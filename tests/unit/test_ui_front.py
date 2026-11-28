@@ -19,6 +19,7 @@ from omnime.contratos_ui import (
     SearchProfileDTO,
     SystemStatusDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
 )
 from omnime.presentation.profile_options import gerar_opcoes_temporada, obter_temporada_atual
 from omnime.presentation.theme_tokens import TEMAS, obter_cores_badge, resolver_chave_tema
@@ -109,6 +110,9 @@ class _ViewEspia:
 
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:
         self.avisos_migracao.append(result)
+
+    def show_update_available(self, info: UpdateInfoDTO) -> None:
+        _ = info
 
     def set_dev_mode(self, enabled: bool) -> None:
         self.dev_mode = bool(enabled)

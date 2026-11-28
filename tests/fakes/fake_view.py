@@ -11,6 +11,7 @@ from omnime.contratos_ui import (
     LibraryMigrationResultDTO,
     SystemStatusDTO,
     TrackedAnimeDTO,
+    UpdateInfoDTO,
 )
 
 
@@ -29,6 +30,7 @@ class FakeView:
         self.logs: list[str] = []
         self.progress: list[tuple[int, int, Optional[str]]] = []
         self.migration_notices: list[LibraryMigrationResultDTO] = []
+        self.update_notices: list[UpdateInfoDTO] = []
         self.dev_mode: bool = False
         self.destroyed: bool = False
         self.closed: bool = False
@@ -69,6 +71,9 @@ class FakeView:
 
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:
         self.migration_notices.append(result)
+
+    def show_update_available(self, info: UpdateInfoDTO) -> None:
+        self.update_notices.append(info)
 
     def set_dev_mode(self, enabled: bool) -> None:
         self.dev_mode = bool(enabled)

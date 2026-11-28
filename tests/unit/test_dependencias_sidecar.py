@@ -169,6 +169,45 @@ def test_build_pyside6_onedir_lgpl_exclusoes_e_licencas(tmp_path: Path) -> None:
     assert (pasta / "LICENSES" / "PySide6-LGPLv3.txt").is_file()
 
 
+def test_build_empacotar_zip_release_e_sha256sums(tmp_path: Path) -> None:
+    import hashlib
+    import zipfile
+
+    build = _carregar_modulo_build()
+    pasta_app = tmp_path / "dist" / "Omnime"
+    (pasta_app / "_internal").mkdir(parents=True)
+    (pasta_app / "bin" / "TradutorLegendas").mkdir(parents=True)
+    (pasta_app / "logs").mkdir()
+    (pasta_app / "Omnime.exe").write_bytes(b"MZ-APP")
+    (pasta_app / "_internal" / "qt6.dll").write_bytes(b"DLL")
+    (pasta_app / ".env.example").write_text("OMNIME_LIBRARY_DIR=Biblioteca\n", encoding="utf-8")
+    (pasta_app / ".env").write_text("QBITTORRENT_PASSWORD=segredo\n", encoding="utf-8")
+    (pasta_app / "omnime.db").write_bytes(b"SQLITE")
+    (pasta_app / "logs" / "app.log").write_text("log", encoding="utf-8")
+    (pasta_app / "bin" / "LEIA-ME.txt").write_text("Sidecar", encoding="utf-8")
+    (pasta_app / "bin" / "TradutorLegendas" / "TradutorLegendas.exe").write_bytes(b"TDL")
+
+    caminho_zip, caminho_sums = build.empacotar_zip_release(str(tmp_path), versao="1.7.0")
+    zip_path = Path(caminho_zip)
+    sums_path = Path(caminho_sums)
+    assert zip_path.name == "Omnime-v1.7.0-win64.zip"
+    assert zip_path.is_file()
+    assert sums_path.is_file()
+
+    digest_real = hashlib.sha256(zip_path.read_bytes()).hexdigest()
+    assert sums_path.read_text(encoding="utf-8").strip() == f"{digest_real}  {zip_path.name}"
+
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        nomes = set(zf.namelist())
+    assert "Omnime/Omnime.exe" in nomes
+    assert "Omnime/_internal/qt6.dll" in nomes
+    assert "Omnime/bin/LEIA-ME.txt" in nomes
+    assert "Omnime/.env" not in nomes
+    assert "Omnime/omnime.db" not in nomes
+    assert "Omnime/logs/app.log" not in nomes
+    assert "Omnime/bin/TradutorLegendas/TradutorLegendas.exe" not in nomes
+
+
 def test_preferencias_obter_caminho_padrao() -> None:
     caminho = PreferenciasPortateis.obter_caminho_padrao()
     assert isinstance(caminho, str)
