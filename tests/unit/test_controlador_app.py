@@ -246,8 +246,8 @@ def test_omnime_entrypoint_check_mode(tmp_path, monkeypatch, capsys) -> None:
     assert codigo == 0 and "Omnime Diagnostics [OK]" in saida and "senha_nao_imprimir" not in saida
 
 
-def test_omnime_check_mode_nunca_importa_customtkinter(tmp_path, monkeypatch) -> None:
-    """Garante que o entrypoint --check execute sem carregar CustomTkinter ou Tkinter."""
+def test_omnime_check_mode_nunca_importa_gui(tmp_path, monkeypatch) -> None:
+    """Garante que o entrypoint --check execute sem carregar toolkits graficos."""
     import subprocess
     import sys
 
@@ -263,10 +263,9 @@ def test_omnime_check_mode_nunca_importa_customtkinter(tmp_path, monkeypatch) ->
             "-c",
             "import sys, Omnime; code = Omnime.main(['--check']); "
             "assert code == 0; "
-            "assert 'customtkinter' not in sys.modules, 'customtkinter foi importado em --check!'; "
-            "assert 'omnime.ui.ctk' not in sys.modules; "
             "assert 'PySide6' not in sys.modules, 'PySide6 foi importado em --check!'; "
-            "assert 'omnime.ui.pyside6' not in sys.modules",
+            "assert 'omnime.ui.pyside6' not in sys.modules; "
+            "assert 'tkinter' not in sys.modules",
         ],
         cwd=str(tmp_path),
         env=env,

@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
-import pytest
 
 from omnime.contratos_ui import BatchReconciliationResultDTO, EpisodeViewDTO, SearchProfileDTO
 from omnime.controlador import ControladorApp
@@ -103,32 +102,32 @@ def test_controlador_reconciliar_batch_obra_entrega_dto(tmp_path: Path) -> None:
     ctrl.on_closing()
 
 
-def test_modais_e_bloco_watchlist_ctk_switches_batch_e_feedback_inline(shared_app_gui) -> None:
-    """Valida switches preferir_batch nos modais CTk e botao Reconciliar Batch no BlocoAnimeWatchlist."""
-    if shared_app_gui is None:
-        pytest.skip("Ambiente sem servidor grafico disponivel para CustomTkinter")
-
+def test_modais_e_bloco_watchlist_qt_switches_batch_e_feedback_inline(qapp_qt) -> None:
+    """Valida switches preferir_batch nos modais Qt e acao Reconciliar Batch no BlocoAnimeWatchlistQt."""
     from omnime.contratos_ui import TrackedAnimeDTO
-    from omnime.ui.ctk.bloco_anime_watchlist import BlocoAnimeWatchlist
-    from omnime.ui.ctk.modal_perfil_anime import ModalPerfilAnime
-    from omnime.ui.ctk.modal_selecao_download import ModalSelecaoDownload
+    from omnime.ui.pyside6.bloco_anime_watchlist import BlocoAnimeWatchlistQt
+    from omnime.ui.pyside6.modal_perfil_anime import ModalPerfilAnimeQt
+    from omnime.ui.pyside6.modal_selecao_download import ModalSelecaoDownloadQt
 
-    modal_sel = ModalSelecaoDownload(shared_app_gui, "Clevatess II", total_episodes=13)
-    assert modal_sel._preferir_batch_var.get() is False  # default ON_DEMAND -> False
-    modal_sel._modo_var.set("PADRAO")
-    modal_sel._ao_mudar_modo()
-    assert modal_sel._preferir_batch_var.get() is True  # ao mudar para PADRAO -> True
-    dto_confirmado = modal_sel.obter_perfil_construido()
-    assert dto_confirmado.preferir_batch is True
-    modal_sel.destroy()
+    modal_sel = ModalSelecaoDownloadQt(None, "Clevatess II", total_episodes=13)
+    try:
+        assert modal_sel.chk_preferir_batch.isChecked() is False  # default ON_DEMAND -> False
+        modal_sel.selecionar_modo("PADRAO")
+        assert modal_sel.chk_preferir_batch.isChecked() is True  # ao mudar para PADRAO -> True
+        dto_confirmado = modal_sel.obter_perfil_construido()
+        assert dto_confirmado.preferir_batch is True
+    finally:
+        modal_sel.close()
 
-    modal_perfil = ModalPerfilAnime(
-        shared_app_gui, 8003, "Clevatess II", SearchProfileDTO(modo_download="ON_DEMAND", preferir_batch=False)
+    modal_perfil = ModalPerfilAnimeQt(
+        None, 8003, "Clevatess II", SearchProfileDTO(modo_download="ON_DEMAND", preferir_batch=False)
     )
-    assert modal_perfil._var_preferir_batch.get() is False
-    modal_perfil._var_preferir_batch.set(True)
-    assert modal_perfil.obter_perfil_construido().preferir_batch is True
-    modal_perfil.destroy()
+    try:
+        assert modal_perfil.chk_preferir_batch.isChecked() is False
+        modal_perfil.chk_preferir_batch.setChecked(True)
+        assert modal_perfil.obter_perfil_construido().preferir_batch is True
+    finally:
+        modal_perfil.close()
 
     ctrl_mock = MagicMock()
     ctrl_mock.reconciliar_batch_obra.side_effect = lambda aid, cb: cb(
@@ -144,22 +143,22 @@ def test_modais_e_bloco_watchlist_ctk_switches_batch_e_feedback_inline(shared_ap
             EpisodeViewDTO("8003:ep01", 8003, 1.0, "Episodio 01", "Dom 10:00", "BAIXANDO", 0.5, em_batch=True),
         ),
     )
-    bloco = BlocoAnimeWatchlist(shared_app_gui, anime=anime_dto, controller=ctrl_mock)
-    bloco._acionar_reconciliacao_batch()
-    ctrl_mock.reconciliar_batch_obra.assert_called_once()
-    assert "Batch reconciliado" in bloco.lbl_feedback_batch.cget("text")
-    bloco.destroy()
+    bloco = BlocoAnimeWatchlistQt(None, anime=anime_dto, on_reconcile_batch=ctrl_mock.reconciliar_batch_obra)
+    try:
+        bloco._acao_reconciliar_batch.trigger()
+        ctrl_mock.reconciliar_batch_obra.assert_called_once()
+        assert "Batch reconciliado" in bloco.lbl_feedback_batch.text()
+    finally:
+        bloco.close()
 
 
-def test_bloco_watchlist_titulo_longo_mantem_botao_remover_visivel(shared_app_gui) -> None:
-    """Regressao: titulo extenso nao pode empurrar Remover/Editar/Reconciliar para fora do bloco."""
-    if shared_app_gui is None:
-        pytest.skip("Ambiente sem servidor grafico disponivel para CustomTkinter")
+def test_bloco_watchlist_titulo_longo_mantem_acoes_visiveis(qapp_qt) -> None:
+    """Regressao: titulo extenso nao pode empurrar menu Mais/Pasta/Editar para fora do bloco Qt."""
+    from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-    import tkinter as tk
     from omnime.contratos_ui import TrackedAnimeDTO
-    from omnime.ui.ctk.bloco_anime_watchlist import BlocoAnimeWatchlist
-    from omnime.ui.ctk.tema import definir_tema
+    from omnime.presentation.theme_tokens import TEMAS
+    from omnime.ui.pyside6.bloco_anime_watchlist import BlocoAnimeWatchlistQt
 
     titulo_longo = (
         'Tsuihou Sareta Cheat Fuyo Majutsushi wa Kimama na Second Life wo Ouka Suru.: '
@@ -176,30 +175,24 @@ def test_bloco_watchlist_titulo_longo_mantem_botao_remover_visivel(shared_app_gu
         ),
     )
 
-    container = tk.Toplevel(shared_app_gui)
+    container = QWidget()
+    container.setFixedWidth(900)
+    layout = QVBoxLayout(container)
     try:
-        container.attributes("-alpha", 0.0)
-    except tk.TclError:
-        pass
-    container.geometry("900x260+10000+10000")
-    try:
-        bloco = BlocoAnimeWatchlist(container, anime=anime_longo)
-        bloco.pack(fill="x", padx=4, pady=6)
+        bloco = BlocoAnimeWatchlistQt(container, anime=anime_longo)
+        layout.addWidget(bloco)
         bloco.atualizar_cabecalho(anime_longo, 12, True, False)
-        container.update()
-        container.update_idletasks()
-        container.update()
+        container.show()
+        qapp_qt.processEvents()
 
-        limite_direito = container.winfo_rootx() + container.winfo_width()
-        assert bloco.btn_remover.winfo_width() > 20
-        assert (bloco.btn_remover.winfo_rootx() + bloco.btn_remover.winfo_width()) <= limite_direito
-        assert bloco.btn_editar.winfo_width() > 20
-        assert bloco.btn_reconciliar.winfo_width() > 20
-        assert bloco.btn_expandir.winfo_width() > 20
-        assert int(bloco.lbl_titulo.cget("wraplength")) > 0
+        limite_direito = container.width()
+        for btn in (bloco.btn_mais, bloco.btn_editar, bloco.btn_expandir, bloco.btn_pasta_obra, bloco.btn_recolher):
+            pos_dir = btn.mapTo(container, btn.rect().topRight()).x()
+            assert btn.width() > 20
+            assert pos_dir <= limite_direito
+        assert bloco.lbl_titulo.wordWrap() is True
 
         bloco.aplicar_tema(TEMAS["claro"])
-        assert bloco._acoes_cabecalho.cget("bg") == TEMAS["claro"]["bg_card"]
+        assert bloco._paleta_atual == TEMAS["claro"]
     finally:
-        definir_tema("escuro")
-        container.destroy()
+        container.close()

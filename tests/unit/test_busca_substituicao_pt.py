@@ -10,7 +10,7 @@ from omnime.contratos_ui import EpisodeViewDTO
 from omnime.domain.enums import EpisodeStatus, FonteLegenda
 from omnime.domain.models import ReleaseCandidate, SearchProfile, TrackedEpisode, TrackedMedia
 from omnime.services.substituicao_pt_service import SubstituicaoPtService
-from omnime.ui.ctk.gestor_substituicao_pt import GestorSubstituicaoPt
+from omnime.ui.pyside6.gestor_substituicao_pt import GestorSubstituicaoPtQt
 
 
 @pytest.fixture
@@ -152,42 +152,44 @@ def test_cancelar_substituicao_pt(mocks_substituicao):
     assert ep_rest.em_substituicao is False
 
 
-def test_gestor_substituicao_pt_badge_e_estados():
-    janela = MagicMock()
-    btn = MagicMock()
-    lbl = MagicMock()
-    gestor = GestorSubstituicaoPt(janela=janela, btn_pt=btn, lbl_fonte=lbl)
+def test_gestor_substituicao_pt_badge_e_estados(qapp_qt):
+    from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
-    dto_tdl = EpisodeViewDTO(
-        episode_id="1001:ep01",
-        anilist_id=1001,
-        episode_number=1.0,
-        title="Ep 01",
-        airing_at_local_str="Hoje",
-        status="PRONTO",
-        fonte_legenda="TDL",
-        pode_buscar_pt=True,
-    )
-    gestor.atualizar(dto_tdl)
-    lbl.configure.assert_called_with(
-        text="[TDL PT]",
-        fg_color=pytest.approx(object) if False else lbl.configure.call_args[1]["fg_color"],
-        text_color=lbl.configure.call_args[1]["text_color"],
-    )
-    assert "[TDL PT]" in lbl.configure.call_args[1]["text"]
+    container = QWidget()
+    layout = QVBoxLayout(container)
+    btn = QPushButton("Buscar PT", container)
+    lbl = QLabel("", container)
+    gestor = GestorSubstituicaoPtQt(parent=container, btn_pt=btn, lbl_fonte=lbl, layout_destino=layout)
+    try:
+        dto_tdl = EpisodeViewDTO(
+            episode_id="1001:ep01",
+            anilist_id=1001,
+            episode_number=1.0,
+            title="Ep 01",
+            airing_at_local_str="Hoje",
+            status="PRONTO",
+            fonte_legenda="TDL",
+            pode_buscar_pt=True,
+        )
+        gestor.atualizar(dto_tdl)
+        assert "[TDL PT]" in lbl.text()
+        assert btn.isHidden() is False
 
-    dto_orig = EpisodeViewDTO(
-        episode_id="1001:ep01",
-        anilist_id=1001,
-        episode_number=1.0,
-        title="Ep 01",
-        airing_at_local_str="Hoje",
-        status="PRONTO",
-        fonte_legenda="ORIGINAL_PT",
-        pode_buscar_pt=False,
-    )
-    gestor.atualizar(dto_orig)
-    assert "[Original PT]" in lbl.configure.call_args[1]["text"]
+        dto_orig = EpisodeViewDTO(
+            episode_id="1001:ep01",
+            anilist_id=1001,
+            episode_number=1.0,
+            title="Ep 01",
+            airing_at_local_str="Hoje",
+            status="PRONTO",
+            fonte_legenda="ORIGINAL_PT",
+            pode_buscar_pt=False,
+        )
+        gestor.atualizar(dto_orig)
+        assert "[Original PT]" in lbl.text()
+        assert btn.isHidden() is True
+    finally:
+        container.close()
 
 
 def test_processar_substituicoes_ativas_conclui_quando_download_termina(mocks_substituicao, tmp_path: Path):

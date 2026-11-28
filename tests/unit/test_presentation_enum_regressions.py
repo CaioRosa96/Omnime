@@ -129,25 +129,24 @@ def test_watchlist_state_e_contadores_sidebar_com_dtos_reais() -> None:
     assert [e.episode_id for e in filtrados_and] == ["101:ep03", "101:ep04"]
 
 
-def test_card_episodio_widget_renderiza_enum_baixando_e_futuro(shared_tk_root) -> None:
-    if shared_tk_root is None:
-        pytest.skip("Tk indisponivel neste ambiente.")
-
-    from omnime.ui.ctk.card_episodio import CardEpisodio
+def test_card_episodio_widget_renderiza_enum_baixando_e_futuro(qapp_qt) -> None:
+    from omnime.ui.pyside6.card_episodio import CardEpisodioQt
 
     dto_dl = converter_episodio_para_dto(_ep("101:ep01", EpisodeStatus.BAIXANDO), 0.25)
-    card_dl = CardEpisodio(shared_tk_root, dto_dl)
-    assert card_dl.lbl_badge.cget("text") == "BAIXANDO"
-    assert card_dl.btn_primario.cget("text") == "Em Processamento..."
-    assert str(card_dl.btn_primario.cget("state")) == "disabled"
-    assert card_dl._gestor_pt.estado_busca == "NEUTRO"
-    assert card_dl._gestor_pt.texto_vermelho == "Nao Encontrado"
+    card_dl = CardEpisodioQt(None, dto_dl)
+    try:
+        assert card_dl.lbl_status.text() == "BAIXANDO"
+        assert card_dl.btn_primario.text() == "Em Processamento..."
+        assert card_dl.btn_primario.isEnabled() is False
+        assert card_dl._gestor_pt._estado_busca == "NEUTRO"
+        assert card_dl._gestor_pt._texto_vermelho == "Nao Encontrado"
 
-    dto_futuro = converter_episodio_para_dto(
-        _ep("101:ep02", EpisodeStatus.AGUARDANDO_EXIBICAO, airing_utc="2099-01-01T12:00:00Z")
-    )
-    card_dl.atualizar_dados(dto_futuro, forcar=True)
-    assert card_dl.lbl_badge.cget("text") == "AGUARDANDO"
-    assert card_dl.btn_primario.cget("text") == "Aguardando Exibição"
-    assert str(card_dl.btn_primario.cget("state")) == "disabled"
-    card_dl.destroy()
+        dto_futuro = converter_episodio_para_dto(
+            _ep("101:ep02", EpisodeStatus.AGUARDANDO_EXIBICAO, airing_utc="2099-01-01T12:00:00Z")
+        )
+        card_dl.atualizar_dados(dto_futuro)
+        assert card_dl.lbl_status.text() == "AGUARDANDO"
+        assert card_dl.btn_primario.text() == "Aguardando Exibição"
+        assert card_dl.btn_primario.isEnabled() is False
+    finally:
+        card_dl.close()

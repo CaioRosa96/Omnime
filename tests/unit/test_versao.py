@@ -14,7 +14,6 @@ from omnime.logger import VERSAO_APP
 from omnime.preferencias_portateis import PreferenciasPortateis
 from omnime.presentation.theme_tokens import CHAVES_TEMAS_VALIDOS, TEMAS
 from omnime.services.diagnostico_sistema import coletar_diagnostico_sistema
-from omnime.ui.ctk.modal_config_sobre import URL_REPOSITORIO_GITHUB
 from omnime.ui.factory import criar_interface
 from omnime.ui.pyside6.app import InterfaceGraficaQt
 from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
@@ -81,7 +80,7 @@ def test_pyproject_usa_versao_dinamica_de_omnime() -> None:
 
 def test_ssot_urls_e_temas_validos(tmp_path: Path) -> None:
     """Garante unicidade de URLs oficiais e aceitacao de todos os temas em TEMAS."""
-    assert _URL_REPOSITORIO == URL_REPOSITORIO_GITHUB == InfoVersao.URL_REPOSITORIO
+    assert _URL_REPOSITORIO == InfoVersao.URL_REPOSITORIO
     assert _URL_MPCHC_RELEASES == InfoVersao.URL_MPCHC_RELEASES
     assert _URL_TRADUTOR_REPO == InfoVersao.URL_TRADUTOR_REPO
 

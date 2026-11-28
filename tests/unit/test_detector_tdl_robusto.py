@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import patch
-import pytest
 
 from omnime.detector_ferramentas import (
     ORIGEM_PORTATIL,
@@ -156,11 +155,9 @@ def test_salvar_config_em_env_persiste_tradutor_python_path(tmp_path: Path, monk
     assert prefs.get("TRADUTOR_PYTHON_PATH") == str(venv_py.resolve())
 
 
-def test_modal_config_limpa_tradutor_python_path_quando_executavel_muda(shared_tk_root, tmp_path: Path) -> None:
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
+def test_modal_config_limpa_tradutor_python_path_quando_executavel_muda(qapp_qt, tmp_path: Path) -> None:
     from omnime.contratos_ui import AppConfigDTO
-    from omnime.ui.ctk.modal_config import ModalConfiguracoes
+    from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
 
     cfg_inicial = AppConfigDTO(
         library_dir=str(tmp_path / "Lib"),
@@ -171,12 +168,11 @@ def test_modal_config_limpa_tradutor_python_path_quando_executavel_muda(shared_t
         qb_username="admin",
         qb_password="",
     )
-    modal = ModalConfiguracoes(shared_tk_root, cfg_inicial)
+    modal = ModalConfiguracoesQt(None, cfg_inicial)
     try:
         assert modal.obter_config_construida().tradutor_python_path == cfg_inicial.tradutor_python_path
-        modal.entry_tradutor.delete(0, "end")
-        modal.entry_tradutor.insert(0, "D:\\Novo\\TradutorLegendas26.py")
-        assert modal.obter_config_construida().tradutor_python_path is None
+        modal.entry_tradutor.setText("D:\\Novo\\TradutorLegendas26.py")
+        assert modal.obter_config_construida().tradutor_python_path == ""
     finally:
-        modal.destroy()
+        modal.close()
 

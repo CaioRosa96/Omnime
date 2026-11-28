@@ -2,16 +2,7 @@
 from __future__ import annotations
 
 import os
-import sys
 import pytest
-
-if sys.platform == "win32":
-    _tcl_path = os.path.join(sys.base_prefix, "tcl", "tcl8.6")
-    _tk_path = os.path.join(sys.base_prefix, "tcl", "tk8.6")
-    if os.path.isdir(_tcl_path) and "TCL_LIBRARY" not in os.environ:
-        os.environ["TCL_LIBRARY"] = _tcl_path
-    if os.path.isdir(_tk_path) and "TK_LIBRARY" not in os.environ:
-        os.environ["TK_LIBRARY"] = _tk_path
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -81,75 +72,13 @@ def isolar_sessao_testes(tmp_path_factory):
 
 
 @pytest.fixture(scope="session")
-def shared_app_gui():
-    """Instancia unica de InterfaceGrafica (raiz CTk) compartilhada na sessao de testes."""
-    try:
-        from omnime.interface import InterfaceGrafica
+def qapp_qt():
+    """Garante uma instancia unica de QApplication para testes de widgets PySide6."""
+    from PySide6.QtWidgets import QApplication
 
-        app = InterfaceGrafica(tema_inicial="escuro")
-        app.withdraw()
-    except Exception:
-        app = None
+    app = QApplication.instance() or QApplication(["Omnime"])
     yield app
-    if app is not None:
-        try:
-            app.update_idletasks()
-            app.destroy()
-        except Exception:
-            pass
-
-
-def resetar_estado_app_gui(app) -> None:
-    """Restaura estado visual limpo da InterfaceGrafica compartilhada entre modulos de teste."""
-    app.sidebar._clicar_aba("grade")
-    app._ao_selecionar_aba("grade")
-    app._watchlist_cache = []
-    app._watchlist_render_pendente = False
-    wl = app.painel_watchlist
-    wl._cancelar_job_lote()
-    wl._animes = []
-    wl._termo_busca = ""
-    wl._animes_expandidos.clear()
-    for container in wl._containers.values():
-        for bloco in list(container.blocos_por_anime.values()):
-            bloco.destroy()
-        container.blocos_por_anime.clear()
-        container.blocos_visiveis.clear()
-        container.ids_blocos_visiveis.clear()
-        container.cards_visiveis.clear()
-        container.ultimo_render_chave = None
-        container.render_incompleto = False
-        container.contagem_texto = "0 animes"
-    wl.definir_modo_filtro("todos", reconstruir=False)
-    app.painel_grade.selecionar_dia("Todos")
-    app.painel_grade.filtrar_por_texto("")
-    app.painel_grade.renderizar_grade([])
-    app.header.entry_busca.delete(0, "end")
-    app.header._ultimo_termo_emitido = ""
-    app.footer.limpar_console()
-    app._aplicar_dev_mode(False)
-    app.alternar_tema("escuro")
-
-
-@pytest.fixture(scope="session")
-def shared_tk_root(shared_app_gui):
-    """Janela auxiliar derivada da raiz CTk unica para testes isolados de widgets/modais."""
-    if shared_app_gui is None:
-        yield None
-        return
-    try:
-        import customtkinter as ctk
-
-        root = ctk.CTkToplevel(shared_app_gui)
-        root.withdraw()
-    except Exception:
-        root = None
-    yield root
-    if root is not None:
-        try:
-            root.destroy()
-        except Exception:
-            pass
+    app.processEvents()
 
 
 @pytest.fixture(autouse=True)

@@ -5,8 +5,6 @@ import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
-import pytest
-
 from omnime.contratos_ui import AppConfigDTO
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
@@ -440,7 +438,7 @@ def test_migrar_temp_downloads_legado_para_pasta_irma(tmp_path: Path) -> None:
     repo.encerrar()
 
 
-def test_config_store_e_modal_config_expoe_temp_dir_e_otimizacao(tmp_path: Path, monkeypatch, shared_app_gui) -> None:
+def test_config_store_e_modal_config_expoe_temp_dir_e_otimizacao(tmp_path: Path, monkeypatch, qapp_qt) -> None:
     monkeypatch.delenv("OMNIME_TEMP_DOWNLOADS_DIR", raising=False)
     store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
     env_file = tmp_path / ".env"
@@ -463,10 +461,7 @@ def test_config_store_e_modal_config_expoe_temp_dir_e_otimizacao(tmp_path: Path,
     assert store.carregar().temp_downloads_dir == pasta_temp_custom
     assert "OMNIME_TEMP_DOWNLOADS_DIR" in PreferenciasPortateis.CHAVES_PERMITIDAS
 
-    if shared_app_gui is None:
-        pytest.skip("Ambiente sem servidor grafico disponivel para CustomTkinter")
-
-    from omnime.ui.ctk.modal_config import ModalConfiguracoes
+    from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
 
     cfg = AppConfigDTO(
         library_dir=str(tmp_path / "Bib"),
@@ -477,12 +472,12 @@ def test_config_store_e_modal_config_expoe_temp_dir_e_otimizacao(tmp_path: Path,
         qb_password="123",
         temp_downloads_dir=pasta_temp_custom,
     )
-    modal = ModalConfiguracoes(shared_app_gui, cfg)
+    modal = ModalConfiguracoesQt(None, cfg)
     try:
-        assert modal.entry_temp_downloads.get().strip() == pasta_temp_custom
+        assert modal.entry_temp_downloads.text().strip() == pasta_temp_custom
         assert hasattr(modal, "btn_deduplicar_hardlinks")
         assert hasattr(modal, "btn_mover_temp_legado")
         construida = modal.obter_config_construida()
         assert construida.temp_downloads_dir == pasta_temp_custom
     finally:
-        modal.destroy()
+        modal.close()

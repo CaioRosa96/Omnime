@@ -125,11 +125,6 @@ def test_config_sem_caminhos_fixos_de_desenvolvimento() -> None:
 
 def test_build_pyinstaller_sem_add_binary() -> None:
     build = _carregar_modulo_build()
-    for onefile in (False, True):
-        cmd = build.montar_comando_pyinstaller(modo_onefile=onefile, ui_backend="ctk")
-        assert "--add-binary" not in cmd
-        build.validar_comando_sem_binarios_terceiros(cmd)
-
     cmd_qt = build.montar_comando_pyinstaller(modo_onefile=False)
     assert "--add-binary" not in cmd_qt
     assert "--onedir" in cmd_qt
@@ -159,9 +154,9 @@ def test_build_monta_pasta_sidecar(tmp_path: Path) -> None:
 def test_build_pyside6_onedir_lgpl_exclusoes_e_licencas(tmp_path: Path) -> None:
     build = _carregar_modulo_build()
     with pytest.raises(ValueError, match="LGPLv3"):
-        build.montar_comando_pyinstaller(modo_onefile=True, ui_backend="pyside6")
+        build.montar_comando_pyinstaller(modo_onefile=True)
 
-    cmd = build.montar_comando_pyinstaller(modo_onefile=False, ui_backend="pyside6")
+    cmd = build.montar_comando_pyinstaller(modo_onefile=False)
     assert "--onedir" in cmd
     assert "customtkinter" not in cmd
     assert "--exclude-module" in cmd
@@ -170,7 +165,7 @@ def test_build_pyside6_onedir_lgpl_exclusoes_e_licencas(tmp_path: Path) -> None:
     licenses_dir = tmp_path / "LICENSES"
     licenses_dir.mkdir()
     (licenses_dir / "PySide6-LGPLv3.txt").write_text("LGPLv3", encoding="utf-8")
-    pasta = Path(build.montar_distribuicao_sidecar(str(tmp_path), modo_onefile=False, ui_backend="pyside6"))
+    pasta = Path(build.montar_distribuicao_sidecar(str(tmp_path), modo_onefile=False))
     assert (pasta / "LICENSES" / "PySide6-LGPLv3.txt").is_file()
 
 

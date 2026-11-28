@@ -159,20 +159,17 @@ class TestIsolamentoArquiteturalCamadasAst:
                     modulos.append(f"{prefixo}:{alias.name}")
         return arvore, modulos
 
-    def test_nenhum_modulo_fora_de_ui_ctk_importa_toolkit_gui(self) -> None:
+    def test_isolamento_estrito_toolkits_gui(self) -> None:
         raiz = self._raiz_omnime()
-        pasta_ctk = raiz / "ui" / "ctk"
         pasta_qt = raiz / "ui" / "pyside6"
-        tk_libs = {"tkinter", "customtkinter"}
+        tk_proibidos = {"tkinter", "_tkinter", "customtkinter"}
         qt_libs = {"PySide6"}
         for arq in raiz.rglob("*.py"):
-            na_ctk = pasta_ctk in arq.parents
             na_qt = pasta_qt in arq.parents
             _, imports = self._coletar_imports(arq)
             for mod in imports:
                 topo = mod.split(":")[0].lstrip(".").split(".")[0]
-                if not na_ctk:
-                    assert topo not in tk_libs, f"Violacao toolkit Tk fora de ui/ctk: {arq} -> {mod}"
+                assert topo not in tk_proibidos, f"Import legado proibido ({topo}) em {arq} -> {mod}"
                 if not na_qt:
                     assert topo not in qt_libs, f"Violacao toolkit Qt fora de ui/pyside6: {arq} -> {mod}"
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock
-import pytest
 
 from omnime.contratos_ui import EpisodeViewDTO, SearchProfileDTO
 from omnime.domain.enums import EpisodeStatus, ModoDownload
@@ -12,8 +11,8 @@ from omnime.domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpiso
 from omnime.orquestrador import OrquestradorOmnime
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services.gerenciador_on_demand import GerenciadorOnDemand
-from omnime.ui.ctk.card_episodio import CardEpisodio
-from omnime.ui.ctk.modal_perfil_anime import ModalPerfilAnime
+from omnime.ui.pyside6.card_episodio import CardEpisodioQt
+from omnime.ui.pyside6.modal_perfil_anime import ModalPerfilAnimeQt
 
 
 def _criar_orquestrador(tmp_path: Path) -> tuple[OrquestradorOmnime, RepositorioSqlite, MagicMock, MagicMock]:
@@ -287,18 +286,15 @@ def test_desmarcar_assistido_em_episodio_futuro_volta_para_aguardando(tmp_path: 
     orq.encerrar()
 
 
-def test_modal_perfil_preserva_modo_download_e_card_aguardando_desabilita_botao(shared_tk_root) -> None:
-    """ModalPerfilAnime preserva modo ON_DEMAND/FAIXA e CardEpisodio bloqueia botao em AGUARDANDO."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-
+def test_modal_perfil_preserva_modo_download_e_card_aguardando_desabilita_botao(qapp_qt) -> None:
+    """ModalPerfilAnimeQt preserva modo ON_DEMAND/FAIXA e CardEpisodioQt bloqueia botao em AGUARDANDO."""
     perfil_orig = SearchProfileDTO(
         modo_download="ON_DEMAND",
         on_demand_janela=3,
         faixa_inicio=5,
         faixa_fim=12,
     )
-    modal = ModalPerfilAnime(shared_tk_root, 202250, "Kashita Maryoku", initial_profile=perfil_orig)
+    modal = ModalPerfilAnimeQt(None, 202250, "Kashita Maryoku", profile=perfil_orig)
     try:
         construido = modal.obter_perfil_construido()
         assert construido.modo_download == "ON_DEMAND"
@@ -306,7 +302,7 @@ def test_modal_perfil_preserva_modo_download_e_card_aguardando_desabilita_botao(
         assert construido.faixa_inicio == 5
         assert construido.faixa_fim == 12
     finally:
-        modal.destroy()
+        modal.close()
 
     for st in ("AGUARDANDO", "AGUARDANDO_EXIBICAO"):
         dto = EpisodeViewDTO(
@@ -317,9 +313,12 @@ def test_modal_perfil_preserva_modo_download_e_card_aguardando_desabilita_botao(
             airing_at_local_str="Sab 28/11 13:30",
             status=st,
         )
-        card = CardEpisodio(shared_tk_root, dto=dto, on_search_now=MagicMock())
+        ao_buscar = MagicMock()
+        card = CardEpisodioQt(None, dto=dto, on_trigger_search=ao_buscar)
         try:
-            assert card.btn_primario.cget("text") == "Aguardando Exibição"
-            assert card.btn_primario.cget("state") == "disabled"
+            assert card.btn_primario.text() == "Aguardando Exibição"
+            assert card.btn_primario.isEnabled() is False
+            card.btn_primario.click()
+            ao_buscar.assert_not_called()
         finally:
-            card.destroy()
+            card.close()

@@ -96,19 +96,10 @@ def test_fake_view_cumpre_contrato_interface_grafica_port() -> None:
     assert view.closed is True
 
 
-def test_ctk_interface_cumpre_contrato_interface_grafica_port(shared_app_gui) -> None:
-    if shared_app_gui is None:
-        pytest.skip("Ambiente sem servidor grafico disponivel para CustomTkinter")
-    from tests.conftest import resetar_estado_app_gui
-
-    resetar_estado_app_gui(shared_app_gui)
-    _validar_contrato_view(shared_app_gui)
-    shared_app_gui.update_idletasks()
-    resetar_estado_app_gui(shared_app_gui)
-
-
 def test_fabrica_ui_backends_suportados_e_erros() -> None:
-    assert BACKENDS_UI_SUPORTADOS == ("ctk", "pyside6")
+    assert BACKENDS_UI_SUPORTADOS == ("pyside6",)
+    with pytest.raises(ValueError, match="Backend UI desconhecido"):
+        criar_interface("ctk")
     with pytest.raises(ValueError, match="Backend UI desconhecido"):
         criar_interface("desconhecido")
 

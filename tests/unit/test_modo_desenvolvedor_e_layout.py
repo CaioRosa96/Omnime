@@ -22,7 +22,6 @@ from omnime.contratos_ui import (
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import SearchProfile, TrackedEpisode
-from omnime.interface import calcular_geometria_janela_principal
 from omnime.logger import (
     HandlerArquivoComTeto,
     definir_nivel_log,
@@ -33,17 +32,18 @@ from omnime.mapeadores_ui import converter_episodio_para_dto
 from omnime.orquestrador import OrquestradorOmnime
 from omnime.ports.repository_port import RepositoryPort
 from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.geometria import calcular_geometria_janela_principal
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services.pipeline_episodios import PipelineEpisodiosService
-from omnime.ui.ctk.bloco_anime_watchlist import BlocoAnimeWatchlist
-from omnime.ui.ctk.card_anime import CardAnimeTemporada
-from omnime.ui.ctk.card_episodio import CardEpisodio
 from omnime.ui.carregador_capas import CarregadorCapas
-from omnime.ui.ctk.footer import FooterView
 from omnime.ui.formatador_diagnostico import formatar_relatorio_diagnostico
 from omnime.ui.geometria import calcular_geometria_janela_principal as calc_geom_pura
-from omnime.ui.ctk.modal_config import ModalConfiguracoes
-from omnime.ui.ctk.modal_ferramentas_dev import ModalFerramentasDev
+from omnime.ui.pyside6.bloco_anime_watchlist import BlocoAnimeWatchlistQt
+from omnime.ui.pyside6.card_anime import CardAnimeQt
+from omnime.ui.pyside6.card_episodio import CardEpisodioQt
+from omnime.ui.pyside6.footer import FooterQt
+from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
+from omnime.ui.pyside6.modal_ferramentas_dev import ModalFerramentasDevQt
 
 
 def test_persistencia_dev_mode_env_e_preferencias(tmp_path: Path) -> None:
@@ -336,11 +336,8 @@ def test_controlador_aplica_dev_mode_ao_salvar_configuracao(tmp_path: Path) -> N
         ctrl_app._orquestrador.encerrar()
 
 
-def test_modal_config_aba_integracoes_e_botoes_contextuais(shared_tk_root, tmp_path: Path) -> None:
-    """ModalConfiguracoes renomeia Integracoes, inclui chk_dev_mode e oculta Salvar em Sobre."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-
+def test_modal_config_aba_integracoes_e_botoes_contextuais(qapp_qt, tmp_path: Path) -> None:
+    """ModalConfiguracoesQt expoe abas Geral, Integracoes, Atalhos e Sobre com chk_dev_mode."""
     cfg = AppConfigDTO(
         library_dir=str(tmp_path / "Bib"),
         tradutor_exe_path="",
@@ -350,78 +347,60 @@ def test_modal_config_aba_integracoes_e_botoes_contextuais(shared_tk_root, tmp_p
         qb_password="pwd",
         dev_mode=True,
     )
-    modal = ModalConfiguracoes(shared_tk_root, cfg)
+    modal = ModalConfiguracoesQt(None, cfg)
     try:
-        assert "Integrações" in modal.tabview._tab_dict
-        assert "Integrações Sidecar" not in modal.tabview._tab_dict
+        abas = [modal.tabview.tabText(i) for i in range(modal.tabview.count())]
+        assert abas == ["Geral", "Integrações", "Atalhos", "Sobre"]
+        assert "Integrações Sidecar" not in abas
         assert modal.obter_config_construida().dev_mode is True
 
-        modal.chk_dev_mode.deselect()
+        modal.chk_dev_mode.setChecked(False)
         assert modal.obter_config_construida().dev_mode is False
-
-        modal.tabview.set("Sobre")
-        modal._ao_trocar_aba()
-        assert modal.btn_salvar.winfo_manager() == ""
-        assert modal.btn_cancelar.cget("text") == "Fechar"
-        assert modal.rodape.pack_slaves() == [modal.btn_cancelar]
-
-        modal.tabview.set("Integrações")
-        modal._ao_trocar_aba()
-        assert modal.btn_salvar.winfo_manager() == "pack"
-        assert modal.btn_cancelar.cget("text") == "Cancelar"
-        assert modal.rodape.pack_slaves() == [modal.btn_cancelar, modal.btn_salvar]
     finally:
-        modal.destroy()
+        modal.close()
 
 
-def test_footer_modo_desenvolvedor_e_limpeza_console(shared_tk_root) -> None:
-    """FooterView oculta botoes dev inicialmente, alterna nivel e limpa console."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-
+def test_footer_modo_desenvolvedor_e_limpeza_console(qapp_qt) -> None:
+    """FooterQt oculta botoes dev inicialmente, alterna nivel e limpa console."""
     niveis: list[str] = []
-    footer = FooterView(
-        shared_tk_root,
+    footer = FooterQt(
+        None,
         on_open_dev_tools=MagicMock(),
         on_change_log_level=niveis.append,
         dev_mode=False,
     )
     try:
-        assert footer._grupo_dev.winfo_manager() == ""
-        assert footer.btn_logs.winfo_manager() == ""
-        assert footer.btn_pasta_logs.winfo_manager() == ""
-        assert footer.btn_ferramentas_dev.winfo_manager() == ""
+        assert footer._grupo_dev.isHidden() is True
+        assert footer.frame_gaveta.isHidden() is True
 
         footer.definir_modo_desenvolvedor(True)
-        assert footer._grupo_dev.winfo_manager() == "pack"
-        assert footer.btn_logs.winfo_manager() == "pack"
-        assert footer.btn_pasta_logs.winfo_manager() == "pack"
-        assert footer.btn_ferramentas_dev.winfo_manager() == "pack"
+        assert footer._grupo_dev.isHidden() is False
+        assert footer.btn_logs.isHidden() is False
+        assert footer.btn_pasta_logs.isHidden() is False
+        assert footer.btn_ferramentas_dev.isHidden() is False
 
         footer.toggle_logs()
         assert footer._logs_visiveis is True
+        assert footer.frame_gaveta.isHidden() is False
         footer.escrever_log("linha de teste dev")
-        assert "linha de teste dev" in footer.txt_console.get("1.0", "end")
+        assert "linha de teste dev" in footer.txt_console.toPlainText()
 
         footer.limpar_console()
-        assert footer.txt_console.get("1.0", "end").strip() == ""
+        assert footer.txt_console.toPlainText().strip() == ""
 
         footer._ao_alterar_nivel_log("DEBUG")
         assert niveis == ["DEBUG"]
 
         footer.definir_modo_desenvolvedor(False)
         assert footer._logs_visiveis is False
-        assert footer._grupo_dev.winfo_manager() == ""
-        assert footer.btn_logs.winfo_manager() == ""
+        assert footer._grupo_dev.isHidden() is True
+        assert footer.frame_gaveta.isHidden() is True
     finally:
-        footer.destroy()
+        footer.close()
 
 
-def test_cards_metadados_e_acoes_dev_vs_modo_normal(shared_tk_root) -> None:
-    """Cards exibem ID, metadados e acoes dev apenas quando o Modo Desenvolvedor esta ativo."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-
+def test_cards_metadados_e_acoes_dev_vs_modo_normal(qapp_qt) -> None:
+    """Cards Qt exibem ID, metadados e acoes dev apenas quando o Modo Desenvolvedor esta ativo."""
     season_dto = AnimeSeasonCardDTO(
         anilist_id=199999,
         canonical_title="Anime Grade Teste",
@@ -433,16 +412,16 @@ def test_cards_metadados_e_acoes_dev_vs_modo_normal(shared_tk_root) -> None:
         total_episodes=12,
         cover_local_path=None,
     )
-    card_anime = CardAnimeTemporada(shared_tk_root, season_dto, modo_desenvolvedor=False)
+    card_anime = CardAnimeQt(None, season_dto, modo_desenvolvedor=False)
     try:
-        assert card_anime.lbl_dev_id.winfo_manager() == ""
+        assert card_anime.lbl_dev_id.isHidden() is True
         card_anime.definir_modo_desenvolvedor(True)
-        assert card_anime.lbl_dev_id.winfo_manager() == "pack"
-        assert "199999" in card_anime.lbl_dev_id.cget("text")
+        assert card_anime.lbl_dev_id.isHidden() is False
+        assert "199999" in card_anime.lbl_dev_id.text()
         card_anime.definir_modo_desenvolvedor(False)
-        assert card_anime.lbl_dev_id.winfo_manager() == ""
+        assert card_anime.lbl_dev_id.isHidden() is True
     finally:
-        card_anime.destroy()
+        card_anime.close()
 
     ep_aguardando = EpisodeViewDTO(
         episode_id="199999:ep03",
@@ -467,48 +446,41 @@ def test_cards_metadados_e_acoes_dev_vs_modo_normal(shared_tk_root) -> None:
 
     on_force = MagicMock()
     on_reset = MagicMock()
-    bloco = BlocoAnimeWatchlist(
-        shared_tk_root,
-        anime=anime_dto,
-        modo_desenvolvedor=False,
-        on_force_search_episode=on_force,
-        on_reset_error_episode=on_reset,
-    )
+    bloco = BlocoAnimeWatchlistQt(None, anime=anime_dto)
     try:
-        assert bloco.lbl_perfil.cget("text") == "[1080p | pt-br]"
+        assert "[ID 199999]" not in bloco.lbl_titulo.text()
+        chips_txt = [chip.text() for chip in bloco._chips_perfil]
+        assert "1080p" in chips_txt
         bloco.definir_modo_desenvolvedor(True)
-        perfil_txt = bloco.lbl_perfil.cget("text")
-        assert "ID: 199999" in perfil_txt
-        assert "Modo: ON_DEMAND" in perfil_txt
+        assert bloco.lbl_titulo.text().startswith("[ID 199999]")
     finally:
-        bloco.destroy()
+        bloco.close()
 
-    card_ep = CardEpisodio(
-        shared_tk_root,
+    card_ep = CardEpisodioQt(
+        None,
         dto=ep_aguardando,
-        on_search_now=MagicMock(),
-        modo_desenvolvedor=False,
-        on_force_search=on_force,
+        on_trigger_search=lambda eid, forcar: on_force(eid) if forcar else None,
         on_reset_error=on_reset,
+        modo_desenvolvedor=False,
     )
     try:
-        assert card_ep.btn_primario.cget("text") == "Aguardando Exibição"
-        assert card_ep.btn_primario.cget("state") == "disabled"
-        assert card_ep.lbl_dev_meta.winfo_manager() == ""
-        assert card_ep.btn_reset_erro.winfo_manager() == ""
+        assert card_ep.btn_primario.text() == "Aguardando Exibição"
+        assert card_ep.btn_primario.isEnabled() is False
+        assert card_ep.lbl_dev_meta.isHidden() is True
+        assert card_ep.btn_reset_erro.isHidden() is True
 
         card_ep.definir_modo_desenvolvedor(True)
-        assert card_ep.lbl_dev_meta.winfo_manager() == "pack"
-        assert "199999:ep03" in card_ep.lbl_dev_meta.cget("text")
-        assert "Retries: 2" in card_ep.lbl_dev_meta.cget("text")
-        assert "Hash: 12345678" in card_ep.lbl_dev_meta.cget("text")
-        assert card_ep.btn_primario.cget("text") == "Forçar Busca (Dev)"
-        assert card_ep.btn_primario.cget("state") == "normal"
-        assert card_ep.btn_reset_erro.winfo_manager() == "pack"
+        assert card_ep.lbl_dev_meta.isHidden() is False
+        assert "199999:ep03" in card_ep.lbl_dev_meta.text()
+        assert "Retries: 2" in card_ep.lbl_dev_meta.text()
+        assert "Hash: 12345678" in card_ep.lbl_dev_meta.text()
+        assert card_ep.btn_primario.text() == "Forçar Busca (Dev)"
+        assert card_ep.btn_primario.isEnabled() is True
+        assert card_ep.btn_reset_erro.isHidden() is False
 
-        card_ep.btn_primario.invoke()
+        card_ep.btn_primario.click()
         on_force.assert_called_once_with("199999:ep03")
-        card_ep.btn_reset_erro.invoke()
+        card_ep.btn_reset_erro.click()
         on_reset.assert_called_once_with("199999:ep03")
 
         # Sem erro/retries, Resetar Erro permanece oculto mesmo em Dev Mode
@@ -522,35 +494,32 @@ def test_cards_metadados_e_acoes_dev_vs_modo_normal(shared_tk_root) -> None:
                 status="AGUARDANDO_EXIBICAO",
             )
         )
-        assert card_ep.btn_reset_erro.winfo_manager() == ""
+        assert card_ep.btn_reset_erro.isHidden() is True
     finally:
-        card_ep.destroy()
+        card_ep.close()
 
 
-def test_modal_ferramentas_dev_confirmacao_inline_limpeza(shared_tk_root) -> None:
-    """ModalFerramentasDev exige confirmacao inline em dois cliques e cancela sem disparar."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-
+def test_modal_ferramentas_dev_confirmacao_inline_limpeza(qapp_qt) -> None:
+    """ModalFerramentasDevQt exige confirmacao inline em dois cliques e cancela sem disparar."""
     from omnime.contratos_ui import DiagnosticoSistemaDTO
 
     ctrl = MagicMock()
-    ctrl.obter_diagnostico_sistema.side_effect = lambda cb: cb(DiagnosticoSistemaDTO(versao_app="1.0.0"))
-    modal = ModalFerramentasDev(shared_tk_root, ctrl)
+    ctrl.obter_diagnostico_sistema.side_effect = lambda cb: cb(DiagnosticoSistemaDTO(versao_app="1.3.0"))
+    modal = ModalFerramentasDevQt(None, ctrl)
     try:
-        assert modal.btn_limpar_cache.cget("text") == "Limpar Cache de Temporada e Capas"
-        assert modal.btn_cancelar_limpeza.winfo_manager() == ""
+        assert modal.btn_limpar_cache.text() == "Limpar Cache Temporada e Capas"
+        assert modal.btn_cancelar_limpeza.isHidden() is True
 
         modal._ao_clicar_limpar_cache()
-        assert modal.btn_limpar_cache.cget("text") == "Confirmar Limpeza?"
-        assert modal.btn_cancelar_limpeza.winfo_manager() == "pack"
+        assert modal.btn_limpar_cache.text() == "Confirmar Limpeza de Cache"
+        assert modal.btn_cancelar_limpeza.isHidden() is False
         ctrl.limpar_cache_temporada_e_capas.assert_not_called()
 
         modal._cancelar_confirmacao_limpeza()
-        assert modal.btn_limpar_cache.cget("text") == "Limpar Cache de Temporada e Capas"
-        assert modal.btn_cancelar_limpeza.winfo_manager() == ""
+        assert modal.btn_limpar_cache.text() == "Limpar Cache Temporada e Capas"
+        assert modal.btn_cancelar_limpeza.isHidden() is True
     finally:
-        modal.destroy()
+        modal.close()
 
 
 def test_resetar_erro_episodio_com_airing_ausente_ou_invalido(tmp_path: Path) -> None:

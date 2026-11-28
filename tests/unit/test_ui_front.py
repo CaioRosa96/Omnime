@@ -1,4 +1,4 @@
-"""Testes unitarios da camada View CustomTkinter, temas, DTOs e prototipo do Omnime."""
+"""Testes unitarios da camada View PySide6, temas, DTOs e prototipo do Omnime."""
 from __future__ import annotations
 
 import ast
@@ -20,27 +20,25 @@ from omnime.contratos_ui import (
     SystemStatusDTO,
     TrackedAnimeDTO,
 )
+from omnime.presentation.profile_options import gerar_opcoes_temporada, obter_temporada_atual
+from omnime.presentation.theme_tokens import TEMAS, obter_cores_badge, resolver_chave_tema
 from omnime.ui import (
-    CORES,
-    TEMAS,
-    ModalAvisoMigracao,
-    ModalConfiguracoes,
-    ModalPerfilAnime,
-    ModalTemas,
-    definir_tema,
     formatar_numero_episodio,
     formatar_tempo_ms,
-    inicializar_tema,
-    obter_cores_badge,
     obter_rotulo_botao_reproducao,
-    obter_tema_ativo,
 )
+from omnime.ui.factory import criar_interface
+from omnime.ui.pyside6.app import InterfaceGraficaQt
+from omnime.ui.pyside6.modal_aviso_migracao import ModalAvisoMigracaoQt
+from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
+from omnime.ui.pyside6.modal_perfil_anime import ModalPerfilAnimeQt
+from omnime.ui.pyside6.modal_temas import ModalTemasQt
 from prototipo_interface_omnime import MockControladorApp
 
 
 _TEMAS_ESPERADOS = ("escuro", "claro", "alto_contraste", "ms_dos")
 _TOKENS_OBRIGATORIOS = {
-    "nome", "ctk_mode", "bg_janela", "bg_sidebar", "bg_card", "bg_card_hover",
+    "nome", "bg_janela", "bg_sidebar", "bg_card", "bg_card_hover",
     "borda_card", "borda_largura", "raio_card", "fonte_ui",
     "destaque_azul", "destaque_azul_hover", "destaque_verde", "destaque_verde_hover",
     "destaque_vermelho", "destaque_vermelho_hover", "destaque_ambar", "destaque_roxo",
@@ -55,12 +53,12 @@ _TOKENS_OBRIGATORIOS = {
     "badge_assistido_bg", "badge_assistido_txt",
     "badge_erro_bg", "badge_erro_txt",
 }
-_CHAVES_NAO_HEX = {"nome", "ctk_mode", "borda_largura", "raio_card", "fonte_ui"}
+_CHAVES_NAO_HEX = {"nome", "borda_largura", "raio_card", "fonte_ui"}
 _HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 class _ViewEspia:
-    """View falsa sincrona para validar o MockControladorApp sem depender do loop Tk."""
+    """View falsa sincrona para validar o MockControladorApp sem depender do loop grafico."""
 
     def __init__(self) -> None:
         self.controller = None
@@ -134,7 +132,6 @@ def test_tema_contem_todos_tokens_e_cores_validas(nome_tema: str) -> None:
     assert nome_tema in TEMAS
     paleta = TEMAS[nome_tema]
     assert not (_TOKENS_OBRIGATORIOS - set(paleta.keys()))
-    assert paleta["ctk_mode"] in ("Dark", "Light")
     assert isinstance(paleta["borda_largura"], int) and paleta["borda_largura"] >= 1
     assert isinstance(paleta["raio_card"], int) and paleta["raio_card"] >= 0
     for k, v in paleta.items():
@@ -142,16 +139,11 @@ def test_tema_contem_todos_tokens_e_cores_validas(nome_tema: str) -> None:
             assert isinstance(v, str) and _HEX_RE.match(v), f"Token invalido: {nome_tema}.{k}={v}"
 
 
-def test_definir_tema_muta_cores_in_place_e_trata_fallback() -> None:
-    id_original = id(CORES)
-    definir_tema("claro")
-    assert id(CORES) == id_original
-    assert obter_tema_ativo() == "claro"
-    assert CORES["bg_janela"] == TEMAS["claro"]["bg_janela"]
-
-    definir_tema("inexistente_xyz")
-    assert obter_tema_ativo() == "escuro"
-    assert CORES["bg_janela"] == TEMAS["escuro"]["bg_janela"]
+def test_resolver_chave_tema_aplica_fallback_para_escuro() -> None:
+    assert resolver_chave_tema("claro") == "claro"
+    assert resolver_chave_tema("ms_dos") == "ms_dos"
+    assert resolver_chave_tema("inexistente_xyz") == "escuro"
+    assert resolver_chave_tema(None) == "escuro"
 
 
 def calcular_luminancia_relativa(hex_cor: str) -> float:
@@ -260,38 +252,6 @@ def test_contraste_badges_todos_estados(nome_tema: str, estado: str) -> None:
     assert razao >= minimo, f"Contraste badge_{estado} ({razao:.2f}:1 < {minimo}:1) em '{nome_tema}'."
 
 
-def test_definir_tema_sincroniza_ctk_mode_sem_io(mocker) -> None:
-    """Garante que definir_tema sincroniza o CTk appearance mode sem I/O direto."""
-    mock_mode = mocker.patch("omnime.ui.ctk.tema.ctk.set_appearance_mode")
-
-    definir_tema("claro")
-    mock_mode.assert_called_with("Light")
-
-    definir_tema("escuro")
-    mock_mode.assert_called_with("Dark")
-
-
-def test_inicializar_tema_sem_argumentos_executa_sem_excecao() -> None:
-    """Garante que inicializar_tema() sem argumentos inicia com tema padrao sem erro."""
-    inicializar_tema()
-    assert obter_tema_ativo() == "escuro"
-
-    inicializar_tema("claro")
-    assert obter_tema_ativo() == "claro"
-
-    inicializar_tema("escuro")
-    assert obter_tema_ativo() == "escuro"
-
-
-def test_sincronizador_thread_exportacao_consistente() -> None:
-    from omnime.ui.ctk.sincronizador_thread import SincronizadorUIThread as Sinc1
-    from omnime.ui.ctk.fabrica_componentes import SincronizadorUIThread as Sinc2
-    from omnime.ui import SincronizadorUIThread as Sinc3
-
-    assert Sinc1 is Sinc2
-    assert Sinc2 is Sinc3
-
-
 @pytest.mark.parametrize(
     "status",
     [
@@ -325,7 +285,7 @@ def test_formatadores_puros_episodio() -> None:
 
 def test_isolamento_mvc_camada_view_e_ausencia_de_emojis() -> None:
     raiz = Path(__file__).resolve().parents[2]
-    arquivos_view = list((raiz / "omnime" / "ui").rglob("*.py")) + [raiz / "omnime" / "interface.py"]
+    arquivos_view = list((raiz / "omnime" / "ui").rglob("*.py"))
     imports_proibidos = {"sqlite3", "requests", "httpx", "qbittorrentapi", "subprocess"}
 
     for arq in arquivos_view:
@@ -401,167 +361,177 @@ def test_mock_controlador_protocolo_e_fluxos() -> None:
     assert len(obt_res) == 1 and isinstance(obt_res[0], ResultadoAcaoFerramenta) and obt_res[0].sucesso is True
 
 
-@pytest.fixture(scope="module")
-def app_gui_unica(shared_app_gui):
-    """Reutiliza a raiz CTk unica da sessao evitando reinit instavel de Tcl/Tk."""
-    if shared_app_gui is None:
-        pytest.skip("Ambiente sem servidor grafico disponivel para CustomTkinter")
-        return
-    from tests.conftest import resetar_estado_app_gui
-
-    resetar_estado_app_gui(shared_app_gui)
-    ctrl = MockControladorApp(shared_app_gui)
-    yield shared_app_gui, ctrl
-    resetar_estado_app_gui(shared_app_gui)
-
-
-def test_interface_grafica_renderizacao_temas_e_modais(app_gui_unica, tmp_path: Path) -> None:
-    app, ctrl = app_gui_unica
+def test_interface_grafica_renderizacao_temas_e_modais(qapp_qt, tmp_path: Path) -> None:
+    app = criar_interface("pyside6", tema_inicial="escuro")
+    assert isinstance(app, InterfaceGraficaQt)
     assert isinstance(app, InterfaceGraficaPort)
+    ctrl = MockControladorApp(app)
 
-    ctrl.load_initial_data()
-    app.update_idletasks()
-    app.update()
-    # Na aba inicial 'grade', Watchlist nao constroi cards antecipadamente (lazy)
-    assert app._watchlist_render_pendente is True
-    assert app.painel_watchlist._blocos_anime == []
+    try:
+        ctrl.load_initial_data()
+        qapp_qt.processEvents()
+        # Na aba inicial 'grade', Watchlist nao constroi cards antecipadamente (lazy)
+        assert app._watchlist_render_pendente is True
+        assert app.painel_watchlist._blocos_anime == []
 
-    # Atualiza capa real via Pillow sem HTTP
-    capa_tmp = tmp_path / "capa_frieren.png"
-    Image.new("RGB", (60, 90), color=(40, 90, 180)).save(capa_tmp)
-    app.update_cover_image(154587, str(capa_tmp))
-    app.update()
+        # Atualiza capa real via Pillow sem HTTP
+        capa_tmp = tmp_path / "capa_frieren.png"
+        Image.new("RGB", (60, 90), color=(40, 90, 180)).save(capa_tmp)
+        app.update_cover_image(154587, str(capa_tmp))
+        qapp_qt.processEvents()
 
-    # Navegacao entre abas e filtros (retorna para 'watchlist' para inspecionar todos cards)
-    for aba in ("em_andamento", "downloads", "grade", "watchlist"):
-        app.sidebar.selecionar_aba(aba)
-        app._ao_selecionar_aba(aba)
-    app.painel_grade.selecionar_dia("Qua")
-    app.painel_grade.filtrar_por_texto("Tensei")
-    app.painel_grade.selecionar_dia("Todos")
-    app.painel_grade.filtrar_por_texto("")
+        # Navegacao entre abas e filtros (retorna para 'watchlist' para inspecionar todos cards)
+        for aba in ("em_andamento", "downloads", "grade", "watchlist"):
+            app.sidebar._clicar_aba(aba)
+        qapp_qt.processEvents()
 
-    # Atualizacao in-place de card de episodio e console do rodape
-    card_ep05 = app.painel_watchlist._cards_episodios["139587:ep05"]
-    assert card_ep05.btn_retraduzir.cget("text") == "Retraduzir Legenda"
-    assert card_ep05.btn_retraduzir.winfo_manager() == "pack"
-    assert app.painel_watchlist._cards_episodios["139587:ep06"].btn_retraduzir.winfo_manager() == ""
-    card_ep05.btn_retraduzir.invoke()
-    app.update()
+        app.painel_grade.selecionar_dia("Qua")
+        app.painel_grade.filtrar_por_texto("Tensei")
+        app.painel_grade.selecionar_dia("Todos")
+        app.painel_grade.filtrar_por_texto("")
 
-    ctrl.toggle_episode_watched("139587:ep05", True)
-    app.update_progress(2, 4, "Verificando torrents")
-    app.footer.toggle_logs()
-    app.update()
-    assert app.painel_watchlist._cards_episodios["139587:ep05"]._dto.is_watched is True
-    assert app.painel_watchlist._cards_episodios["139587:ep05"].btn_primario.cget("text") == "Reassistir"
+        # Atualizacao in-place de card de episodio e console do rodape
+        card_ep05 = app.painel_watchlist._cards_episodios["139587:ep05"]
+        assert card_ep05.btn_retraduzir.text() == "Retraduzir Legenda"
+        assert card_ep05.btn_retraduzir.isHidden() is False
+        assert app.painel_watchlist._cards_episodios["139587:ep06"].btn_retraduzir.isHidden() is True
+        card_ep05.btn_retraduzir.click()
+        qapp_qt.processEvents()
 
-    # Troca dinamica e modal de temas (delegando persistencia para controller.salvar_tema)
-    chamadas_salvar_tema: list[str] = []
-    orig_salvar_tema = ctrl.salvar_tema
-    ctrl.salvar_tema = lambda t: (chamadas_salvar_tema.append(t), orig_salvar_tema(t))[-1]
-    assert app.alternar_tema("claro") == "claro"
-    assert obter_tema_ativo() == "claro"
-    assert chamadas_salvar_tema[-1] == "claro"
-    modal_temas = ModalTemas(app, on_select_theme=app.alternar_tema)
-    assert set(modal_temas._botoes_tema.keys()) == {"escuro", "claro", "alto_contraste", "ms_dos"}
-    modal_temas._selecionar_tema("ms_dos")
-    assert obter_tema_ativo() == "ms_dos"
-    assert chamadas_salvar_tema[-1] == "ms_dos"
-    assert app.alternar_tema("escuro") == "escuro"
+        ctrl.toggle_episode_watched("139587:ep05", True)
+        app.update_progress(2, 4, "Verificando torrents")
+        app.footer.toggle_logs()
+        qapp_qt.processEvents()
+        assert app.painel_watchlist._cards_episodios["139587:ep05"].dto.is_watched is True
+        assert app.painel_watchlist._cards_episodios["139587:ep05"].btn_primario.text() == "Reassistir"
 
-    # Validacao dos modais e construcao dos DTOs
-    modal_perfil = ModalPerfilAnime(app, 139587, "TenKen", SearchProfileDTO(enable_whisper=True, start_from_episode=7))
-    assert modal_perfil.combo_start_ep.get() == "7"
-    modal_perfil.combo_start_ep.set("12")
-    perfil_dto = modal_perfil.obter_perfil_construido()
-    assert perfil_dto.enable_whisper is True
-    assert perfil_dto.start_from_episode == 12
-    modal_perfil.destroy()
+        # Troca dinamica e modal de temas (delegando persistencia para controller.salvar_tema)
+        chamadas_salvar_tema: list[str] = []
+        orig_salvar_tema = ctrl.salvar_tema
+        ctrl.salvar_tema = lambda t: (chamadas_salvar_tema.append(t), orig_salvar_tema(t))[-1]  # type: ignore[method-assign]
+        assert app.alternar_tema("claro") == "claro"
+        assert app.tema_ativo == "claro"
+        assert chamadas_salvar_tema[-1] == "claro"
+        modal_temas = ModalTemasQt(app, on_select_theme=app.alternar_tema, tema_atual=app.tema_ativo)
+        try:
+            assert set(modal_temas._botoes_tema.keys()) == {"escuro", "claro", "alto_contraste", "ms_dos"}
+            modal_temas._selecionar_tema("ms_dos")
+            assert app.tema_ativo == "ms_dos"
+            assert chamadas_salvar_tema[-1] == "ms_dos"
+            assert app.alternar_tema("escuro") == "escuro"
+        finally:
+            modal_temas.close()
 
-    modal_cfg = ModalConfiguracoes(app, ctrl.get_current_settings())
-    assert hasattr(modal_cfg, "tabview")
-    assert "Geral" in modal_cfg.tabview._tab_dict
-    assert "Integrações" in modal_cfg.tabview._tab_dict
-    assert "Sobre" in modal_cfg.tabview._tab_dict
-    cfg_dto = modal_cfg.obter_config_construida()
-    assert cfg_dto.qb_url == "http://127.0.0.1:8080"
-    modal_cfg.destroy()
-
-    modal_ok = ModalAvisoMigracao(
-        app,
-        LibraryMigrationResultDTO(
-            success=True,
-            has_enough_space=True,
-            old_library_dir="D:\\BibAntiga",
-            new_library_dir="E:\\BibNova",
-            moved_files_count=3,
-            required_bytes=2 * 1024 * 1024,
-            available_bytes=50 * 1024 * 1024,
-            temp_downloads_dir="E:\\BibNova\\_temp_downloads",
-            message="3 arquivo(s) movido(s) com sucesso.",
-        ),
-    )
-    assert "Biblioteca Atualizada" in modal_ok.lbl_titulo.cget("text")
-    modal_ok.destroy()
-
-    modal_erro = ModalAvisoMigracao(
-        app,
-        LibraryMigrationResultDTO(
-            success=False,
-            has_enough_space=False,
-            old_library_dir="D:\\BibAntiga",
-            new_library_dir="E:\\BibNova",
-            moved_files_count=0,
-            required_bytes=10 * 1024 * 1024 * 1024,
-            available_bytes=1 * 1024 * 1024 * 1024,
-            temp_downloads_dir="E:\\BibNova\\_temp_downloads",
-            message="Espaco insuficiente no novo local.",
-        ),
-    )
-    assert "Espaco Insuficiente" in modal_erro.lbl_titulo.cget("text")
-    modal_erro.destroy()
-
-    # Validacao da visualizacao compacta (>4 eps) e expansao sob demanda
-    eps_longos = tuple(
-        EpisodeViewDTO(
-            episode_id=f"99:ep{i:02d}",
-            anilist_id=99,
-            episode_number=float(i),
-            title=f"Episodio {i:02d}",
-            airing_at_local_str="Dom 10:00",
-            status="ASSISTIDO" if i <= 3 else ("BAIXANDO" if i == 4 else "AGUARDANDO"),
-            is_watched=(i <= 3),
+        # Validacao dos modais e construcao dos DTOs
+        modal_perfil = ModalPerfilAnimeQt(
+            app, 139587, "TenKen", SearchProfileDTO(enable_whisper=True, start_from_episode=7)
         )
-        for i in range(1, 7)
-    )
-    app.painel_watchlist.definir_modo_filtro("todos", reconstruir=False)
-    app.painel_watchlist.renderizar_watchlist([
-        TrackedAnimeDTO(anilist_id=99, canonical_title="Compacto Teste", cover_local_path=None, total_episodes=6, profile=SearchProfileDTO(), episodes=eps_longos)
-    ])
-    assert len(app.painel_watchlist._cards_episodios) == 3  # ep03 (ult. assistido), ep04 (ativo), ep05 (prox. aguardando)
-    app.painel_watchlist._alternar_expansao_anime(99)
-    assert len(app.painel_watchlist._cards_episodios) == 6
+        try:
+            assert modal_perfil.combo_start_ep.currentText() == "7"
+            modal_perfil.combo_start_ep.setCurrentText("12")
+            perfil_dto = modal_perfil.obter_perfil_construido()
+            assert perfil_dto.enable_whisper is True
+            assert perfil_dto.start_from_episode == 12
+        finally:
+            modal_perfil.close()
 
-    # Validacao das opcoes dinamicas de temporada no HeaderView
-    from datetime import datetime
-    from omnime.ui.ctk.header import gerar_opcoes_temporada, obter_temporada_atual
+        modal_cfg = ModalConfiguracoesQt(app, ctrl.get_current_settings())
+        try:
+            abas = [modal_cfg.tabview.tabText(i) for i in range(modal_cfg.tabview.count())]
+            assert abas == ["Geral", "Integrações", "Atalhos", "Sobre"]
+            cfg_dto = modal_cfg.obter_config_construida()
+            assert cfg_dto.qb_url == "http://127.0.0.1:8080"
+        finally:
+            modal_cfg.close()
 
-    estacao_esp, ano_esp = obter_temporada_atual()
-    assert app.header.obter_temporada_selecionada() == (estacao_esp.upper(), ano_esp)
-    assert gerar_opcoes_temporada(datetime.now().year) == [
-        f"Winter {ano_esp}", f"Spring {ano_esp}", f"Summer {ano_esp}", f"Fall {ano_esp}"
-    ]
+        modal_ok = ModalAvisoMigracaoQt(
+            app,
+            LibraryMigrationResultDTO(
+                success=True,
+                has_enough_space=True,
+                old_library_dir="D:\\BibAntiga",
+                new_library_dir="E:\\BibNova",
+                moved_files_count=3,
+                required_bytes=2 * 1024 * 1024,
+                available_bytes=50 * 1024 * 1024,
+                temp_downloads_dir="E:\\BibNova\\_temp_downloads",
+                message="3 arquivo(s) movido(s) com sucesso.",
+            ),
+        )
+        try:
+            assert "Biblioteca Atualizada" in modal_ok.lbl_titulo.text()
+        finally:
+            modal_ok.close()
 
-    # Validacao da persistencia imediata de caminho no GestorAcoesSidecar sem disparar migracao
-    modal_sidecar = ModalConfiguracoes(app, ctrl.get_current_settings(), controller=ctrl)
-    modal_sidecar.entry_library.delete(0, "end")
-    modal_sidecar.entry_library.insert(0, "Z:\\EdicaoPendenteNaoSalva")
-    modal_sidecar._gestor_sidecar._persistir_caminho("tradutor", "C:\\Novo\\TradutorLegendas.exe")
-    modal_sidecar._gestor_sidecar._persistir_caminho("mpchc", "C:\\Novo\\mpc-hc64.exe")
-    assert ctrl.get_current_settings().mpchc_exe_path == "C:\\Novo\\mpc-hc64.exe"
-    assert ctrl.get_current_settings().tradutor_exe_path == "C:\\Novo\\TradutorLegendas.exe"
-    # Nao dispara migracao prematura da edicao pendente de library_dir na outra aba
-    assert ctrl.get_current_settings().library_dir == "Biblioteca"
-    assert modal_sidecar.entry_library.get() == "Z:\\EdicaoPendenteNaoSalva"
-    modal_sidecar.destroy()
+        modal_erro = ModalAvisoMigracaoQt(
+            app,
+            LibraryMigrationResultDTO(
+                success=False,
+                has_enough_space=False,
+                old_library_dir="D:\\BibAntiga",
+                new_library_dir="E:\\BibNova",
+                moved_files_count=0,
+                required_bytes=10 * 1024 * 1024 * 1024,
+                available_bytes=1 * 1024 * 1024 * 1024,
+                temp_downloads_dir="E:\\BibNova\\_temp_downloads",
+                message="Espaco insuficiente no novo local.",
+            ),
+        )
+        try:
+            assert "Espaco Insuficiente" in modal_erro.lbl_titulo.text()
+        finally:
+            modal_erro.close()
+
+        # Validacao da visualizacao compacta (>4 eps) e expansao sob demanda
+        eps_longos = tuple(
+            EpisodeViewDTO(
+                episode_id=f"99:ep{i:02d}",
+                anilist_id=99,
+                episode_number=float(i),
+                title=f"Episodio {i:02d}",
+                airing_at_local_str="Dom 10:00",
+                status="ASSISTIDO" if i <= 3 else ("BAIXANDO" if i == 4 else "AGUARDANDO"),
+                is_watched=(i <= 3),
+            )
+            for i in range(1, 7)
+        )
+        app.painel_watchlist.definir_modo_filtro("todos", reconstruir=False)
+        app.painel_watchlist.renderizar_watchlist([
+            TrackedAnimeDTO(
+                anilist_id=99,
+                canonical_title="Compacto Teste",
+                cover_local_path=None,
+                total_episodes=6,
+                profile=SearchProfileDTO(),
+                episodes=eps_longos,
+            )
+        ])
+        assert len(app.painel_watchlist._cards_episodios) == 3
+        app.painel_watchlist._alternar_expansao_anime(99)
+        assert len(app.painel_watchlist._cards_episodios) == 6
+
+        # Validacao das opcoes dinamicas de temporada na Grade Semanal
+        from datetime import datetime
+
+        estacao_esp, ano_esp = obter_temporada_atual()
+        assert app.painel_grade.obter_temporada_selecionada() == (estacao_esp.upper(), ano_esp)
+        assert gerar_opcoes_temporada(datetime.now().year) == [
+            f"Winter {ano_esp}", f"Spring {ano_esp}", f"Summer {ano_esp}", f"Fall {ano_esp}"
+        ]
+
+        # Validacao da persistencia imediata de caminho no GestorAcoesSidecarQt sem disparar migracao
+        modal_sidecar = ModalConfiguracoesQt(app, ctrl.get_current_settings(), controller=ctrl)
+        try:
+            modal_sidecar.entry_library.setText("Z:\\EdicaoPendenteNaoSalva")
+            assert modal_sidecar._gestor_sidecar is not None
+            modal_sidecar._gestor_sidecar._persistir_caminho("tradutor", "C:\\Novo\\TradutorLegendas.exe")
+            modal_sidecar._gestor_sidecar._persistir_caminho("mpchc", "C:\\Novo\\mpc-hc64.exe")
+            assert ctrl.get_current_settings().mpchc_exe_path == "C:\\Novo\\mpc-hc64.exe"
+            assert ctrl.get_current_settings().tradutor_exe_path == "C:\\Novo\\TradutorLegendas.exe"
+            assert ctrl.get_current_settings().library_dir == "Biblioteca"
+            assert modal_sidecar.entry_library.text() == "Z:\\EdicaoPendenteNaoSalva"
+        finally:
+            modal_sidecar.close()
+    finally:
+        app.close()
+        qapp_qt.processEvents()

@@ -7,7 +7,6 @@ import threading
 from types import MappingProxyType
 
 from PIL import Image
-import pytest
 
 from omnime import bootstrap
 from omnime.adapters.cover_cache_adapter import CoverCacheAdapter
@@ -24,7 +23,6 @@ from omnime.events import (
     para_evento_legado,
     para_evento_tipado,
 )
-from omnime.infra.paths import garantir_tcl_tk_windows
 from omnime.infra.season_cache_store import SeasonCacheStore
 from omnime.orquestrador import OrquestradorOmnime
 from tests.fakes import (
@@ -198,28 +196,25 @@ def test_controlador_ignora_submissao_se_pool_ja_encerrado(tmp_path) -> None:
     orq.encerrar()
 
 
-def test_interface_grafica_schedule_off_main_thread_nao_chama_tk_direto(shared_app_gui) -> None:
-    if shared_app_gui is None:
-        pytest.skip("CTk indisponivel neste ambiente.")
+def test_interface_grafica_qt_dispatch_off_main_thread(qapp_qt) -> None:
+    from omnime.ui.factory import criar_interface
 
+    view = criar_interface("pyside6")
     executado = threading.Event()
-    t = threading.Thread(target=lambda: shared_app_gui.schedule(1, executado.set))
-    t.start()
-    t.join(timeout=2.0)
+    try:
+        t = threading.Thread(target=lambda: view.schedule(1, executado.set))
+        t.start()
+        t.join(timeout=2.0)
 
-    while not shared_app_gui._fila_ui.empty():
-        cb = shared_app_gui._fila_ui.get_nowait()
-        cb()
-    shared_app_gui.update()
-    assert executado.wait(timeout=1.5)
+        import time
 
-
-def test_garantir_tcl_tk_windows_preserva_valores_existentes(monkeypatch) -> None:
-    monkeypatch.setenv("TCL_LIBRARY", "C:/custom/tcl")
-    monkeypatch.setenv("TK_LIBRARY", "C:/custom/tk")
-    garantir_tcl_tk_windows()
-    assert os.environ["TCL_LIBRARY"] == "C:/custom/tcl"
-    assert os.environ["TK_LIBRARY"] == "C:/custom/tk"
+        limite = time.monotonic() + 2.0
+        while not executado.is_set() and time.monotonic() < limite:
+            qapp_qt.processEvents()
+            time.sleep(0.01)
+        assert executado.is_set()
+    finally:
+        view.close()
 
 
 def test_season_cache_store_ignora_json_corrompido(tmp_path) -> None:

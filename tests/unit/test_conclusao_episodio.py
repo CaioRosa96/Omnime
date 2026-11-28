@@ -13,8 +13,8 @@ from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import PlayerSessionStatus, SearchProfile, TrackedEpisode
 from omnime.orquestrador import OrquestradorOmnime
 from omnime.repositories.sqlite_repository import RepositorioSqlite
-from omnime.ui.ctk.card_episodio import CardEpisodio
-from omnime.ui.ctk.modal_confirmacao_conclusao import ModalConfirmacaoConclusao
+from omnime.ui.pyside6.card_episodio import CardEpisodioQt
+from omnime.ui.pyside6.modal_confirmacao_conclusao import ModalConfirmacaoConclusaoQt
 
 _ENV_CHAVES_ISOLAMENTO = (
     "OMNIME_LIBRARY_DIR",
@@ -302,8 +302,8 @@ def test_player_checkin_85_auto_exclui_quando_preferencia_ativa(
     assert repo.obter_episodio("600:ep01").processed_file_path is None
 
 
-def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_path: Path, shared_tk_root) -> None:
-    """Regressao: estados do card apos check-in 85%, apos exclusao de video e ao desmarcar sem video."""
+def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_path: Path, qapp_qt) -> None:
+    """Regressao: estados do card Qt apos check-in 85%, apos exclusao de video e ao desmarcar sem video."""
     orq, repo, _ = _criar_orquestrador_isolado(tmp_path)
     repo.salvar_obra(700, "Anime UI", SearchProfile())
     repo.salvar_episodio(
@@ -325,31 +325,28 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
     assert ep_desmarcado.playback_position_ms == 0
     assert repo.obter_episodio("700:ep01").playback_position_ms == 0
 
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-    root = shared_tk_root
+    concluidos: list[EpisodeViewDTO] = []
 
+    # Caso 1: check-in 85% ocorrido com arquivo ainda em disco -> mostra Reassistir e Concluir e Limpar Video
+    dto_pos_85 = EpisodeViewDTO(
+        episode_id="700:ep02",
+        anilist_id=700,
+        episode_number=2.0,
+        title="Episodio 02",
+        airing_at_local_str="Seg 12:00",
+        status="ASSISTIDO",
+        playback_position_ms=1300000,
+        duration_ms=1420000,
+        is_watched=True,
+        processed_file_path=str(tmp_path / "Biblioteca" / "Ep02.mkv"),
+    )
+    card = CardEpisodioQt(None, dto_pos_85, on_open_conclusion_modal=concluidos.append)
+    card_reassistir = None
     try:
-        concluidos: list[EpisodeViewDTO] = []
-
-        # Caso 1: check-in 85% ocorrido com arquivo ainda em disco -> mostra Reassistir e Confirmar Conclusao
-        dto_pos_85 = EpisodeViewDTO(
-            episode_id="700:ep02",
-            anilist_id=700,
-            episode_number=2.0,
-            title="Episodio 02",
-            airing_at_local_str="Seg 12:00",
-            status="ASSISTIDO",
-            playback_position_ms=1300000,
-            duration_ms=1420000,
-            is_watched=True,
-            processed_file_path=str(tmp_path / "Biblioteca" / "Ep02.mkv"),
-        )
-        card = CardEpisodio(root, dto_pos_85, on_concluir=concluidos.append)
-        assert card.btn_primario.cget("text") == "Reassistir"
-        assert card.btn_primario.cget("state") == "normal"
-        assert card.btn_recomecar.cget("text") == "Concluir e Limpar Vídeo"
-        card.btn_recomecar.invoke()
+        assert card.btn_primario.text() == "Reassistir"
+        assert card.btn_primario.isEnabled() is True
+        assert card.btn_recomecar.text() == "Concluir e Limpar Vídeo"
+        card.btn_recomecar.click()
         assert len(concluidos) == 1 and concluidos[0].episode_id == "700:ep02"
 
         # Caso 2: video excluido -> botao primario desabilitado ("Vídeo Excluído")
@@ -364,8 +361,8 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
             processed_file_path=None,
         )
         card.atualizar_dados(dto_excluido)
-        assert card.btn_primario.cget("state") == "disabled"
-        assert card.btn_primario.cget("text") == "Vídeo Excluído"
+        assert card.btn_primario.isEnabled() is False
+        assert card.btn_primario.text() == "Vídeo Excluído"
 
         # Caso 3: episodio em retraducao (possui processed_file_path mas status TRADUZINDO) -> desabilitado
         dto_retrad = EpisodeViewDTO(
@@ -378,8 +375,8 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
             processed_file_path=str(tmp_path / "Biblioteca" / "Ep02.mkv"),
         )
         card.atualizar_dados(dto_retrad)
-        assert card.btn_primario.cget("state") == "disabled"
-        assert card.btn_primario.cget("text") == "Em Processamento..."
+        assert card.btn_primario.isEnabled() is False
+        assert card.btn_primario.text() == "Em Processamento..."
 
         # Caso 4: playback_position_ms > 0 com duration_ms == 0 -> exibe "Parou em MM:SS"
         dto_sem_dur = EpisodeViewDTO(
@@ -395,51 +392,46 @@ def test_card_episodio_estados_pos_exclusao_e_pos_checkin_85_e_desmarcar(tmp_pat
             processed_file_path=str(tmp_path / "Biblioteca" / "Ep02.mkv"),
         )
         card.atualizar_dados(dto_sem_dur)
-        assert card.lbl_progresso.cget("text") == "Parou em 08:35"
+        assert card.lbl_progresso.text() == "Parou em 08:35"
 
         # Caso 5: clicar em Reassistir aciona on_play com from_beginning=True
         plays_acionados: list[tuple[str, bool]] = []
-        card_reassistir = CardEpisodio(
-            root, dto_pos_85, on_play=lambda eid, fb: plays_acionados.append((eid, fb))
+        card_reassistir = CardEpisodioQt(
+            None, dto_pos_85, on_play=lambda eid, fb: plays_acionados.append((eid, fb))
         )
-        card_reassistir.btn_primario.invoke()
+        card_reassistir.btn_primario.click()
         assert plays_acionados == [("700:ep02", True)]
     finally:
-        for child in list(root.winfo_children()):
-            try:
-                child.destroy()
-            except Exception:
-                pass
+        card.close()
+        if card_reassistir is not None:
+            card_reassistir.close()
 
 
-def test_modal_confirmacao_conclusao_callbacks(shared_tk_root) -> None:
-    """Valida construcao e disparo dos checkboxes do modal de confirmacao."""
-    if shared_tk_root is None:
-        pytest.skip("Ambiente sem servidor grafico")
-    root = shared_tk_root
+def test_modal_confirmacao_conclusao_callbacks(qapp_qt) -> None:
+    """Valida construcao e disparo dos checkboxes do modal Qt de confirmacao."""
+    confirmados: list[tuple[bool, bool]] = []
 
+    def _callback(excluir: bool, sempre: bool) -> None:
+        confirmados.append((excluir, sempre))
+
+    modal = ModalConfirmacaoConclusaoQt(
+        None,
+        titulo_episodio="Ep. 04 - Episodio 04",
+        possui_arquivo_video=True,
+        sempre_excluir_padrao=False,
+        on_confirm=_callback,
+    )
+    modal2 = None
     try:
-        confirmados: list[tuple[bool, bool]] = []
-
-        def _callback(excluir: bool, sempre: bool) -> None:
-            confirmados.append((excluir, sempre))
-
-        modal = ModalConfirmacaoConclusao(
-            root,
-            titulo_episodio="Ep. 04 - Episodio 04",
-            possui_arquivo_video=True,
-            sempre_excluir_padrao=False,
-            on_confirm=_callback,
-        )
-        assert modal.chk_excluir_atual.get() == 1
-        assert modal.chk_sempre_excluir.get() == 0
+        assert modal.chk_excluir_atual.isChecked() is True
+        assert modal.chk_sempre_excluir.isChecked() is False
 
         modal._confirmar()
         assert confirmados == [(True, False)]
 
         confirmados.clear()
-        modal2 = ModalConfirmacaoConclusao(
-            root,
+        modal2 = ModalConfirmacaoConclusaoQt(
+            None,
             titulo_episodio="Ep. 05 - Sem Video",
             possui_arquivo_video=False,
             on_confirm=_callback,
@@ -447,11 +439,9 @@ def test_modal_confirmacao_conclusao_callbacks(shared_tk_root) -> None:
         modal2._confirmar()
         assert confirmados == [(False, False)]
     finally:
-        for child in list(root.winfo_children()):
-            try:
-                child.destroy()
-            except Exception:
-                pass
+        modal.close()
+        if modal2 is not None:
+            modal2.close()
 
 
 def test_player_reassistir_inicia_do_zero_e_ignora_filepath_de_outro_video(tmp_path: Path) -> None:
