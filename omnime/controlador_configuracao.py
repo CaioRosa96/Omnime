@@ -118,6 +118,25 @@ class ControladorConfiguracao:
         """Persiste o tema visual escolhido fora da camada de UI."""
         self._config_store.salvar_tema(tema)
 
+    def testar_conexao_qbittorrent(
+        self,
+        url: str,
+        usuario: str,
+        senha: str,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        """Testa conectividade WebUI do qBittorrent em background sem salvar ou logar senha."""
+        def _tarefa() -> None:
+            ok, msg = self._orquestrador.testar_conexao_qbittorrent(url, usuario, senha)
+            self._log_ui(
+                f"[INFO] Teste de conexao qBittorrent ({str(url or '').strip() or '--'}): "
+                f"{'OK' if ok else 'FALHA'}"
+            )
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(ok, msg))
+
+        self._executar_tarefa(_tarefa, "testar conexao qbittorrent")
+
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None
     ) -> None:

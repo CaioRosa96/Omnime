@@ -14,7 +14,7 @@ MAPA_DIA_INDICE: dict[str, int] = {
 }
 OPCOES_ORDENACAO_GRADE: tuple[tuple[str, str], ...] = (
     ("popularidade", "Popularidade"),
-    ("horario", "Horario"),
+    ("horario", "Horário"),
     ("alfabetica", "A-Z"),
 )
 

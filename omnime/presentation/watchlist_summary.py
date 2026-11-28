@@ -9,13 +9,17 @@ from .contracts import EpisodeViewDTO, TrackedAnimeDTO
 from .episode_card_presenter import ESTADOS_UI_EM_ANDAMENTO, formatar_numero_episodio
 
 OPCOES_ORDENACAO_WATCHLIST: tuple[tuple[str, str], ...] = (
-    ("padrao", "Padrao"),
+    ("padrao", "Padrão"),
     ("alfabetica", "A-Z"),
     ("recente", "Mais recente"),
-    ("espaco", "Maior espaco"),
+    ("espaco", "Maior espaço"),
 )
 
 _ESTADOS_COM_ARQUIVO_PRONTO = frozenset({"PRONTO", "PRONTO_PARA_ASSISTIR", "EM_ANDAMENTO"})
+_ROTULOS_MODO_CHIP: dict[str, str] = {
+    "PADRAO": "Padrão",
+    "ON_DEMAND": "Sob Demanda",
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +36,9 @@ class ResumoBlocoWatchlistVM:
     botao_continuar_texto: Optional[str] = None
     assistidos_com_video_count: int = 0
     botao_limpar_assistidos_texto: Optional[str] = None
+    assistidos_count: int = 0
+    progresso_assistidos_ratio: float = 0.0
+    tem_espaco_disco: bool = False
 
 
 def _eh_episodio_baixado(ep: EpisodeViewDTO) -> bool:
@@ -78,20 +85,30 @@ def calcular_resumo_bloco_watchlist(anime: TrackedAnimeDTO) -> ResumoBlocoWatchl
         btn_continuar_txt = f"Continuar {ep_label}"
     elif pronto is not None:
         ep_label = formatar_numero_episodio(pronto.episode_number)
-        texto_posicao = f"Proximo: {ep_label}"
+        texto_posicao = f"Próximo: {ep_label}"
         ep_continuar_id = pronto.episode_id
         btn_continuar_txt = f"Assistir {ep_label}"
     else:
         prox = next((ep for ep in eps if not ep.is_watched), None)
         if prox is not None:
-            texto_posicao = f"Proximo: {formatar_numero_episodio(prox.episode_number)}"
+            texto_posicao = f"Próximo: {formatar_numero_episodio(prox.episode_number)}"
         elif eps:
-            texto_posicao = "Concluido"
+            texto_posicao = "Concluído"
         else:
-            texto_posicao = "Sem episodios ativos"
+            texto_posicao = "Sem episódios ativos"
 
+    tem_espaco = int(anime.disk_usage_bytes) > 0
     texto_espaco = formatar_tamanho_bytes(anime.disk_usage_bytes)
-    texto_resumo = f"{texto_baixados}  |  {texto_posicao}  |  {texto_espaco}"
+    texto_resumo = (
+        f"{texto_baixados}  |  {texto_posicao}  |  {texto_espaco}"
+        if tem_espaco
+        else f"{texto_baixados}  |  {texto_posicao}"
+    )
+
+    assistidos = sum(
+        1 for ep in eps if ep.is_watched or str(ep.status).upper() == "ASSISTIDO"
+    )
+    progresso_ratio = min(1.0, float(assistidos) / float(total)) if total > 0 else 0.0
 
     assistidos_com_video = sum(
         1 for ep in eps if ep.is_watched and bool(ep.processed_file_path)
@@ -114,7 +131,53 @@ def calcular_resumo_bloco_watchlist(anime: TrackedAnimeDTO) -> ResumoBlocoWatchl
         botao_continuar_texto=btn_continuar_txt,
         assistidos_com_video_count=assistidos_com_video,
         botao_limpar_assistidos_texto=btn_limpar,
+        assistidos_count=assistidos,
+        progresso_assistidos_ratio=progresso_ratio,
+        tem_espaco_disco=tem_espaco,
     )
+
+
+def formatar_chips_perfil_watchlist(
+    anime: TrackedAnimeDTO,
+    total_filtrados: int,
+    incluir_espaco: bool = False,
+) -> tuple[tuple[str, str], ...]:
+    """Gera lista enxuta de chips (texto, variante_qss) omitindo valores padrao."""
+    p = anime.profile
+    chips: list[tuple[str, str]] = []
+
+    modo_up = str(p.modo_download or "PADRAO").upper()
+    if modo_up == "FAIXA":
+        fim_txt = str(p.faixa_fim) if p.faixa_fim is not None else "fim"
+        chips.append((f"Faixa {p.faixa_inicio}–{fim_txt}", "chip_destaque"))
+    else:
+        chips.append((_ROTULOS_MODO_CHIP.get(modo_up, modo_up.title()), "chip_destaque"))
+
+    if p.resolution:
+        chips.append((p.resolution, "chip"))
+    if p.codec and p.codec.strip().lower() != "qualquer":
+        chips.append((p.codec, "chip"))
+    if int(p.start_from_episode) > 1:
+        chips.append((f"A partir do Ep. {p.start_from_episode}", "chip"))
+    if total_filtrados > 0:
+        chips.append((f"{total_filtrados} ep.", "chip"))
+    if incluir_espaco and int(anime.disk_usage_bytes) > 0:
+        chips.append((formatar_tamanho_bytes(anime.disk_usage_bytes), "chip"))
+    return tuple(chips)
+
+
+def formatar_tooltip_perfil(anime: TrackedAnimeDTO) -> str:
+    """Consolida detalhes secundarios do perfil (grupos, legenda e aliases) em tooltip."""
+    p = anime.profile
+    grupos = ", ".join(p.preferred_groups) if p.preferred_groups else "Automático (todos)"
+    linhas = [
+        f"Grupos preferidos: {grupos}",
+        f"Legenda alvo: {p.target_subtitle_lang}",
+        f"Recaps (.5): {p.recap_policy}",
+    ]
+    if p.custom_aliases:
+        linhas.append(f"Títulos alternativos: {', '.join(p.custom_aliases)}")
+    return "\n".join(linhas)
 
 
 def _chave_atividade_recente(anime: TrackedAnimeDTO) -> str:

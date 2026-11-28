@@ -15,10 +15,10 @@ class TemaInfo:
 
 
 TEMAS_SUPORTADOS: tuple[TemaInfo, ...] = (
-    TemaInfo("escuro", "Escuro (Ardosia)", "Fundo grafite escuro para uso prolongado"),
+    TemaInfo("escuro", "Escuro (Ardósia)", "Fundo grafite escuro para uso prolongado"),
     TemaInfo("claro", "Clean (Claro)", "Interface clara de alto brilho diurno"),
-    TemaInfo("alto_contraste", "Alto Contraste", "Contraste maximo preto, ciano e amarelo"),
-    TemaInfo("ms_dos", "MS-DOS Retro", "Terminal classico fosforo verde monoespacado"),
+    TemaInfo("alto_contraste", "Alto Contraste", "Contraste máximo preto, ciano e amarelo"),
+    TemaInfo("ms_dos", "MS-DOS Retrô", "Terminal clássico fósforo verde monoespaçado"),
 )
 
 
@@ -47,7 +47,7 @@ def _badges(
 
 TEMAS: dict[str, dict[str, str | int]] = {
     "escuro": {
-        "nome": "Escuro (Ardosia)", "ctk_mode": "Dark",
+        "nome": "Escuro (Ardósia)", "ctk_mode": "Dark",
         "bg_janela": "#111218", "bg_sidebar": "#1a1b26", "bg_card": "#242636",
         "bg_card_hover": "#2e3146", "borda_card": "#383a52", "borda_largura": 1,
         "raio_card": 2, "fonte_ui": "Segoe UI",
@@ -107,7 +107,7 @@ TEMAS: dict[str, dict[str, str | int]] = {
         ),
     },
     "ms_dos": {
-        "nome": "MS-DOS Retro", "ctk_mode": "Dark",
+        "nome": "MS-DOS Retrô", "ctk_mode": "Dark",
         "bg_janela": "#000000", "bg_sidebar": "#020a02", "bg_card": "#041204",
         "bg_card_hover": "#0a2a0a", "borda_card": "#1c7a1c", "borda_largura": 2,
         "raio_card": 0, "fonte_ui": "Consolas",

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import re
 from typing import Mapping, Optional
 
 from ..domain.formatadores import LIMIAR_ASSISTIDO_RATIO
@@ -14,6 +15,10 @@ ESTADOS_UI_PROCESSAMENTO = frozenset({"BAIXANDO", "TRADUZINDO", "TRADUZINDO_LEGE
 ESTADOS_UI_AGUARDANDO = frozenset({"AGUARDANDO", "AGUARDANDO_EXIBICAO"})
 ESTADOS_UI_ASSISTIDO = frozenset({"ASSISTIDO"})
 ESTADOS_UI_REPRODUCAO = frozenset({"PRONTO", "PRONTO_PARA_ASSISTIR", "EM_ANDAMENTO", "ASSISTIDO"})
+_RE_TITULO_GENERICO = re.compile(
+    r"^(?:epis[oó]dio|episode|ep\.?)\s*0*\d+(?:\.\d+)?$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +57,7 @@ class EpisodeCardVM:
     btn_pt_habilitado: bool
     btn_pt_estilo: str
     btn_pt_acao: str
+    mostrar_barra_progresso: bool = True
 
 
 def formatar_tempo_ms(ms: int) -> str:
@@ -63,6 +69,15 @@ def formatar_tempo_ms(ms: int) -> str:
 def formatar_numero_episodio(numero: float) -> str:
     """Formata o numero do episodio suportando inteiros e recaps (.5)."""
     return f"Ep. {int(numero):02d}" if float(numero).is_integer() else f"Ep. {numero:g}"
+
+
+def formatar_titulo_episodio_card(numero: float, titulo: str) -> str:
+    """Evita redundancia 'Ep. 08 - Episodio 08' mantendo titulos reais quando existirem."""
+    titulo_limpo = str(titulo or "").strip()
+    num_str = f"{int(numero):02d}" if float(numero).is_integer() else f"{numero:g}"
+    if not titulo_limpo or _RE_TITULO_GENERICO.match(titulo_limpo):
+        return f"Episódio {num_str}"
+    return f"{formatar_numero_episodio(numero)} — {titulo_limpo}"
 
 
 def obter_rotulo_botao_reproducao(dto: EpisodeViewDTO) -> str:
@@ -102,28 +117,27 @@ def formatar_metadados_dev_episodio(dto: EpisodeViewDTO) -> str:
 
 def _calcular_progresso_visual(
     dto: EpisodeViewDTO, status_up: str, paleta: Mapping[str, str | int]
-) -> tuple[float, str, str]:
+) -> tuple[float, str, str, bool]:
     cor_azul = str(paleta["destaque_azul"])
     cor_verde = str(paleta["destaque_verde"])
     if status_up == "BAIXANDO":
         pct = int(round(dto.download_progress * 100))
         rotulo = f"Baixando pacote (Batch) {pct}%" if dto.em_batch else f"Baixando {pct}%"
-        return min(1.0, max(0.0, dto.download_progress)), rotulo, cor_azul
+        return min(1.0, max(0.0, dto.download_progress)), rotulo, cor_azul, True
     if status_up in ESTADOS_UI_PROCESSAMENTO:
-        return 0.0, status_up.replace("_", " ").title(), cor_azul
-    if status_up in ESTADOS_UI_REPRODUCAO or dto.duration_ms > 0 or dto.playback_position_ms > 0:
-        if dto.duration_ms > 0 and (dto.playback_position_ms > 0 or dto.is_watched):
+        rotulo = "Traduzindo legenda..." if "TRADUZ" in status_up else status_up.replace("_", " ").title()
+        return 0.0, rotulo, cor_azul, True
+    if status_up in ("BUSCANDO", "NA_JANELA_DE_BUSCA"):
+        return 0.0, "Buscando release...", cor_azul, True
+    if dto.playback_position_ms > 0 and (not dto.is_watched or dto.duration_ms > 0):
+        if dto.duration_ms > 0:
             pct = int(round(dto.playback_ratio * 100))
             pos_str = formatar_tempo_ms(dto.playback_position_ms)
             dur_str = formatar_tempo_ms(dto.duration_ms)
             val = 1.0 if dto.is_watched and dto.playback_ratio >= LIMIAR_ASSISTIDO_RATIO else dto.playback_ratio
-            return val, f"Parou em {pos_str} / {dur_str} ({pct}%)", cor_verde
-        if dto.playback_position_ms > 0 and not dto.is_watched:
-            return 0.0, f"Parou em {formatar_tempo_ms(dto.playback_position_ms)}", cor_verde
-        if dto.is_watched:
-            return 1.0, "Concluido", cor_verde
-        return 0.0, "Pronto para reproducao", cor_verde
-    return 0.0, status_up.replace("_", " ").title(), cor_azul
+            return val, f"Parou em {pos_str} / {dur_str} ({pct}%)", cor_verde, True
+        return 0.0, f"Parou em {formatar_tempo_ms(dto.playback_position_ms)}", cor_verde, True
+    return 0.0, "", (cor_verde if status_up in ESTADOS_UI_REPRODUCAO else cor_azul), False
 
 
 def _calcular_estado_pt(
@@ -164,7 +178,7 @@ def apresentar_card_episodio(
     cores = paleta if paleta is not None else TEMAS["escuro"]
     status_up = str(dto.status).upper()
     badge_bg, badge_txt = obter_cores_badge(status_up, cores)
-    prog_val, prog_txt, prog_cor = _calcular_progresso_visual(dto, status_up, cores)
+    prog_val, prog_txt, prog_cor, mostrar_barra = _calcular_progresso_visual(dto, status_up, cores)
 
     em_pipeline = status_up in ESTADOS_UI_PROCESSAMENTO
     tem_video_ou_pronto = not em_pipeline and (
@@ -173,7 +187,7 @@ def apresentar_card_episodio(
 
     if dto.em_substituicao:
         controles_hab = False
-        prim_txt, prim_hab, prim_est, prim_acao = "Substituindo versao...", False, "desabilitado", "nenhuma"
+        prim_txt, prim_hab, prim_est, prim_acao = "Substituindo versão...", False, "desabilitado", "nenhuma"
         mostrar_rec, rec_txt, rec_acao = False, "", "nenhuma"
         mostrar_retrad = False
     else:
@@ -183,7 +197,7 @@ def apresentar_card_episodio(
         elif tem_video_ou_pronto:
             prim_txt, prim_hab, prim_est, prim_acao = obter_rotulo_botao_reproducao(dto), True, "primario", "play"
         elif dto.is_watched or status_up == "ASSISTIDO":
-            prim_txt, prim_hab, prim_est, prim_acao = "Video Excluido", False, "desabilitado", "nenhuma"
+            prim_txt, prim_hab, prim_est, prim_acao = "Vídeo Excluído", False, "desabilitado", "nenhuma"
         elif status_up in ESTADOS_UI_AGUARDANDO:
             if modo_dev:
                 prim_txt, prim_hab, prim_est, prim_acao = "Forçar Busca (Dev)", True, "ambar", "busca_forcada"
@@ -195,9 +209,9 @@ def apresentar_card_episodio(
         precisa_recomecar = dto.playback_position_ms > 0 and not dto.is_watched and tem_video_ou_pronto
         precisa_concluir = dto.is_watched and bool(dto.processed_file_path)
         mostrar_rec, rec_txt, rec_acao = (
-            (True, "Recomecar do 00:00", "recomecar")
+            (True, "Recomeçar do 00:00", "recomecar")
             if precisa_recomecar
-            else ((True, "Confirmar Conclusao", "concluir") if precisa_concluir else (False, "", "nenhuma"))
+            else ((True, "Concluir e Limpar Vídeo", "concluir") if precisa_concluir else (False, "", "nenhuma"))
         )
         esta_assistido = bool(dto.is_watched or status_up in ESTADOS_UI_ASSISTIDO)
         mostrar_retrad = not em_pipeline and (
@@ -206,18 +220,14 @@ def apresentar_card_episodio(
 
     esta_assistido_final = bool(dto.is_watched or status_up in ESTADOS_UI_ASSISTIDO)
     erro_limpo = None if esta_assistido_final else formatar_mensagem_erro_ui(dto.error_message)
-    watched_txt = (
-        "Desmarcar"
-        if dto.is_watched
-        else ("Confirmar Conclusao" if tem_video_ou_pronto else "Marcar Assistido")
-    )
+    watched_txt = "Desmarcar" if dto.is_watched else "Marcar como Assistido"
     tem_erro = status_up in ("ERRO", "ATRASADO_OU_ERRO") or dto.retry_count > 0 or bool(dto.error_message)
     dev_meta = formatar_metadados_dev_episodio(dto) if modo_dev else None
     pt_info = _calcular_estado_pt(dto, cores, estado_busca_pt, texto_vermelho_pt)
 
     return EpisodeCardVM(
         episode_id=dto.episode_id,
-        titulo_formatado=f"{formatar_numero_episodio(dto.episode_number)} - {dto.title}",
+        titulo_formatado=formatar_titulo_episodio_card(dto.episode_number, dto.title),
         airing_label=dto.airing_at_local_str,
         status_texto=status_up,
         badge_bg=badge_bg,
@@ -248,4 +258,5 @@ def apresentar_card_episodio(
         btn_pt_habilitado=pt_info[6],
         btn_pt_estilo=pt_info[7],
         btn_pt_acao=pt_info[8],
+        mostrar_barra_progresso=mostrar_barra,
     )

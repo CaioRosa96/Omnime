@@ -626,6 +626,31 @@ class OrquestradorOmnime:
             "active_player_episode_id": self.player_mgr.active_player_episode_id,
         }
 
+    def testar_conexao_qbittorrent(
+        self, url: str, usuario: str, senha: str
+    ) -> tuple[bool, str]:
+        """Testa conectividade WebUI do qBittorrent em memoria sem persistir ou logar senha."""
+        url_limpa = str(url or "").strip()
+        if not url_limpa:
+            return False, "Informe a URL do qBittorrent WebUI."
+        cfg_base = self._config_store.carregar()
+        cfg_teste = replace(
+            cfg_base,
+            qb_url=url_limpa,
+            qb_username=str(usuario or "").strip(),
+            qb_password=str(senha or ""),
+        )
+        try:
+            downloader = self._adapter_factory.criar_downloader(cfg_teste)
+            if downloader.esta_online():
+                return True, "Conexão estabelecida com sucesso!"
+        except Exception:
+            pass
+        return (
+            False,
+            "Não foi possível conectar. Verifique URL, usuário, senha e se a WebUI está ativa.",
+        )
+
     def limpar_cache_temporada_e_capas(self) -> dict[str, int]:
         """Limpa os caches de temporada, capas e sinopses armazenados em disco."""
         resumo = dict(self.catalogo.limpar_cache_disco())

@@ -42,6 +42,7 @@ from .mapeadores_ui import (
 from .orquestrador import OrquestradorOmnime
 from .ports.config_store_port import ConfigStorePort
 from .ports.system_launcher_port import SystemLauncherPort
+from .presentation.cycle_status_formatter import formatar_status_ciclo_ui
 
 
 class ControladorApp:
@@ -197,7 +198,10 @@ class ControladorApp:
                 )
             )
         elif isinstance(evento, CicloConcluido):
-            msg = f"Ciclo: {evento.resumo.get('buscados', 0)} busca(s), {evento.resumo.get('processados', 0)} proc."
+            msg = formatar_status_ciclo_ui(
+                int(evento.resumo.get("buscados", 0) or 0),
+                int(evento.resumo.get("processados", 0) or 0),
+            )
             app_logger.info("[CORE] %s", msg)
             self._view.update_progress(1, 1, msg)
 
@@ -368,6 +372,17 @@ class ControladorApp:
 
     def salvar_tema(self, tema: str) -> None:
         self._controlador_config.salvar_tema(tema)
+
+    def testar_conexao_qbittorrent(
+        self,
+        url: str,
+        usuario: str,
+        senha: str,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        self._controlador_config.testar_conexao_qbittorrent(
+            url, usuario, senha, ao_concluir=ao_concluir
+        )
 
     def registrar_caminho_ferramenta(
         self, tipo: str, caminho: str, python_path: Optional[str] = None

@@ -238,6 +238,23 @@ class MockControladorApp:
             )
         )
 
+    def testar_conexao_qbittorrent(
+        self,
+        url: str,
+        usuario: str,
+        senha: str,
+        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+    ) -> None:
+        _ = (usuario, senha)
+        ok = bool(str(url or "").strip())
+        msg = (
+            "Conexão simulada estabelecida com sucesso!"
+            if ok
+            else "Informe a URL do qBittorrent WebUI."
+        )
+        if callable(ao_concluir):
+            self._view.dispatch(lambda: ao_concluir(ok, msg))
+
     def detectar_ferramenta(
         self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
     ) -> None:

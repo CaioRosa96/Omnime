@@ -11,15 +11,15 @@ from .theme_tokens import TEMAS
 ABAS_NAVEGACAO: tuple[tuple[str, str], ...] = (
     ("grade", "Grade Semanal"),
     ("watchlist", "Minha Watchlist"),
-    ("em_andamento", "Prontos / Continuar"),
-    ("downloads", "Downloads Ativos"),
+    ("em_andamento", "Prontos para Assistir"),
+    ("downloads", "Downloads em Andamento"),
 )
 
 SERVICOS_UI: tuple[tuple[str, str], ...] = (
-    ("qb", "qBittorrent WebUI"),
-    ("tdl", "TradutorLegendas26"),
-    ("mpchc", "Player MPC-HC"),
-    ("scheduler", "Scheduler"),
+    ("qb", "qBittorrent"),
+    ("tdl", "Tradutor de Legendas"),
+    ("mpchc", "Player (MPC-HC)"),
+    ("scheduler", "Busca Automática"),
 )
 
 
@@ -48,6 +48,7 @@ class SidebarStatusVM:
     badges: dict[str, tuple[str, str]]
     botao_scheduler_texto: str
     scheduler_ativo: bool
+    algum_servico_indisponivel: bool = False
 
 
 def calcular_contadores_sidebar(
@@ -86,13 +87,17 @@ def apresentar_status_sidebar(
     ambar = str(cores["destaque_ambar"])
 
     badges = {
-        "qb": ("[OK]", verde) if status.qbittorrent_online else ("[OFF]", vermelho),
-        "tdl": ("[OK]", verde) if status.tradutor_disponivel else ("[OFF]", vermelho),
-        "mpchc": ("[OK]", verde) if status.mpchc_disponivel else ("[OFF]", vermelho),
-        "scheduler": ("[ATIVO]", verde) if status.scheduler_ativo else ("[PAUSADO]", ambar),
+        "qb": ("● Conectado", verde) if status.qbittorrent_online else ("● Offline", vermelho),
+        "tdl": ("● Pronto", verde) if status.tradutor_disponivel else ("● Ausente", vermelho),
+        "mpchc": ("● Pronto", verde) if status.mpchc_disponivel else ("● Ausente", vermelho),
+        "scheduler": ("● Ativa", verde) if status.scheduler_ativo else ("● Pausada", ambar),
     }
+    indisponivel = not (
+        status.qbittorrent_online and status.tradutor_disponivel and status.mpchc_disponivel
+    )
     return SidebarStatusVM(
         badges=badges,
-        botao_scheduler_texto="Pausar Scheduler" if status.scheduler_ativo else "Retomar Scheduler",
+        botao_scheduler_texto="Pausar Automação" if status.scheduler_ativo else "Retomar Automação",
         scheduler_ativo=bool(status.scheduler_ativo),
+        algum_servico_indisponivel=indisponivel,
     )

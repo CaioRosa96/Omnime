@@ -15,9 +15,52 @@ from .watchlist_summary import ordenar_animes_watchlist
 
 TITULOS_MODO_WATCHLIST: dict[str, str] = {
     "todos": "Minha Watchlist",
-    "em_andamento": "Prontos / Em Andamento",
-    "downloads": "Downloads e Pipeline Ativo",
+    "em_andamento": "Prontos para Assistir",
+    "downloads": "Downloads em Andamento",
 }
+
+
+@dataclass(frozen=True, slots=True)
+class EstadoVazioWatchlistVM:
+    """Mensagem e acao contextual para abas sem blocos visiveis na Watchlist."""
+
+    titulo: str
+    descricao: str
+    acao_texto: Optional[str] = None
+
+
+def obter_estado_vazio_watchlist(
+    modo: str, tem_busca: bool, total_animes: int
+) -> EstadoVazioWatchlistVM:
+    """Define texto orientativo e CTA opcional para o estado vazio da Watchlist."""
+    if tem_busca:
+        return EstadoVazioWatchlistVM(
+            titulo="Nenhum resultado para a busca",
+            descricao="Tente outro título ou limpe o campo de filtro para ver todos os itens.",
+        )
+    if modo == "em_andamento":
+        return EstadoVazioWatchlistVM(
+            titulo="Nenhum episódio pronto para assistir",
+            descricao=(
+                "Assim que novos episódios forem baixados e preparados, "
+                "eles aparecerão automaticamente aqui."
+            ),
+        )
+    if modo == "downloads":
+        return EstadoVazioWatchlistVM(
+            titulo="Nenhum download em andamento",
+            descricao="Não há buscas, downloads ou traduções em execução neste momento.",
+        )
+    if total_animes == 0:
+        return EstadoVazioWatchlistVM(
+            titulo="Sua Watchlist está vazia",
+            descricao="Escolha seus animes favoritos na Grade Semanal para começar a acompanhar automaticamente.",
+            acao_texto="Explorar Grade da Temporada",
+        )
+    return EstadoVazioWatchlistVM(
+        titulo="Nenhum anime encontrado nesta visão",
+        descricao="Ajuste os filtros ou acompanhe novos títulos pela Grade Semanal.",
+    )
 
 
 @dataclass(frozen=True, slots=True)
