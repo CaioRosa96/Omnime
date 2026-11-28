@@ -8,7 +8,6 @@ import subprocess
 from typing import Optional
 
 DIRETORIO_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BACKENDS_BUILD = ("ctk", "pyside6")
 MODULOS_QT_OCIOSOS: tuple[str, ...] = (
     "PySide6.Qt3DAnimation",
     "PySide6.Qt3DCore",
@@ -49,15 +48,11 @@ def obter_pyinstaller_exec(diretorio_raiz: Optional[str] = None) -> str:
 def montar_comando_pyinstaller(
     modo_onefile: bool = False,
     diretorio_raiz: Optional[str] = None,
-    ui_backend: str = "pyside6",
 ) -> list[str]:
     """Monta o comando de execucao do PyInstaller sem --add-binary (Mera Agregacao GPL/LGPL)."""
-    backend = str(ui_backend or "ctk").strip().lower()
-    if backend not in BACKENDS_BUILD:
-        raise ValueError(f"Backend UI desconhecido para build: {ui_backend!r}")
-    if backend == "pyside6" and modo_onefile:
+    if modo_onefile:
         raise ValueError(
-            "Violacao de conformidade LGPLv3: backend 'pyside6' exige distribuicao --onedir "
+            "Violacao de conformidade LGPLv3: PySide6 exige distribuicao --onedir "
             "para preservar ligacao dinamica das DLLs Qt."
         )
 
@@ -65,12 +60,11 @@ def montar_comando_pyinstaller(
     pyinstaller = obter_pyinstaller_exec(raiz)
     script_alvo = os.path.join(raiz, "Omnime.py")
     env_example = os.path.join(raiz, ".env.example")
-    modo_flag = "--onefile" if modo_onefile else "--onedir"
 
     cmd = [
         pyinstaller,
         "--noconfirm",
-        modo_flag,
+        "--onedir",
         "--windowed",
         "--name",
         "Omnime",
@@ -81,11 +75,8 @@ def montar_comando_pyinstaller(
         "--specpath",
         os.path.join(raiz, "packaging"),
     ]
-    if backend == "ctk":
-        cmd.extend(["--collect-data", "customtkinter"])
-    else:
-        for modulo in MODULOS_QT_OCIOSOS:
-            cmd.extend(["--exclude-module", modulo])
+    for modulo in MODULOS_QT_OCIOSOS:
+        cmd.extend(["--exclude-module", modulo])
 
     if os.path.isfile(env_example):
         cmd.extend(["--add-data", f"{env_example};."])
@@ -104,10 +95,8 @@ def montar_distribuicao_sidecar(
     diretorio_base: str,
     modo_onefile: bool = False,
     incluir_preferencias: bool = False,
-    ui_backend: str = "pyside6",
 ) -> str:
     """Monta a estrutura de pastas sidecar da distribuicao em dist/ com a pasta bin/ e LEIA-ME."""
-    _ = ui_backend
     pasta_dist = (
         os.path.join(diretorio_base, "dist", "Omnime")
         if not modo_onefile
@@ -165,22 +154,20 @@ def desproteger_arquivos_dist(pasta_dist: str) -> None:
 def compilar_executavel(
     modo_onefile: bool = False,
     incluir_preferencias: bool = False,
-    ui_backend: str = "pyside6",
 ) -> None:
     """Executa o empacotamento completo do Omnime gerando pasta dist com estrutura Sidecar."""
     desproteger_arquivos_dist(os.path.join(DIRETORIO_RAIZ, "dist"))
-    cmd = montar_comando_pyinstaller(modo_onefile=modo_onefile, ui_backend=ui_backend)
+    cmd = montar_comando_pyinstaller(modo_onefile=modo_onefile)
     validar_comando_sem_binarios_terceiros(cmd)
 
     modo_desc = "--onefile" if modo_onefile else "--onedir"
-    print(f"[BUILD] Empacotando Omnime ({modo_desc}, --windowed, ui={ui_backend})...")
+    print(f"[BUILD] Empacotando Omnime ({modo_desc}, --windowed, PySide6)...")
     subprocess.run(cmd, cwd=DIRETORIO_RAIZ, check=True)
 
     pasta_final = montar_distribuicao_sidecar(
         DIRETORIO_RAIZ,
         modo_onefile=modo_onefile,
         incluir_preferencias=incluir_preferencias,
-        ui_backend=ui_backend,
     )
     print(f"[BUILD] Distribuicao Sidecar concluida com sucesso em: {pasta_final}")
 
@@ -191,24 +178,17 @@ def main() -> None:
     parser.add_argument(
         "--onefile",
         action="store_true",
-        help="Gera um unico executavel portatil em vez da distribuicao padrao onedir.",
+        help="Rejeitado por conformidade LGPLv3 (PySide6 exige --onedir).",
     )
     parser.add_argument(
         "--incluir-preferencias",
         action="store_true",
         help="Inclui preferencias.json existente na pasta de distribuicao (nunca copia .env).",
     )
-    parser.add_argument(
-        "--ui",
-        choices=BACKENDS_BUILD,
-        default="pyside6",
-        help="Backend de interface alvo do pacote (ctk ou pyside6).",
-    )
     args = parser.parse_args()
     compilar_executavel(
         modo_onefile=args.onefile,
         incluir_preferencias=args.incluir_preferencias,
-        ui_backend=args.ui,
     )
 
 

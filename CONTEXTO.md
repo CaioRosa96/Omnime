@@ -2,7 +2,7 @@
 
 Documento de memoria tecnica do projeto **Omnime**. Consolida o escopo, as decisoes arquiteturais fechadas, os contratos de integracao e os riscos mapeados. Este arquivo e a fonte de verdade para desenvolvedores e agentes de IA e deve ser atualizado conforme as decisoes forem confirmadas.
 
-Status: **Arquitetura Hexagonal, Presentation Zero-GUI e Interface Nativa PySide6 (Qt 6) Consolidados (com fallback legado CustomTkinter via `--ui ctk`)** .
+Status: **Arquitetura Hexagonal, Presentation Zero-GUI e Interface Nativa PySide6 (Qt 6) Consolidados** .
 
 ---
 
@@ -112,11 +112,11 @@ Releases de anime frequentemente divergem do padrao ocidental `Nome.S01E01` e al
 
 ## 5. Arquitetura (Apresentacao Zero-GUI + Portas, Adaptadores e Dominio por Composicao)
 
-O aplicativo combina uma camada de apresentacao desacoplada de toolkit (`omnime/presentation/` + `ControladorApp` + backends plugaveis via `omnime/ui/factory.py` com `--ui {pyside6,ctk}`, com implementacao padrao em `omnime/ui/pyside6/` e legado em `omnime/ui/ctk/`) com **Arquitetura Hexagonal (Portas e Adaptadores)** e **Value Objects imutaveis** (`@dataclass(frozen=True, slots=True)`) no nucleo.
+O aplicativo combina uma camada de apresentacao desacoplada de toolkit (`omnime/presentation/` + `ControladorApp` + fachada `omnime/ui/factory.py` com implementacao nativa exclusiva em `omnime/ui/pyside6/`) com **Arquitetura Hexagonal (Portas e Adaptadores)** e **Value Objects imutaveis** (`@dataclass(frozen=True, slots=True)`) no nucleo.
 
 ```
 +-------------------------------------------------------------------+
-|  View (Backend Plugavel): omnime/ui/pyside6/app.py (ou ui/ctk/)   |
+|  View (Qt 6): omnime/ui/pyside6/app.py                            |
 |  Humble Views PySide6 (Qt 6) + Pillow - Zero logica/I/O           |
 +---------------------------------+---------------------------------+
                                   | DTOs + InterfaceGraficaPort.dispatch
@@ -182,10 +182,10 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
 ## 7. Decisoes Fechadas para o MVP
 
 1. **Aplicacao Desktop Standalone (Sem Servidor Web / Sem Tela Preta em Producao):**
-   - **Linguagem e UI:** Python 3.11+ com camada de apresentacao Zero-GUI (`omnime/presentation/`), backend padrao nativo **PySide6 (Qt 6)** em `omnime/ui/pyside6/` e fallback legado CustomTkinter em `omnime/ui/ctk/`, selecionaveis via `omnime/ui/factory.py` (`--ui pyside6` ou `--ui ctk`) e empacotamento `PyInstaller --windowed` (`packaging/build.py` em modo `--onedir` + `LICENSES/` para LGPLv3 no PySide6, junto a `iniciar.bat`).
-   - **Ambiente de Desenvolvimento vs. Usuario Final:** Durante o desenvolvimento (`iniciar.bat` / terminal), o console permanece visivel para diagnostico completo junto a gaveta retratil de logs no `FooterView`. Na distribuicao final (`--windowed`), o aplicativo abre diretamente a janela grafica sem nenhuma tela preta de terminal, com geometria inicial adaptada a resolucao e escala DPI (`calcular_geometria_janela_principal` em `omnime/presentation/geometria.py`) para preservar o rodape visivel acima da barra de tarefas.
-   - **Modo Desenvolvedor (`OMNIME_DEV_MODE`):** Desativado por padrao e alternavel ao vivo em `Config -> Geral` (com aba `Integrações` rolavel e rodape contextual). Quando ativo, libera no `FooterView` o console com seletor `INFO`/`DEBUG` e `Limpar Console`, `Pasta de Logs`, `Ferramentas Dev` (`ModalFerramentasDev` com atalhos para banco/cache, limpeza de cache de temporada/capas com confirmacao inline e diagnostico sem credenciais), metadados tecnicos nos cards e as acoes `Resetar Erro` e `Forçar Busca (Dev)` restritas a esse modo.
-   - **Estrategia de Performance Visual no CustomTkinter:** Divisao da Grade Semanal em abas por dia da semana (`Seg` a `Dom` + `Todos` + `Minha Watchlist`), com diff in-place, pool de reciclagem de cards (`36` instancias) e paginacao de `24` itens com botao **Carregar mais**. Capas em `cache_capas/` sao baixadas com `requests.Session` thread-local (HTTP Keep-Alive, `4` workers, gravacao atomica `.tmp` via `CoverCacheAdapter` e deduplicacao em voo) e decodificadas/redimensionadas em background pelo `CarregadorCapas` (`ThreadPoolExecutor` + ajuste DPI + cache LRU de `250` entradas). A busca usa debounce de `200ms`, a fila de UI usa backoff adaptativo (`20ms` ativo / `120ms` ocioso, com orcamento de `12` callbacks e `8ms` por tick), o `FooterView` limita o console a `400` linhas, o `QBittorrentAdapter` consulta torrents ativos em lote (`obter_status_torrents_em_lote`) e a watchlist carrega episodios em consulta unica (`listar_episodios_agrupados`).
+   - **Linguagem e UI:** Python 3.11+ com camada de apresentacao Zero-GUI (`omnime/presentation/`) e interface nativa **PySide6 (Qt 6)** em `omnime/ui/pyside6/` instanciada via `omnime/ui/factory.py`, com empacotamento `PyInstaller --windowed` (`packaging/build.py` em modo `--onedir` + `LICENSES/` para LGPLv3 no PySide6, junto a `iniciar.bat`).
+   - **Ambiente de Desenvolvimento vs. Usuario Final:** Durante o desenvolvimento (`iniciar.bat` / terminal), o console permanece visivel para diagnostico completo junto a gaveta retratil de logs no `FooterQt`. Na distribuicao final (`--windowed`), o aplicativo abre diretamente a janela grafica sem nenhuma tela preta de terminal, com geometria inicial adaptada a resolucao e escala DPI (`calcular_geometria_janela_principal` em `omnime/presentation/geometria.py`) para preservar o rodape visivel acima da barra de tarefas.
+   - **Modo Desenvolvedor (`OMNIME_DEV_MODE`):** Desativado por padrao e alternavel ao vivo em `Config -> Geral` (com aba `Integrações` rolavel e rodape contextual). Quando ativo, libera no `FooterQt` o console com seletor `INFO`/`DEBUG` e `Limpar Console`, `Pasta de Logs`, `Ferramentas Dev` (`ModalFerramentasDevQt` com atalhos para banco/cache, limpeza de cache de temporada/capas com confirmacao inline e diagnostico sem credenciais), metadados tecnicos nos cards e as acoes `Resetar Erro` e `Forçar Busca (Dev)` restritas a esse modo.
+   - **Estrategia de Performance Visual no PySide6:** Divisao da Grade Semanal em abas por dia da semana (`Seg` a `Dom` + `Todos` + `Minha Watchlist`), com diff in-place, cache de cards por ID e paginacao de `24` itens com botao **Carregar mais**. Capas em `cache_capas/` sao baixadas com `requests.Session` thread-local (HTTP Keep-Alive, `4` workers, gravacao atomica `.tmp` via `CoverCacheAdapter` e deduplicacao em voo) e decodificadas/redimensionadas em background pelo `CarregadorCapas` / `CarregadorCapasQt` (`ThreadPoolExecutor` + ajuste DPI + cache LRU de `250` entradas). A busca usa debounce de `200ms`/`500ms`, a ponte Qt (`_PonteSinaisQt`) despacha callbacks cross-thread sem polling, o `FooterQt` limita o console a `400` linhas, o `QBittorrentAdapter` consulta torrents ativos em lote (`obter_status_torrents_em_lote`) e a watchlist carrega episodios em consulta unica (`listar_episodios_agrupados`).
 2. **Fonte de Calendario e Metadados:**
    - **AniList GraphQL** (`airingSchedule`) como base imediata sem necessidade de chave de API, preparado para receber chave opcional do **AnimeSchedule API v3**.
 3. **Contrato com TradutorLegendas26:**
@@ -208,6 +208,6 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
    - Value Objects imutaveis (`MediaIdentity`, `SearchProfile`, `ReleaseCandidate`, `TrackedEpisode`, `TrackedMedia`, `TorrentStatus`, `SeasonCatalogEntry`, `PlayerSessionStatus`, etc.).
    - Persistencia SQLite 3 WAL com migracoes versionadas por `PRAGMA user_version` e configuracoes desacopladas em `EnvJsonConfigStore` (`.env` + `preferencias.json`) sem mutacao continua de `os.environ`.
    - Adaptadores isolados (`AniListAdapter` + `CoverCacheAdapter`, `NyaaRssAdapter`, `QBittorrentAdapter`, `TradutorLegendasCliAdapter`, `MpcHcAdapter`) montados no Composition Root (`omnime/bootstrap.py`).
-3. **Camada de Apresentacao Zero-GUI e Front-end Plugavel (`omnime/presentation/` + `omnime/ui/factory.py`):**
+3. **Camada de Apresentacao Zero-GUI e Front-end PySide6 (`omnime/presentation/` + `omnime/ui/factory.py`):**
    - Contratos (`InterfaceGraficaPort`, sub-protocolos de controlador, DTOs e `EpisodeUiStatus`), presenters, tokens de tema e maquinas de estado puros e testaveis sem GUI.
-   - Implementacao padrao nativa em PySide6 (Qt 6) isolada em `omnime/ui/pyside6/` (`--ui pyside6`) com folhas QSS geradas a partir de `TEMAS`, dispatch cross-thread nativo (`_PonteSinaisQt`), `QStackedWidget` por filtro e distribuicao sidecar LGPLv3 (`packaging/build.py --onedir`), mantendo `--ui ctk` funcional em `omnime/ui/ctk/`.
+   - Implementacao exclusiva nativa em PySide6 (Qt 6) isolada em `omnime/ui/pyside6/` com folhas QSS geradas a partir de `TEMAS`, dispatch cross-thread nativo (`_PonteSinaisQt`), `QStackedWidget` por filtro e distribuicao sidecar LGPLv3 (`packaging/build.py --onedir`).

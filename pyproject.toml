@@ -9,6 +9,7 @@ description = "Gerenciador autonomo de animes de temporada, torrents, legendas e
 readme = "CONTEXTO.md"
 requires-python = ">=3.11"
 dependencies = [
+    "PySide6>=6.7.0",
     "requests>=2.31.0",
     "qbittorrent-api>=2024.1.0",
     "pillow>=10.2.0",
@@ -16,12 +17,6 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-ctk = [
-    "customtkinter>=5.2.0",
-]
-pyside6 = [
-    "PySide6>=6.7.0",
-]
 dev = [
     "pytest>=8.0.0",
     "pytest-mock>=3.12.0",
