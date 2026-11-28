@@ -5,19 +5,15 @@ from typing import Optional
 
 from ..presentation.contracts import InterfaceGraficaPort
 
-BACKENDS_UI_SUPORTADOS: tuple[str, ...] = ("ctk", "pyside6")
+BACKENDS_UI_SUPORTADOS: tuple[str, ...] = ("pyside6",)
 
 
 def criar_interface(
     backend: str = "pyside6",
     tema_inicial: Optional[str] = None,
 ) -> InterfaceGraficaPort:
-    """Instancia o backend grafico solicitado sem acoplamento estatico a toolkits."""
+    """Instancia a interface grafica PySide6 sem acoplamento estatico em CLI/testes."""
     chave = str(backend or "pyside6").strip().lower()
-    if chave == "ctk":
-        from .ctk.app import InterfaceGrafica
-
-        return InterfaceGrafica(tema_inicial=tema_inicial)
     if chave == "pyside6":
         from .pyside6.app import InterfaceGraficaQt
 

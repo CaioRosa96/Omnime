@@ -5,7 +5,7 @@ from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 import os
 import threading
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 from PIL import Image
 
 ChaveCapa = tuple[str, tuple[int, int]]
@@ -21,7 +21,6 @@ class CarregadorCapas:
         self._max_workers = max(1, int(max_workers))
         self._lock = threading.Lock()
         self._cache_pil: OrderedDict[ChaveCapa, Image.Image] = OrderedDict()
-        self._cache_ctk: OrderedDict[ChaveCapa, Any] = OrderedDict()
         self._em_andamento: dict[ChaveCapa, list[CallbackCapa]] = {}
         self._pool: Optional[ThreadPoolExecutor] = None
         self._encerrado = False
@@ -33,23 +32,6 @@ class CarregadorCapas:
                 thread_name_prefix="OmnimeImgDecode",
             )
         return self._pool
-
-    def obter_ctk_cache(self, caminho: str, tamanho_fisico: tuple[int, int]) -> Any:
-        """Retorna CTkImage em cache promovendo-a no LRU (uso exclusivo na UI thread)."""
-        chave = (caminho, tamanho_fisico)
-        imagem = self._cache_ctk.get(chave)
-        if imagem is not None:
-            self._cache_ctk.move_to_end(chave)
-        return imagem
-
-    def armazenar_ctk_cache(self, caminho: str, tamanho_fisico: tuple[int, int], imagem_ctk: Any) -> None:
-        """Armazena CTkImage no cache LRU respeitando o limite configurado."""
-        chave = (caminho, tamanho_fisico)
-        if chave in self._cache_ctk:
-            self._cache_ctk.move_to_end(chave)
-        elif len(self._cache_ctk) >= self._limite_cache:
-            self._cache_ctk.popitem(last=False)
-        self._cache_ctk[chave] = imagem_ctk
 
     def obter_pil_cache(self, caminho: str, tamanho_fisico: tuple[int, int]) -> Optional[Image.Image]:
         """Consulta de forma thread-safe o cache LRU de imagens PIL ja redimensionadas."""
@@ -137,14 +119,12 @@ class CarregadorCapas:
         """Esvazia os caches em memoria mantendo o pool utilizavel."""
         with self._lock:
             self._cache_pil.clear()
-        self._cache_ctk.clear()
 
     def obter_estatisticas_cache(self) -> dict[str, int]:
         """Retorna estatisticas atuais dos caches LRU em memoria."""
         with self._lock:
             return {
                 "pil_entradas": len(self._cache_pil),
-                "ctk_entradas": len(self._cache_ctk),
                 "limite": self._limite_cache,
                 "em_andamento": len(self._em_andamento),
             }

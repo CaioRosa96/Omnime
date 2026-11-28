@@ -47,7 +47,7 @@ def _badges(
 
 TEMAS: dict[str, dict[str, str | int]] = {
     "escuro": {
-        "nome": "Escuro (Ardósia)", "ctk_mode": "Dark",
+        "nome": "Escuro (Ardósia)",
         "bg_janela": "#111218", "bg_sidebar": "#1a1b26", "bg_card": "#242636",
         "bg_card_hover": "#2e3146", "borda_card": "#383a52", "borda_largura": 1,
         "raio_card": 2, "fonte_ui": "Segoe UI",
@@ -67,7 +67,7 @@ TEMAS: dict[str, dict[str, str | int]] = {
         ),
     },
     "claro": {
-        "nome": "Claro (Clean)", "ctk_mode": "Light",
+        "nome": "Claro (Clean)",
         "bg_janela": "#f1f5f9", "bg_sidebar": "#ffffff", "bg_card": "#f8fafc",
         "bg_card_hover": "#e2e8f0", "borda_card": "#cbd5e1", "borda_largura": 1,
         "raio_card": 2, "fonte_ui": "Segoe UI",
@@ -87,7 +87,7 @@ TEMAS: dict[str, dict[str, str | int]] = {
         ),
     },
     "alto_contraste": {
-        "nome": "Alto Contraste", "ctk_mode": "Dark",
+        "nome": "Alto Contraste",
         "bg_janela": "#000000", "bg_sidebar": "#000000", "bg_card": "#080808",
         "bg_card_hover": "#1f1f1f", "borda_card": "#ffffff", "borda_largura": 2,
         "raio_card": 2, "fonte_ui": "Segoe UI",
@@ -107,7 +107,7 @@ TEMAS: dict[str, dict[str, str | int]] = {
         ),
     },
     "ms_dos": {
-        "nome": "MS-DOS Retrô", "ctk_mode": "Dark",
+        "nome": "MS-DOS Retrô",
         "bg_janela": "#000000", "bg_sidebar": "#020a02", "bg_card": "#041204",
         "bg_card_hover": "#0a2a0a", "borda_card": "#1c7a1c", "borda_largura": 2,
         "raio_card": 0, "fonte_ui": "Consolas",

@@ -6,7 +6,6 @@ from .config_store import ConfiguracaoSistema, EnvJsonConfigStore, ler_arquivo_e
 from .instalador_dependencias import InstaladorDependencias
 from .mpchc_ini import ler_linhas_ini_mpchc
 from .paths import (
-    garantir_tcl_tk_windows,
     obter_caminho_preferencias,
     obter_capas_dir_padrao,
     obter_db_path_padrao,
@@ -26,7 +25,6 @@ __all__ = [
     "InstaladorDependencias",
     "SeasonCacheStore",
     "SystemLauncher",
-    "garantir_tcl_tk_windows",
     "ler_arquivo_env",
     "ler_linhas_ini_mpchc",
     "obter_caminho_preferencias",

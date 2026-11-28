@@ -215,8 +215,14 @@ def construir_secao_sidecar_qt(
             box_py.addWidget(entry_tradutor_python)
             box.addWidget(bloco_py)
 
+            ultimo_tradutor = [entry_tradutor.text().strip()]
+
             def _alternar_bloco_python(_texto: str = "") -> None:
-                eh_script_py = entry_tradutor.text().strip().lower().endswith(".py")
+                atual = entry_tradutor.text().strip()
+                if atual != ultimo_tradutor[0]:
+                    ultimo_tradutor[0] = atual
+                    entry_tradutor_python.setText("")
+                eh_script_py = atual.lower().endswith(".py")
                 bloco_py.setVisible(eh_script_py)
                 lbl_py.setVisible(eh_script_py)
                 entry_tradutor_python.setVisible(eh_script_py)

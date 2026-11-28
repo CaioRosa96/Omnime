@@ -94,7 +94,7 @@ def formatar_relatorio_diagnostico(
         limite = stats_cache.get("limite", 0)
         linhas.append(
             f"Cache LRU capas  : PIL {stats_cache.get('pil_entradas', 0)}/{limite} | "
-            f"CTk {stats_cache.get('ctk_entradas', 0)}/{limite} | "
+            f"Qt {stats_cache.get('qt_entradas', 0)}/{limite} | "
             f"Em andamento={stats_cache.get('em_andamento', 0)}"
         )
 

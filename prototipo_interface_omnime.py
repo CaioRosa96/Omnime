@@ -72,7 +72,7 @@ def _criar_dados_iniciais() -> tuple[list[AnimeSeasonCardDTO], list[TrackedAnime
 
 
 class MockControladorApp:
-    """Simula o Back-end para validar a interface CustomTkinter isoladamente."""
+    """Simula o Back-end para validar a interface PySide6 isoladamente."""
 
     def __init__(self, view: InterfaceGraficaPort) -> None:
         self._view = view
@@ -459,7 +459,7 @@ def main() -> None:
     """Inicia a janela principal do Omnime conectada ao controlador simulado."""
     from omnime.ui.factory import criar_interface
 
-    view = criar_interface(backend="ctk")
+    view = criar_interface()
     controller = MockControladorApp(view)
     controller.load_initial_data()
     view.run()

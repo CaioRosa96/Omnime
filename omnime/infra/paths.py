@@ -67,14 +67,3 @@ def obter_log_dir_padrao(
     if env_dir:
         return os.path.abspath(env_dir)
     return os.path.abspath(os.path.join(raiz, "logs"))
-
-
-def garantir_tcl_tk_windows() -> None:
-    """Garante que as variaveis TCL_LIBRARY e TK_LIBRARY apontem para os bundles do Python no Windows."""
-    if sys.platform == "win32":
-        tcl_path = os.path.join(sys.base_prefix, "tcl", "tcl8.6")
-        tk_path = os.path.join(sys.base_prefix, "tcl", "tk8.6")
-        if os.path.isdir(tcl_path) and "TCL_LIBRARY" not in os.environ:
-            os.environ["TCL_LIBRARY"] = tcl_path
-        if os.path.isdir(tk_path) and "TK_LIBRARY" not in os.environ:
-            os.environ["TK_LIBRARY"] = tk_path

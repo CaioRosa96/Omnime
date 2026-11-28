@@ -8,7 +8,7 @@ from omnime.bootstrap import criar_config_store, criar_controlador, criar_orques
 from omnime.logger import setup_logger
 from omnime.preferencias_portateis import PreferenciasPortateis
 from omnime.presentation.theme_tokens import TEMAS_SUPORTADOS
-from omnime.ui.factory import BACKENDS_UI_SUPORTADOS, criar_interface
+from omnime.ui.factory import criar_interface
 
 _TEMAS_SUPORTADOS = tuple(t.chave for t in TEMAS_SUPORTADOS)
 
@@ -23,12 +23,6 @@ def _criar_parser() -> argparse.ArgumentParser:
         choices=_TEMAS_SUPORTADOS,
         default=None,
         help="Tema visual inicial da interface desktop.",
-    )
-    parser.add_argument(
-        "--ui",
-        choices=BACKENDS_UI_SUPORTADOS,
-        default="pyside6",
-        help="Backend grafico da interface desktop (padrao: pyside6).",
     )
     parser.add_argument(
         "--mock",
@@ -73,15 +67,15 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.mock:
         from prototipo_interface_omnime import MockControladorApp
 
-        logger.info("Iniciando Omnime em modo visual simulado (--mock, ui=%s).", args.ui)
-        view = criar_interface(backend=args.ui, tema_inicial=tema_inicial)
+        logger.info("Iniciando Omnime em modo visual simulado (--mock).")
+        view = criar_interface(tema_inicial=tema_inicial)
         controlador_mock = MockControladorApp(view)
         view.schedule(50, controlador_mock.load_initial_data)
         view.run()
         return 0
 
-    logger.info("Iniciando Omnime desktop em modo producao (ui=%s).", args.ui)
-    view = criar_interface(backend=args.ui, tema_inicial=tema_inicial)
+    logger.info("Iniciando Omnime desktop em modo producao.")
+    view = criar_interface(tema_inicial=tema_inicial)
     controlador = criar_controlador(view)
     view.schedule(80, controlador.load_initial_data)
     view.run()

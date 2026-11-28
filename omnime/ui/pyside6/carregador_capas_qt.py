@@ -68,7 +68,6 @@ class CarregadorCapasQt:
     def obter_estatisticas_cache(self) -> dict[str, int]:
         """Retorna metricas de ocupacao do cache visual de capas."""
         stats = self._base.obter_estatisticas_cache()
-        stats["ctk_entradas"] = len(self._cache_pixmap)
         stats["qt_entradas"] = len(self._cache_pixmap)
         return stats
 
