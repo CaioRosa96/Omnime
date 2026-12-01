@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from omnime.contratos_ui import AppConfigDTO
 from omnime.infra.config_store import EnvJsonConfigStore
+from omnime.presentation.contracts import AppConfigDTO
 from omnime.presentation.shortcuts import (
     ATALHOS_PADRAO,
     ESPECIFICACOES_ATALHOS,

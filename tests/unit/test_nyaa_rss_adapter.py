@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
+
 import requests
 
 from omnime.adapters.nyaa_rss_adapter import (
@@ -10,7 +11,6 @@ from omnime.adapters.nyaa_rss_adapter import (
     converter_tamanho_nyaa_para_bytes,
 )
 from omnime.ports.indexer_port import IndexerPort
-
 
 _XML_RSS_EXEMPLO = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:nyaa="https://nyaa.si/xmlns/nyaa">

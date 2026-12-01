@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import threading
-from typing import Any, Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
+from typing import Any
 
-from omnime.contratos_ui import (
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     ControladorViewPort,
     EpisodeViewDTO,
@@ -19,7 +20,7 @@ class FakeView:
     """View falsa sincrona para validar ControladorApp e MockControladorApp sem Tk."""
 
     def __init__(self) -> None:
-        self.controller: Optional[ControladorViewPort] = None
+        self.controller: ControladorViewPort | None = None
         self.season_cards: list[AnimeSeasonCardDTO] = []
         self.watchlist: list[TrackedAnimeDTO] = []
         self.episode_updates: list[EpisodeViewDTO] = []
@@ -28,7 +29,7 @@ class FakeView:
         self.shortcuts: dict[str, str] = {}
         self.statuses: list[SystemStatusDTO] = []
         self.logs: list[str] = []
-        self.progress: list[tuple[int, int, Optional[str]]] = []
+        self.progress: list[tuple[int, int, str | None]] = []
         self.migration_notices: list[LibraryMigrationResultDTO] = []
         self.update_notices: list[UpdateInfoDTO] = []
         self.dev_mode: bool = False
@@ -66,7 +67,7 @@ class FakeView:
     def log(self, msg: str) -> None:
         self.logs.append(msg)
 
-    def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None:
+    def update_progress(self, current: int, total: int, status_msg: str | None = None) -> None:
         self.progress.append((current, total, status_msg))
 
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None:

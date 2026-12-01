@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 from omnime.adapters.anilist_adapter import AniListAdapter
-from omnime.contratos_ui import AnimeSeasonCardDTO
 from omnime.controlador_catalogo import ControladorCatalogo
 from omnime.domain.models import SeasonCatalogEntry
+from omnime.presentation.contracts import AnimeSeasonCardDTO
 
 
 @pytest.fixture
@@ -82,9 +83,12 @@ def test_controlador_catalogo_busca_global():
         func()
         tarefas_executadas.append(desc)
 
+    view_mock = MagicMock()
+    view_mock.dispatch.side_effect = lambda fn: fn()
+
     controlador = ControladorCatalogo(
         orquestrador=orquestrador,
-        view=MagicMock(),
+        view=view_mock,
         pool_capas=MagicMock(),
         executar_tarefa=fake_executar,
         renderizar_watchlist_ui=MagicMock(),

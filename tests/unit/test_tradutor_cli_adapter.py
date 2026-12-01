@@ -5,6 +5,7 @@ import json
 import subprocess
 import sys
 from unittest.mock import MagicMock, patch
+
 import pytest
 
 from omnime.adapters.tradutor_cli_adapter import TradutorLegendasCliAdapter

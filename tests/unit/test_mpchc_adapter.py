@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
 import requests
 
 from omnime.adapters.mpchc_adapter import MpcHcAdapter, extrair_variaveis_html_mpchc
 from omnime.ports.player_port import PlayerPort
-
 
 _HTML_VARIABLES_EXEMPLO = """
 <html><body>

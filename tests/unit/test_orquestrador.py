@@ -1,7 +1,7 @@
 """Testes unitarios da Etapa 4: PipelineEpisodiosService e OrquestradorOmnime."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -48,7 +48,7 @@ def test_sanitizar_nome_pasta() -> None:
 
 def test_sincronizar_temporada_e_gerenciar_watchlist_com_recap(tmp_path: Path) -> None:
     orq, repo, metadata, *_ = _criar_dependencias_mock(tmp_path)
-    agora = datetime.now(timezone.utc)
+    agora = datetime.now(UTC)
     passado_ts = int((agora - timedelta(hours=2)).timestamp())
     futuro_ts = int((agora + timedelta(days=3)).timestamp())
 
@@ -102,13 +102,13 @@ def test_ciclo_completo_cenario_a_copia_sem_remover_seeding(tmp_path: Path) -> N
             "canonical_title": "Tensei Shitara Ken Deshita",
             "aliases": ("TenKen",),
             "airing_schedule": [
-                {"episode": 5, "airingAt": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp())},
+                {"episode": 5, "airingAt": int((datetime.now(UTC) + timedelta(hours=1)).timestamp())},
             ],
         },
     )
 
     # 1. Promove episodio cujo horario de exibicao chegou
-    futuro = datetime.now(timezone.utc) + timedelta(hours=2)
+    futuro = datetime.now(UTC) + timedelta(hours=2)
     promovidos = orq.pipeline.promover_episodios_exibidos(agora_utc=futuro)
     assert len(promovidos) == 1
     assert promovidos[0].status == EpisodeStatus.NA_JANELA_DE_BUSCA
@@ -283,7 +283,7 @@ def test_busca_por_aliases_fallback_fansub_codec_e_validacao_arquivo_biblioteca(
             "canonical_title": "Titulo Longo Romaji Que Nao Tem No Nyaa",
             "aliases": ("Saikyosoubi",),
             "airing_schedule": [
-                {"episode": 7, "airingAt": int((datetime.now(timezone.utc) - timedelta(hours=1)).timestamp())},
+                {"episode": 7, "airingAt": int((datetime.now(UTC) - timedelta(hours=1)).timestamp())},
             ],
         },
     )
@@ -318,7 +318,7 @@ def test_busca_por_aliases_fallback_fansub_codec_e_validacao_arquivo_biblioteca(
         dados_obra={
             "canonical_title": "Dragon Ball Super: Beerus",
             "airing_schedule": [
-                {"episode": 4, "airingAt": int((datetime.now(timezone.utc) - timedelta(hours=1)).timestamp())},
+                {"episode": 4, "airingAt": int((datetime.now(UTC) - timedelta(hours=1)).timestamp())},
             ],
         },
     )
@@ -411,7 +411,7 @@ def test_cache_temporada_em_disco_catalogo(tmp_path: Path) -> None:
 def test_adicionar_anime_a_partir_do_episodio_inicial(tmp_path: Path) -> None:
     """Episodios anteriores ao episodio inicial escolhido nascem ASSISTIDO; os seguintes aguardam busca."""
     orq, repo, *_ = _criar_dependencias_mock(tmp_path)
-    ts_passado = int((datetime.now(timezone.utc) - timedelta(hours=2)).timestamp())
+    ts_passado = int((datetime.now(UTC) - timedelta(hours=2)).timestamp())
 
     orq.adicionar_a_watchlist(
         555001,
@@ -453,7 +453,7 @@ def test_adicionar_anime_a_partir_do_episodio_inicial(tmp_path: Path) -> None:
 def test_sincronizar_temporada_atualiza_total_episodes_e_airing_at_utc(tmp_path: Path) -> None:
     """Regressao MED-02: sincronizar_temporada atualiza total_episodes e airing_at_utc de AGUARDANDO_EXIBICAO."""
     orq, repo, metadata, *_ = _criar_dependencias_mock(tmp_path)
-    agora = datetime.now(timezone.utc)
+    agora = datetime.now(UTC)
     futuro_1 = int((agora + timedelta(days=2)).timestamp())
     futuro_2 = int((agora + timedelta(days=5)).timestamp())
 
@@ -482,7 +482,7 @@ def test_sincronizar_temporada_atualiza_total_episodes_e_airing_at_utc(tmp_path:
 
     assert repo.obter_obra(154587).total_episodes == 28
     ep_depois = repo.obter_episodio("154587:ep02")
-    assert ep_depois.airing_at_utc == datetime.fromtimestamp(float(futuro_2), tz=timezone.utc).isoformat()
+    assert ep_depois.airing_at_utc == datetime.fromtimestamp(float(futuro_2), tz=UTC).isoformat()
     orq.encerrar()
 
 

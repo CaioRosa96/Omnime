@@ -1,15 +1,15 @@
 """Testes de regressao para apresentacao Zero-GUI e componentes CTk de Batches."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from omnime.contratos_ui import BatchReconciliationResultDTO, EpisodeViewDTO, SearchProfileDTO
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import PostProcessResult, SearchProfile, TrackedEpisode, TrackedMedia
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import BatchReconciliationResultDTO, EpisodeViewDTO, SearchProfileDTO
 from omnime.presentation.episode_card_presenter import apresentar_card_episodio
 from omnime.presentation.mappers import montar_watchlist_dtos
 from omnime.presentation.profile_options import (
@@ -89,7 +89,7 @@ def test_controlador_reconciliar_batch_obra_entrega_dto(tmp_path: Path) -> None:
     (pasta_batch / "Clevatess S02E01.mkv").write_bytes(b"ep1")
     (pasta_batch / "Clevatess S02E02.mkv").write_bytes(b"ep2")
 
-    passado = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     repo.salvar_obra(8002, "Clevatess II", SearchProfile())
     repo.salvar_episodio(TrackedEpisode("8002:ep01", 8002, 1.0, passado, status=EpisodeStatus.NA_JANELA_DE_BUSCA))
     repo.salvar_episodio(TrackedEpisode("8002:ep02", 8002, 2.0, passado, status=EpisodeStatus.NA_JANELA_DE_BUSCA))
@@ -104,7 +104,7 @@ def test_controlador_reconciliar_batch_obra_entrega_dto(tmp_path: Path) -> None:
 
 def test_modais_e_bloco_watchlist_qt_switches_batch_e_feedback_inline(qapp_qt) -> None:
     """Valida switches preferir_batch nos modais Qt e acao Reconciliar Batch no BlocoAnimeWatchlistQt."""
-    from omnime.contratos_ui import TrackedAnimeDTO
+    from omnime.presentation.contracts import TrackedAnimeDTO
     from omnime.ui.pyside6.bloco_anime_watchlist import BlocoAnimeWatchlistQt
     from omnime.ui.pyside6.modal_perfil_anime import ModalPerfilAnimeQt
     from omnime.ui.pyside6.modal_selecao_download import ModalSelecaoDownloadQt
@@ -156,7 +156,7 @@ def test_bloco_watchlist_titulo_longo_mantem_acoes_visiveis(qapp_qt) -> None:
     """Regressao: titulo extenso nao pode empurrar menu Mais/Pasta/Editar para fora do bloco Qt."""
     from PySide6.QtWidgets import QVBoxLayout, QWidget
 
-    from omnime.contratos_ui import TrackedAnimeDTO
+    from omnime.presentation.contracts import TrackedAnimeDTO
     from omnime.presentation.theme_tokens import TEMAS
     from omnime.ui.pyside6.bloco_anime_watchlist import BlocoAnimeWatchlistQt
 

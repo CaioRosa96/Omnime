@@ -10,9 +10,9 @@ from PIL import Image
 
 from omnime import bootstrap
 from omnime.adapters.cover_cache_adapter import CoverCacheAdapter
-from omnime.contratos_ui import TOOL_MPCHC, TOOL_TRADUTOR
 from omnime.controlador import ControladorApp
 from omnime.controlador_configuracao import ControladorConfiguracao
+from omnime.controlador_diagnostico import ControladorDiagnostico
 from omnime.domain.models import SeasonCatalogEntry, TrackedEpisode
 from omnime.events import (
     CicloConcluido,
@@ -25,6 +25,7 @@ from omnime.events import (
 )
 from omnime.infra.season_cache_store import SeasonCacheStore
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import TOOL_MPCHC, TOOL_TRADUTOR
 from tests.fakes import (
     FakeDownloader,
     FakeIndexer,
@@ -150,6 +151,7 @@ def test_registrar_caminho_ferramenta_ignora_tipo_desconhecido_e_respeita_log_di
             return True
 
     logs: list[str] = []
+    launcher = _FakeLauncher()
     ctrl_cfg = ControladorConfiguracao(
         caminho_env=str(tmp_path / ".env"),
         orquestrador=orq,
@@ -157,7 +159,17 @@ def test_registrar_caminho_ferramenta_ignora_tipo_desconhecido_e_respeita_log_di
         executar_tarefa=lambda fn, _ctx: fn(),
         log_ui=logs.append,
         config_store=store,
-        system_launcher=_FakeLauncher(),
+        system_launcher=launcher,
+        instalador=bootstrap.criar_instalador_ferramentas(config_store=store),
+    )
+    ctrl_diag = ControladorDiagnostico(
+        orquestrador=orq,
+        view=view,
+        executar_tarefa=lambda fn, _ctx: fn(),
+        log_ui=logs.append,
+        config_store=store,
+        system_launcher=launcher,
+        sync_season=lambda: None,
     )
     try:
         ctrl_cfg.registrar_caminho_ferramenta(TOOL_MPCHC, str(tmp_path / "mpc.exe"))
@@ -170,7 +182,7 @@ def test_registrar_caminho_ferramenta_ignora_tipo_desconhecido_e_respeita_log_di
         assert depois.tradutor_exe_path == antes.tradutor_exe_path
         assert any("desconhecido" in msg.lower() for msg in logs)
 
-        ctrl_cfg.open_logs_folder()
+        ctrl_diag.open_logs_folder()
         assert abertas == [str(log_env_dir.resolve())]
     finally:
         orq.encerrar()

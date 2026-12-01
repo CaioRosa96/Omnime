@@ -1,21 +1,22 @@
 """Testes unitarios de performance da UI, cache/decodificacao de capas e consultas em lote."""
 from __future__ import annotations
 
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-import threading
-import time
 from unittest.mock import MagicMock, patch
+
 import pytest
 from PIL import Image
 
 from omnime.adapters.qbittorrent_adapter import QBittorrentAdapter
-from omnime.contratos_ui import AnimeSeasonCardDTO, EpisodeViewDTO, SearchProfileDTO, TrackedAnimeDTO
 from omnime.controlador_catalogo import ControladorCatalogo
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import SeasonCatalogEntry, TrackedEpisode
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import AnimeSeasonCardDTO, EpisodeViewDTO, SearchProfileDTO, TrackedAnimeDTO
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.ui.carregador_capas import CarregadorCapas
 from omnime.ui.factory import criar_interface
@@ -74,7 +75,7 @@ def test_carregador_capas_decode_dpi_dedup_lru_e_shutdown(tmp_path: Path) -> Non
         # Preenche cache acima de limite_cache=2 e verifica despejo do mais antigo
         for caminho in (img2, img3):
             ev = threading.Event()
-            carregador.solicitar_decodificacao(str(caminho), tamanho_dpi, lambda *_: ev.set())
+            carregador.solicitar_decodificacao(str(caminho), tamanho_dpi, lambda *_, _ev=ev: _ev.set())
             assert ev.wait(timeout=3.0)
 
         assert carregador.obter_pil_cache(str(img1), tamanho_dpi) is None

@@ -4,11 +4,12 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import MagicMock
+
 import pytest
 
-from omnime.contratos_ui import EpisodeViewDTO
 from omnime.domain.enums import EpisodeStatus, FonteLegenda
 from omnime.domain.models import ReleaseCandidate, SearchProfile, TrackedEpisode, TrackedMedia
+from omnime.presentation.contracts import EpisodeViewDTO
 from omnime.services.substituicao_pt_service import SubstituicaoPtService
 from omnime.ui.pyside6.gestor_substituicao_pt import GestorSubstituicaoPtQt
 

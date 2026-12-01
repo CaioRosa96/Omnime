@@ -2,14 +2,16 @@
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 import re
 import threading
-from typing import Any, Callable, Mapping
+from collections.abc import Callable, Mapping
+from pathlib import Path
+from typing import Any
+
 import pytest
 from PIL import Image
 
-from omnime.contratos_ui import (
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
     ControladorViewPort,
@@ -35,7 +37,6 @@ from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
 from omnime.ui.pyside6.modal_perfil_anime import ModalPerfilAnimeQt
 from omnime.ui.pyside6.modal_temas import ModalTemasQt
 from prototipo_interface_omnime import MockControladorApp
-
 
 _TEMAS_ESPERADOS = ("escuro", "claro", "alto_contraste", "ms_dos")
 _TOKENS_OBRIGATORIOS = {

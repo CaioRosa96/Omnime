@@ -1,7 +1,8 @@
 """Dubles em memoria dos adaptadores externos (Metadata, Indexer, Downloader, PostProcessor, Player)."""
 from __future__ import annotations
 
-from typing import Any, Optional, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 from omnime.domain.downloader_diagnostics import DiagnosticoConexaoDownloader
 from omnime.domain.enums import StatusConexaoDownloader
@@ -24,7 +25,7 @@ class FakeMetadata:
         self._cover_path = cover_path
 
     def buscar_temporada(
-        self, season: Optional[str] = None, year: Optional[int] = None
+        self, season: str | None = None, year: int | None = None
     ) -> list[SeasonCatalogEntry]:
         return [
             SeasonCatalogEntry(
@@ -50,16 +51,16 @@ class FakeMetadata:
             return []
         return [item for item in self.buscar_temporada() if query.lower() in item.canonical_title.lower()]
 
-    def obter_detalhes_obra(self, external_id: int | str) -> Optional[MediaIdentity]:
+    def obter_detalhes_obra(self, external_id: int | str) -> MediaIdentity | None:
         return MediaIdentity(media_id=f"anilist:{external_id}", canonical_title="TenKen")
 
-    def obter_calendario_obra(self, external_id: int | str) -> Optional[dict[str, Any]]:
+    def obter_calendario_obra(self, external_id: int | str) -> dict[str, Any] | None:
         return None
 
     def buscar_personagens(self, external_id: int | str) -> list[str]:
         return ["Fran"]
 
-    def baixar_capa(self, anilist_id: int, cover_url: Optional[str]) -> Optional[str]:
+    def baixar_capa(self, anilist_id: int, cover_url: str | None) -> str | None:
         return self._cover_path if cover_url else None
 
     def fechar(self) -> None:
@@ -95,7 +96,7 @@ class FakeDownloader:
     def __init__(
         self,
         online: bool = True,
-        codigo: Optional[StatusConexaoDownloader] = None,
+        codigo: StatusConexaoDownloader | None = None,
         mensagem: str = "",
     ) -> None:
         self._online = online
@@ -125,11 +126,11 @@ class FakeDownloader:
         return True
 
     def adicionar_torrent(
-        self, magnet_url: str, save_path: Optional[str] = None, category: Optional[str] = None
-    ) -> Optional[str]:
+        self, magnet_url: str, save_path: str | None = None, category: str | None = None
+    ) -> str | None:
         return "0123456789abcdef0123456789abcdef01234567"
 
-    def obter_status_torrent(self, torrent_hash: str) -> Optional[TorrentStatus]:
+    def obter_status_torrent(self, torrent_hash: str) -> TorrentStatus | None:
         return TorrentStatus(hash=torrent_hash, progress=0.5)
 
     def obter_status_torrents_em_lote(self, torrent_hashes: Sequence[str]) -> dict[str, TorrentStatus]:
@@ -143,19 +144,19 @@ class FakeDownloader:
     ) -> bool:
         return True
 
-    def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]:
+    def obter_arquivo_principal(self, torrent_hash: str) -> str | None:
         return None
 
     def obter_arquivo_episodio(
         self,
         torrent_hash: str,
         episode_number: float,
-        season_number: Optional[int] = None,
-    ) -> Optional[str]:
+        season_number: int | None = None,
+    ) -> str | None:
         return None
 
     def esta_concluido_para_processamento(
-        self, torrent_hash: str, episode_number: Optional[float] = None
+        self, torrent_hash: str, episode_number: float | None = None
     ) -> bool:
         return False
 
@@ -179,7 +180,7 @@ class FakePostProcessor:
 class FakePlayer:
     """Duble de PlayerPort com sessao controlada por parametro."""
 
-    def __init__(self, status: Optional[PlayerSessionStatus] = None) -> None:
+    def __init__(self, status: PlayerSessionStatus | None = None) -> None:
         self._status = status or PlayerSessionStatus(False, None, 0, 0, 0)
 
     def esta_disponivel(self) -> bool:

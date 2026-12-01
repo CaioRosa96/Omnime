@@ -4,17 +4,16 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from omnime.contratos_ui import AppConfigDTO, LibraryMigrationResultDTO
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
-from omnime.domain.models import PostProcessResult, ReleaseCandidate, SearchProfile, TrackedEpisode
+from omnime.domain.models import PlayerSessionStatus, PostProcessResult, ReleaseCandidate, SearchProfile, TrackedEpisode
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import AppConfigDTO, LibraryMigrationResultDTO
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services import migracao_biblioteca as mod_migracao
 from omnime.services.migracao_biblioteca import formatar_tamanho_bytes, obter_espaco_livre_destino
 from omnime.services.pipeline_episodios import obter_pasta_temp_downloads
 from tests.unit.test_controlador_app import FakeIndexer, FakeMetadata, FakePlayer, FakePostProcessor, FakeView
-from omnime.domain.models import PlayerSessionStatus
 
 
 def test_formatadores_e_espaco_livre_destino(tmp_path: Path) -> None:

@@ -2,16 +2,29 @@
 from __future__ import annotations
 
 import ast
-from datetime import datetime, timedelta, timezone
 import logging
 import os
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
+
 import pytest
 
-from omnime.config import GerenciadorConfig, salvar_config_em_env
-from omnime.contratos_ui import (
+from omnime.controlador import ControladorApp
+from omnime.domain.enums import EpisodeStatus
+from omnime.domain.models import SearchProfile, TrackedEpisode
+from omnime.infra.config_store import EnvJsonConfigStore
+from omnime.logger import (
+    HandlerArquivoComTeto,
+    definir_nivel_log,
+    obter_nivel_log,
+    setup_logger,
+)
+from omnime.orquestrador import OrquestradorOmnime
+from omnime.ports.repository_port import RepositoryPort
+from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
     EpisodeViewDTO,
@@ -19,20 +32,8 @@ from omnime.contratos_ui import (
     SearchProfileDTO,
     TrackedAnimeDTO,
 )
-from omnime.controlador import ControladorApp
-from omnime.domain.enums import EpisodeStatus
-from omnime.domain.models import SearchProfile, TrackedEpisode
-from omnime.logger import (
-    HandlerArquivoComTeto,
-    definir_nivel_log,
-    obter_nivel_log,
-    setup_logger,
-)
-from omnime.mapeadores_ui import converter_episodio_para_dto
-from omnime.orquestrador import OrquestradorOmnime
-from omnime.ports.repository_port import RepositoryPort
-from omnime.preferencias_portateis import PreferenciasPortateis
 from omnime.presentation.geometria import calcular_geometria_janela_principal
+from omnime.presentation.mappers import converter_episodio_para_dto
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services.pipeline_episodios import PipelineEpisodiosService
 from omnime.ui.carregador_capas import CarregadorCapas
@@ -48,7 +49,8 @@ from omnime.ui.pyside6.modal_ferramentas_dev import ModalFerramentasDevQt
 
 def test_persistencia_dev_mode_env_e_preferencias(tmp_path: Path) -> None:
     """OMNIME_DEV_MODE deve iniciar False por padrao e persistir em .env e preferencias.json."""
-    assert GerenciadorConfig.get_dev_mode() is False
+    store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
+    assert store.carregar().dev_mode is False
     assert "OMNIME_DEV_MODE" in PreferenciasPortateis.CHAVES_PERMITIDAS
 
     caminho_env = str(tmp_path / ".env")
@@ -61,16 +63,17 @@ def test_persistencia_dev_mode_env_e_preferencias(tmp_path: Path) -> None:
         qb_password="123",
         dev_mode=True,
     )
-    salvar_config_em_env(caminho_env, cfg_true)
+    store.salvar(caminho_env, cfg_true)
 
-    assert GerenciadorConfig.get_dev_mode() is True
-    assert GerenciadorConfig.carregar_configuracao_completa().dev_mode is True
+    assert "OMNIME_DEV_MODE" not in os.environ
+    assert store.carregar().dev_mode is True
+    assert EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar().dev_mode is True
 
     pref = PreferenciasPortateis.carregar(str(tmp_path / PreferenciasPortateis.NOME_ARQUIVO))
     assert pref.get("OMNIME_DEV_MODE") == "true"
     assert "QBITTORRENT_PASSWORD" not in pref
 
-    salvar_config_em_env(
+    store.salvar(
         caminho_env,
         AppConfigDTO(
             library_dir=cfg_true.library_dir,
@@ -82,7 +85,8 @@ def test_persistencia_dev_mode_env_e_preferencias(tmp_path: Path) -> None:
             dev_mode=False,
         ),
     )
-    assert GerenciadorConfig.get_dev_mode() is False
+    assert store.carregar().dev_mode is False
+    assert EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar().dev_mode is False
 
 
 def test_geometria_inicial_janela_cabe_em_diferentes_resolucoes_e_dpi() -> None:
@@ -143,7 +147,6 @@ def test_diagnostico_exclui_segredos_e_limpar_cache_remove_arquivos(
     monkeypatch.setenv("QBITTORRENT_PASSWORD", "senha123")
     monkeypatch.setenv("ANIMESCHEDULE_API_KEY", "chave_super_secreta_999")
     monkeypatch.setenv("OMNIME_DEV_MODE", "true")
-    GerenciadorConfig.resetar_inicializacao()
 
     repo = RepositorioSqlite(str(tmp_path / "diag.db"))
     repo.salvar_obra(101, "Anime Diag", SearchProfile(), total_episodes=12)
@@ -152,14 +155,14 @@ def test_diagnostico_exclui_segredos_e_limpar_cache_remove_arquivos(
             "101:ep01",
             101,
             1.0,
-            datetime.now(timezone.utc).isoformat(),
+            datetime.now(UTC).isoformat(),
             status=EpisodeStatus.ATRASADO_OU_ERRO,
             retry_count=3,
             error_message="Erro teste",
         )
     )
 
-    capas_dir = Path(GerenciadorConfig.get_capas_dir())
+    capas_dir = Path(EnvJsonConfigStore().obter_capas_dir())
     (capas_dir / "101.jpg").write_bytes(b"jpg-bytes")
     (capas_dir / "102.png").write_bytes(b"png-bytes")
     (capas_dir / "temporada_cache.json").write_text("[]", encoding="utf-8")
@@ -220,7 +223,7 @@ def test_resetar_erro_e_busca_forcada_dev_respeitam_regra_de_exibicao(tmp_path: 
         library_dir=str(tmp_path / "Biblioteca"),
     )
     try:
-        agora = datetime.now(timezone.utc)
+        agora = datetime.now(UTC)
         passado_iso = (agora - timedelta(hours=2)).isoformat()
         futuro_iso = (agora + timedelta(days=3)).isoformat()
 
@@ -501,7 +504,7 @@ def test_cards_metadados_e_acoes_dev_vs_modo_normal(qapp_qt) -> None:
 
 def test_modal_ferramentas_dev_confirmacao_inline_limpeza(qapp_qt) -> None:
     """ModalFerramentasDevQt exige confirmacao inline em dois cliques e cancela sem disparar."""
-    from omnime.contratos_ui import DiagnosticoSistemaDTO
+    from omnime.presentation.contracts import DiagnosticoSistemaDTO
 
     ctrl = MagicMock()
     ctrl.obter_diagnostico_sistema.side_effect = lambda cb: cb(DiagnosticoSistemaDTO(versao_app="1.3.0"))
@@ -585,7 +588,7 @@ def test_limpar_cache_tolera_permission_error_em_arquivo_travado(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Falha PermissionError em uma capa nao impede a remocao dos demais arquivos de cache."""
-    capas_dir = Path(GerenciadorConfig.get_capas_dir())
+    capas_dir = Path(EnvJsonConfigStore().obter_capas_dir())
     capa_travada = capas_dir / "101.jpg"
     capa_livre = capas_dir / "102.jpg"
     cache_json = capas_dir / "temporada_cache.json"

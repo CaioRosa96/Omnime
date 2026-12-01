@@ -5,8 +5,8 @@ import base64
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from qbittorrentapi import exceptions as qb_exc
 import requests
+from qbittorrentapi import exceptions as qb_exc
 
 from omnime.adapters.qbittorrent_adapter import QBittorrentAdapter, extrair_hash_de_magnet
 from omnime.domain.enums import StatusConexaoDownloader

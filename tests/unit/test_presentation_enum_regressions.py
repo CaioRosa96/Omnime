@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import pytest
 
-from omnime.contratos_ui import EpisodeUiStatus, SearchProfileDTO, TrackedAnimeDTO
 from omnime.domain.enums import (
     EpisodeStatus,
     FonteLegenda,
@@ -13,8 +12,9 @@ from omnime.domain.enums import (
 )
 from omnime.domain.formatadores import LIMIAR_ASSISTIDO_RATIO
 from omnime.domain.models import TrackedEpisode
-from omnime.mapeadores_ui import converter_episodio_para_dto
+from omnime.presentation.contracts import EpisodeUiStatus, SearchProfileDTO, TrackedAnimeDTO
 from omnime.presentation.episode_card_presenter import apresentar_card_episodio
+from omnime.presentation.mappers import converter_episodio_para_dto
 from omnime.presentation.sidebar_counters import calcular_contadores_sidebar
 from omnime.presentation.watchlist_state import filtrar_episodios_watchlist
 

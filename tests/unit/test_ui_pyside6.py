@@ -1,16 +1,16 @@
 """Testes unitarios da interface grafica nativa em PySide6 (Qt 6)."""
 from __future__ import annotations
 
-from pathlib import Path
 import threading
+from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
 from PIL import Image
 from PySide6.QtWidgets import QApplication
-import pytest
 
-from omnime.contratos_ui import (
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     BatchReconciliationResultDTO,
     EpisodeViewDTO,
@@ -367,7 +367,8 @@ def test_pyside6_modais_fase_3_config_temas_migracao_e_dev(app_qt: InterfaceGraf
 def test_pyside6_qol_v1_1_grade_sinopse_watchlist_busca_e_atalhos(app_qt: InterfaceGraficaQt) -> None:
     """Valida QoL v1.1.0: filtro/temporadas na Grade, sinopse clicavel, Watchlist recolhivel, busca e atalhos."""
     from PySide6.QtGui import QKeySequence
-    from omnime.contratos_ui import WatchedCleanupResultDTO
+
+    from omnime.presentation.contracts import WatchedCleanupResultDTO
     from omnime.ui.pyside6.card_anime import CardAnimeQt
 
     # 1. Grade Semanal: seletores de estacao PT-BR/ano (1970+) e filtro local ignorando dia

@@ -1,14 +1,14 @@
 """Testes de regressao garantindo que episodios futuros nao sejam buscados antes da exibicao."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from omnime.contratos_ui import EpisodeViewDTO, SearchProfileDTO
 from omnime.domain.enums import EpisodeStatus, ModoDownload
 from omnime.domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpisode
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import EpisodeViewDTO, SearchProfileDTO
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services.gerenciador_on_demand import GerenciadorOnDemand
 from omnime.ui.pyside6.card_episodio import CardEpisodioQt
@@ -43,7 +43,7 @@ def test_regra_carencia_30_minutos_pos_exibicao() -> None:
     )
 
     assert CARENCIA_POS_EXIBICAO_MINUTOS == 30
-    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=timezone.utc)
+    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=UTC)
 
     assert episodio_liberado_para_busca((agora + timedelta(minutes=10)).isoformat(), agora_utc=agora) is False
     assert episodio_liberado_para_busca(agora.isoformat(), agora_utc=agora) is False
@@ -54,7 +54,7 @@ def test_regra_carencia_30_minutos_pos_exibicao() -> None:
 
 def test_inicializar_faixa_e_on_demand_respeita_calendario_futuro(tmp_path: Path) -> None:
     """Modos FAIXA e ON_DEMAND devem respeitar airing_schedule e nao fabricar episodios futuros."""
-    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=timezone.utc)
+    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=UTC)
     ts_ep8 = int((agora - timedelta(hours=2)).timestamp())
     ts_ep9 = int((agora + timedelta(days=6)).timestamp())
     ts_ep10 = int((agora + timedelta(days=13)).timestamp())
@@ -82,8 +82,8 @@ def test_inicializar_faixa_e_on_demand_respeita_calendario_futuro(tmp_path: Path
     assert eps_faixa[8].status == EpisodeStatus.NA_JANELA_DE_BUSCA
     assert eps_faixa[9].status == EpisodeStatus.AGUARDANDO_EXIBICAO
     assert eps_faixa[10].status == EpisodeStatus.AGUARDANDO_EXIBICAO
-    assert eps_faixa[9].airing_at_utc == datetime.fromtimestamp(ts_ep9, tz=timezone.utc).isoformat()
-    assert eps_faixa[10].airing_at_utc == datetime.fromtimestamp(ts_ep10, tz=timezone.utc).isoformat()
+    assert eps_faixa[9].airing_at_utc == datetime.fromtimestamp(ts_ep9, tz=UTC).isoformat()
+    assert eps_faixa[10].airing_at_utc == datetime.fromtimestamp(ts_ep10, tz=UTC).isoformat()
     assert 11 not in eps_faixa and 12 not in eps_faixa
 
     # 2. ON_DEMAND (start=8, janela=3)
@@ -108,7 +108,7 @@ def test_inicializar_faixa_e_on_demand_respeita_calendario_futuro(tmp_path: Path
 
 def test_avancar_janela_on_demand_nao_cria_nem_promove_episodios_futuros(tmp_path: Path) -> None:
     """verificar_e_avancar_janela nao deve promover futuros nem criar sinteticos acima deles."""
-    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=timezone.utc)
+    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=UTC)
     repo1 = RepositorioSqlite(str(tmp_path / "od_fut.db"))
     perfil = SearchProfile(modo_download=ModoDownload.ON_DEMAND, on_demand_janela=3)
     repo1.salvar_obra(202250, "Kashita Maryoku", perfil, total_episodes=12)
@@ -159,7 +159,7 @@ def test_avancar_janela_on_demand_nao_cria_nem_promove_episodios_futuros(tmp_pat
 def test_sincronizar_temporada_auto_cura_futuros_em_busca_ou_erro_e_2_cours(tmp_path: Path) -> None:
     """sincronizar_temporada deve reverter futuros em erro/busca para AGUARDANDO_EXIBICAO e curar 2-cours."""
     orq, repo, metadata, _ = _criar_orquestrador(tmp_path)
-    agora = datetime.now(timezone.utc)
+    agora = datetime.now(UTC)
     ts_fut_9 = int((agora + timedelta(days=5)).timestamp())
     ts_fut_10 = int((agora + timedelta(days=12)).timestamp())
     ts_fut_22 = int((agora + timedelta(days=7)).timestamp())
@@ -219,22 +219,22 @@ def test_sincronizar_temporada_auto_cura_futuros_em_busca_ou_erro_e_2_cours(tmp_
 
     assert ep9 is not None and ep9.status == EpisodeStatus.AGUARDANDO_EXIBICAO
     assert ep9.retry_count == 0 and ep9.error_message is None
-    assert ep9.airing_at_utc == datetime.fromtimestamp(ts_fut_9, tz=timezone.utc).isoformat()
+    assert ep9.airing_at_utc == datetime.fromtimestamp(ts_fut_9, tz=UTC).isoformat()
 
     assert ep10 is not None and ep10.status == EpisodeStatus.AGUARDANDO_EXIBICAO
     assert ep10.retry_count == 0 and ep10.error_message is None
-    assert ep10.airing_at_utc == datetime.fromtimestamp(ts_fut_10, tz=timezone.utc).isoformat()
+    assert ep10.airing_at_utc == datetime.fromtimestamp(ts_fut_10, tz=UTC).isoformat()
 
     assert ep22 is not None and ep22.status == EpisodeStatus.AGUARDANDO_EXIBICAO
     assert ep22.retry_count == 0 and ep22.error_message is None
-    assert ep22.airing_at_utc == datetime.fromtimestamp(ts_fut_22, tz=timezone.utc).isoformat()
+    assert ep22.airing_at_utc == datetime.fromtimestamp(ts_fut_22, tz=UTC).isoformat()
     orq.encerrar()
 
 
 def test_pipeline_bloqueia_busca_episodio_futuro_ou_dentro_da_carencia(tmp_path: Path) -> None:
     """processar_janela_de_busca e buscar_e_enfileirar_episodio bloqueiam futuros e carencia < 30 min."""
     orq, repo, _, indexer = _criar_orquestrador(tmp_path)
-    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=timezone.utc)
+    agora = datetime(2026, 11, 22, 18, 0, 0, tzinfo=UTC)
     repo.salvar_obra(202250, "Kashita Maryoku", SearchProfile(), total_episodes=12)
 
     ep_carencia = TrackedEpisode(
@@ -270,7 +270,7 @@ def test_pipeline_bloqueia_busca_episodio_futuro_ou_dentro_da_carencia(tmp_path:
 def test_desmarcar_assistido_em_episodio_futuro_volta_para_aguardando(tmp_path: Path) -> None:
     """Desmarcar assistido de episodio nao exibido deve voltar para AGUARDANDO_EXIBICAO."""
     orq, repo, *_ = _criar_orquestrador(tmp_path)
-    futuro_iso = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
+    futuro_iso = (datetime.now(UTC) + timedelta(days=5)).isoformat()
     repo.salvar_obra(202250, "Kashita Maryoku", SearchProfile(), total_episodes=12)
     repo.salvar_episodio(
         TrackedEpisode(

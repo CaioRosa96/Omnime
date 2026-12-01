@@ -5,15 +5,18 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+
 import pytest
 
-from omnime.config import GerenciadorConfig
-from omnime.contratos_ui import AppConfigDTO
 from omnime.detector_ferramentas import (
-    ORIGEM_AUSENTE, ORIGEM_PORTATIL, ORIGEM_SISTEMA, DetectorFerramentas,
+    ORIGEM_AUSENTE,
+    ORIGEM_PORTATIL,
+    ORIGEM_SISTEMA,
+    DetectorFerramentas,
 )
-from omnime.config import salvar_config_em_env
+from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import AppConfigDTO
 
 RAIZ_PROJETO = Path(__file__).resolve().parents[2]
 
@@ -58,7 +61,8 @@ def test_preferencias_preservam_chaves_existentes(tmp_path: Path) -> None:
 
 def test_salvar_config_sincroniza_env_e_preferencias_ao_lado_do_env(tmp_path: Path) -> None:
     env_path = tmp_path / ".env"
-    salvar_config_em_env(str(env_path), AppConfigDTO(
+    store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
+    store.salvar(str(env_path), AppConfigDTO(
         str(tmp_path / "Lib"), "tdl.exe", "mpc.exe", "http://127.0.0.1:8080", "admin", "segredo",
     ))
     assert "QBITTORRENT_PASSWORD=segredo" in env_path.read_text(encoding="utf-8")
@@ -93,33 +97,31 @@ def test_detector_tradutor_ausente(tmp_path: Path, monkeypatch) -> None:
 
 def test_config_tradutor_usa_bin_quando_nao_configurado(tmp_path: Path, monkeypatch) -> None:
     exe = _criar_arquivo(tmp_path / "bin" / "TradutorLegendas" / "TradutorLegendas.exe")
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_EXECUCAO", str(tmp_path))
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_PROJETO", str(tmp_path))
     monkeypatch.delenv("TRADUTOR_EXE_PATH", raising=False)
     monkeypatch.delenv("TRADUTOR_PYTHON_PATH", raising=False)
-    assert GerenciadorConfig.get_tradutor_paths() == (str(exe), None)
+    cfg = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar()
+    assert (cfg.tradutor_exe_path, cfg.tradutor_python_path) == (str(exe), None)
 
 
 def test_config_tradutor_script_py_usa_venv_adjacente(tmp_path: Path, monkeypatch) -> None:
     script = _criar_arquivo(tmp_path / "TDL" / "TradutorLegendas26.py")
     venv_py = _criar_arquivo(tmp_path / "TDL" / "venv" / "Scripts" / "python.exe")
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_PROJETO", str(tmp_path))
     monkeypatch.setenv("TRADUTOR_EXE_PATH", str(script))
     monkeypatch.delenv("TRADUTOR_PYTHON_PATH", raising=False)
-    assert GerenciadorConfig.get_tradutor_paths() == (str(script), str(venv_py))
+    cfg = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar()
+    assert (cfg.tradutor_exe_path, cfg.tradutor_python_path) == (str(script), str(venv_py))
 
 
 def test_config_mpchc_personalizado_tem_prioridade(tmp_path: Path, monkeypatch) -> None:
     _criar_arquivo(tmp_path / "bin" / "mpc-hc" / "mpc-hc64.exe")
     personalizado = _criar_arquivo(tmp_path / "Outro" / "mpc-hc64.exe")
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_EXECUCAO", str(tmp_path))
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_PROJETO", str(tmp_path))
     monkeypatch.setenv("MPCHC_EXE_PATH", str(personalizado))
-    assert GerenciadorConfig.get_mpchc_path() == os.path.abspath(personalizado)
+    cfg = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar()
+    assert cfg.mpchc_exe_path == os.path.abspath(personalizado)
 
 
 def test_config_sem_caminhos_fixos_de_desenvolvimento() -> None:
-    fonte = (RAIZ_PROJETO / "omnime" / "config.py").read_text(encoding="utf-8")
+    fonte = (RAIZ_PROJETO / "omnime" / "infra" / "config_store.py").read_text(encoding="utf-8")
     assert "D:\\programas" not in fonte
 
 

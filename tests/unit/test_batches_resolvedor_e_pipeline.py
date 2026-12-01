@@ -1,7 +1,7 @@
 """Testes de regressao para ResolvedorArquivosBatchService, QBittorrentAdapter e Pipeline de Batches."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -127,7 +127,7 @@ def test_pipeline_batch_proativo_cache_ciclo_e_fan_out_completo(tmp_path: Path) 
 
     perfil = SearchProfile(modo_download=ModoDownload.PADRAO, resolution="1080p", preferir_batch=True)
     repo.salvar_obra(9001, "Clevatess II", perfil, title_english="Clevatess Season 2", total_episodes=3)
-    passado = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     for n in (1, 2, 3):
         repo.salvar_episodio(
             TrackedEpisode(f"9001:ep0{n}", 9001, float(n), passado, status=EpisodeStatus.NA_JANELA_DE_BUSCA)
@@ -162,7 +162,7 @@ def test_pipeline_batch_proativo_cache_ciclo_e_fan_out_completo(tmp_path: Path) 
     mapa_caminhos: dict[float, str] = {}
     for idx, n in enumerate((1, 2, 3)):
         p = seed_dir / f"[AnoZu] Clevatess S02E0{n} 1080p DDP 2.0 H.264.mkv"
-        p.write_bytes(f"conteudo_ep_{n}".encode("utf-8"))
+        p.write_bytes(f"conteudo_ep_{n}".encode())
         mapa_caminhos[float(n)] = str(p)
         arquivos_batch.append(TorrentFileEntry(idx, p.name, str(p), 1000 + n * 500, progress=1.0, priority=1))
 
@@ -197,7 +197,7 @@ def test_on_demand_batch_aplica_prioridade_seletiva_e_avanca_janela(tmp_path: Pa
 
     perfil = SearchProfile(modo_download=ModoDownload.ON_DEMAND, on_demand_janela=2, preferir_batch=True)
     repo.salvar_obra(9002, "Clevatess II", perfil, total_episodes=4)
-    passado = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     for n in (1, 2):
         repo.salvar_episodio(
             TrackedEpisode(f"9002:ep0{n}", 9002, float(n), passado, status=EpisodeStatus.NA_JANELA_DE_BUSCA)

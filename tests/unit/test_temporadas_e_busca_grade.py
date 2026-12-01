@@ -1,13 +1,13 @@
 """Testes unitarios de amplitude de anos, temporadas antigas e filtro local da Grade."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from omnime.adapters.anilist_adapter import AniListAdapter
-from omnime.contratos_ui import AnimeSeasonCardDTO
 from omnime.domain.models import SeasonCatalogEntry
 from omnime.infra.season_cache_store import SeasonCacheStore
+from omnime.presentation.contracts import AnimeSeasonCardDTO
 from omnime.presentation.profile_options import ANO_MINIMO_TEMPORADA, gerar_opcoes_anos, temporada_eh_atual
 from omnime.presentation.season_grid_state import (
     escolher_dia_inicial_temporada,
@@ -21,7 +21,7 @@ def test_gerar_opcoes_anos_e_temporada_atual() -> None:
     assert anos[-1] == str(ANO_MINIMO_TEMPORADA)
     assert "2011" in anos
 
-    ref = datetime(2026, 11, 26, tzinfo=timezone.utc)
+    ref = datetime(2026, 11, 26, tzinfo=UTC)
     assert temporada_eh_atual("FALL", 2026, referencia=ref) is True
     assert temporada_eh_atual("SPRING", 2022, referencia=ref) is False
 
@@ -35,7 +35,7 @@ def test_anilist_converter_temporada_antiga_usa_schedule_ou_menos_um(tmp_path: P
             "title": {"romaji": "Spy x Family"},
             "airingSchedule": {"nodes": [{"episode": 1, "airingAt": ts}]},
         })
-        assert com_schedule.weekday_index == datetime.fromtimestamp(ts, tz=timezone.utc).astimezone().weekday()
+        assert com_schedule.weekday_index == datetime.fromtimestamp(ts, tz=UTC).astimezone().weekday()
         assert com_schedule.next_airing_at_utc is None
 
         sem_schedule = adapter._converter_item_temporada({
@@ -64,7 +64,7 @@ def test_filtrar_grade_ignora_dia_com_texto_e_seleciona_todos_em_passadas() -> N
 
     # Temporada antiga muda dia inicial para Todos
     assert escolher_dia_inicial_temporada(
-        cards, "SPRING", 2022, "Seg", referencia=datetime(2026, 11, 26, tzinfo=timezone.utc)
+        cards, "SPRING", 2022, "Seg", referencia=datetime(2026, 11, 26, tzinfo=UTC)
     ) == "Todos"
 
 

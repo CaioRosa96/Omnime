@@ -4,7 +4,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from omnime.contratos_ui import SystemStatusDTO
 from omnime.controlador_configuracao import ControladorConfiguracao
 from omnime.detector_ferramentas import DetectorFerramentas
 from omnime.domain.downloader_diagnostics import DiagnosticoConexaoDownloader
@@ -12,6 +11,7 @@ from omnime.domain.enums import StatusConexaoDownloader
 from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.orquestrador import OrquestradorOmnime
 from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import SystemStatusDTO
 from omnime.presentation.onboarding_presenter import (
     apresentar_banner_onboarding,
     formatar_status_rodape_completo,
@@ -60,6 +60,10 @@ class _FakeInstaladorOnboarding:
         exe = self._pasta_bin / "qbittorrent" / "qbittorrent.exe"
         exe.parent.mkdir(parents=True, exist_ok=True)
         exe.write_bytes(b"MZ")
+        return True
+
+    def configurar_webserver_mpchc_sistema(self) -> bool:
+        self.chamadas.append("mpchc_registro")
         return True
 
 
@@ -119,6 +123,13 @@ def test_dispensar_onboarding_e_preparar_todos_servicos(tmp_path: Path, monkeypa
         "qbittorrent_modo": "gerenciado",
     }
 
+    class _FakeLauncherOnboarding:
+        def abrir_pasta(self, caminho: str) -> bool:
+            return True
+
+        def abrir_url(self, url: str) -> bool:
+            return True
+
     view = FakeView()
     instalador = _FakeInstaladorOnboarding(tmp_path / "bin")
     ctrl = ControladorConfiguracao(
@@ -128,6 +139,7 @@ def test_dispensar_onboarding_e_preparar_todos_servicos(tmp_path: Path, monkeypa
         executar_tarefa=lambda fn, _ctx: fn(),
         log_ui=view.log,
         config_store=store,
+        system_launcher=_FakeLauncherOnboarding(),
         detector=DetectorFerramentas(str(tmp_path)),
         instalador=instalador,
     )

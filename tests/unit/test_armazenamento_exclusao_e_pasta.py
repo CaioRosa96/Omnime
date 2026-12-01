@@ -5,13 +5,13 @@ import os
 from pathlib import Path
 from unittest.mock import MagicMock
 
-from omnime.contratos_ui import AppConfigDTO
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import PlayerSessionStatus, SearchProfile, TrackedEpisode
 from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.orquestrador import OrquestradorOmnime
 from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import AppConfigDTO
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.services.caminhos_pipeline import (
     esta_em_pasta_temp_downloads,

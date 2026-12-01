@@ -2,15 +2,24 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import shutil
+import subprocess
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 import requests
 
 from omnime.detector_ferramentas import DetectorFerramentas
-from omnime.infra.aplicador_atualizacao import AplicadorAtualizacaoOmnime, ServicoAtualizacao
+from omnime.infra.aplicador_atualizacao import (
+    AplicadorAtualizacaoOmnime,
+    ServicoAtualizacao,
+    _achatar_pasta_unica_extracao,
+)
 from omnime.infra.baixador_releases import (
     BaixadorReleasesGithub,
     ErroDownloadPermanente,
@@ -233,16 +242,19 @@ def test_aplicador_staging_sha256_zipslip_e_script_preserva_dados(tmp_path: Path
         sha256_esperado=sha_ok,
     )
     plano = aplicador_ok.preparar_atualizacao(res_ok, str(app_dir))
-    assert Path(plano.diretorio_extraido, "Omnime.exe").is_file()
-    assert Path(plano.diretorio_extraido, "_internal").is_dir()
+    try:
+        assert Path(plano.diretorio_extraido, "Omnime.exe").is_file()
+        assert Path(plano.diretorio_extraido, "_internal").is_dir()
 
-    caminho_cmd = aplicador_ok.gerar_script_substituicao(plano, pid_atual=99999)
-    conteudo_cmd = Path(caminho_cmd).read_text(encoding="utf-8")
-    assert "Omnime.exe" in conteudo_cmd
-    assert "_internal" in conteudo_cmd
-    assert ":rollback" in conteudo_cmd
-    assert "omnime.db" not in conteudo_cmd
-    assert ".env\r\n" not in conteudo_cmd
+        caminho_cmd = aplicador_ok.gerar_script_substituicao(plano, pid_atual=99999)
+        conteudo_cmd = Path(caminho_cmd).read_text(encoding="utf-8")
+        assert "Omnime.exe" in conteudo_cmd
+        assert "_internal" in conteudo_cmd
+        assert ":rollback" in conteudo_cmd
+        assert "omnime.db" not in conteudo_cmd
+        assert ".env\r\n" not in conteudo_cmd
+    finally:
+        shutil.rmtree(plano.diretorio_staging, ignore_errors=True)
 
 
 def test_verificador_tradutor_bin_via_manifesto_e_hash_local(tmp_path: Path, monkeypatch) -> None:
@@ -291,3 +303,186 @@ def test_servico_atualizacao_executando_compilado_switch(tmp_path: Path, monkeyp
     assert servico.executando_compilado() is False
     monkeypatch.setattr("sys.frozen", True, raising=False)
     assert servico.executando_compilado() is True
+
+
+def test_aplicador_achatar_pasta_e_permissao_escrita(tmp_path: Path, monkeypatch) -> None:
+    pasta_plana = tmp_path / "plana"
+    pasta_plana.mkdir()
+    (pasta_plana / "Omnime.exe").write_bytes(b"MZ")
+    assert _achatar_pasta_unica_extracao(str(pasta_plana)) == str(pasta_plana)
+
+    pasta_sub_vazia = tmp_path / "sub_sem_exe"
+    (pasta_sub_vazia / "qualquer").mkdir(parents=True)
+    assert _achatar_pasta_unica_extracao(str(pasta_sub_vazia)) == str(pasta_sub_vazia)
+
+    pasta_duas = tmp_path / "duas_subs"
+    (pasta_duas / "a").mkdir(parents=True)
+    (pasta_duas / "b").mkdir(parents=True)
+    assert _achatar_pasta_unica_extracao(str(pasta_duas)) == str(pasta_duas)
+
+    assert AplicadorAtualizacaoOmnime.verificar_permissao_escrita("") is False
+    assert AplicadorAtualizacaoOmnime.verificar_permissao_escrita(str(tmp_path / "inexistente")) is False
+
+    def _falhar_open(*args, **kwargs):
+        raise PermissionError("acesso negado")
+
+    monkeypatch.setattr("builtins.open", _falhar_open)
+    assert AplicadorAtualizacaoOmnime.verificar_permissao_escrita(str(tmp_path)) is False
+
+
+def test_aplicador_validacoes_erros_progresso_e_disparo_script(tmp_path: Path, monkeypatch) -> None:
+    app_dir = tmp_path / "OmnimeApp"
+    app_dir.mkdir()
+    url_zip = "https://github.com/CaioRosa96/Omnime/releases/download/v1.8.0/Omnime-v1.8.0-win64.zip"
+
+    aplicador_vazio = AplicadorAtualizacaoOmnime(
+        baixador=BaixadorReleasesGithub(sessao=_SessaoFake({}))
+    )
+    with pytest.raises(ErroDownloadPermanente, match="Nenhuma atualizacao valida"):
+        aplicador_vazio.preparar_atualizacao(
+            ResultadoVerificacaoAtualizacao(alvo="omnime", versao_atual="1.7.0", disponivel=False),
+            str(app_dir),
+        )
+
+    with pytest.raises(ErroDownloadPermanente, match="Permissao de escrita"):
+        aplicador_vazio.preparar_atualizacao(
+            ResultadoVerificacaoAtualizacao(
+                alvo="omnime",
+                versao_atual="1.7.0",
+                versao_disponivel="1.8.0",
+                disponivel=True,
+                pode_auto_atualizar=True,
+                url_download=url_zip,
+                nome_asset="Omnime-v1.8.0-win64.zip",
+                sha256_esperado="a" * 64,
+            ),
+            str(tmp_path / "dir_inexistente"),
+        )
+
+    bytes_sem_internal = _criar_zip_onedir(tmp_path / "sem_internal.zip", com_internal=False)
+    aplicador_sem_int = AplicadorAtualizacaoOmnime(
+        baixador=BaixadorReleasesGithub(
+            sessao=_SessaoFake({url_zip: _RespostaFake(200, content=bytes_sem_internal)})
+        )
+    )
+    with pytest.raises(ErroDownloadPermanente, match="_internal"):
+        aplicador_sem_int.preparar_atualizacao(
+            ResultadoVerificacaoAtualizacao(
+                alvo="omnime",
+                versao_atual="1.7.0",
+                versao_disponivel="1.8.0",
+                disponivel=True,
+                pode_auto_atualizar=True,
+                url_download=url_zip,
+                nome_asset="Omnime-v1.8.0-win64.zip",
+                sha256_esperado=hashlib.sha256(bytes_sem_internal).hexdigest(),
+            ),
+            str(app_dir),
+        )
+
+    bytes_ok = _criar_zip_onedir(tmp_path / "com_progresso.zip", com_internal=True)
+    progs: list[tuple[float, str]] = []
+    aplicador_ok = AplicadorAtualizacaoOmnime(
+        baixador=BaixadorReleasesGithub(
+            sessao=_SessaoFake({url_zip: _RespostaFake(200, content=bytes_ok)})
+        )
+    )
+    plano = aplicador_ok.preparar_atualizacao(
+        ResultadoVerificacaoAtualizacao(
+            alvo="omnime",
+            versao_atual="1.7.0",
+            versao_disponivel="1.8.0",
+            disponivel=True,
+            pode_auto_atualizar=True,
+            url_download=url_zip,
+            nome_asset="Omnime-v1.8.0-win64.zip",
+            sha256_esperado=hashlib.sha256(bytes_ok).hexdigest(),
+        ),
+        str(app_dir),
+        ao_progredir=lambda f, m: progs.append((f, m)),
+    )
+    try:
+        assert any(0.0 < f <= 0.75 for f, _ in progs)
+        assert any(f == 0.82 for f, _ in progs)
+        assert any(f == 0.9 for f, _ in progs)
+        assert progs[-1][0] == 1.0
+
+        chamadas_popen: list[tuple[Any, dict[str, Any]]] = []
+
+        def _fake_popen(cmd, **kwargs):
+            chamadas_popen.append((cmd, kwargs))
+            return MagicMock()
+
+        monkeypatch.setattr(subprocess, "Popen", _fake_popen)
+        script_path = aplicador_ok.gerar_script_substituicao(plano, pid_atual=1234)
+        assert AplicadorAtualizacaoOmnime.disparar_script_substituicao(script_path) is True
+        assert chamadas_popen[0][0] == ["cmd.exe", "/c", script_path]
+        assert chamadas_popen[0][1]["close_fds"] is True
+        if os.name == "nt":
+            esperado = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+            assert chamadas_popen[0][1]["creationflags"] == esperado
+
+        monkeypatch.setattr(os, "name", "posix")
+        assert AplicadorAtualizacaoOmnime.disparar_script_substituicao(script_path) is True
+        assert chamadas_popen[1][1]["creationflags"] == 0
+    finally:
+        shutil.rmtree(plano.diretorio_staging, ignore_errors=True)
+
+
+def test_servico_atualizacao_delegacoes_e_resolucao_diretorio(tmp_path: Path, monkeypatch) -> None:
+    detector = DetectorFerramentas(str(tmp_path))
+    verificador = MagicMock()
+    aplicador = MagicMock()
+    instalador = MagicMock()
+
+    verificador.verificar_omnime.return_value = ResultadoVerificacaoAtualizacao(
+        alvo="omnime", versao_atual="1.7.0", versao_disponivel="1.8.0", disponivel=True
+    )
+    verificador.verificar_tradutor.return_value = ResultadoVerificacaoAtualizacao(
+        alvo="tradutor", versao_atual="2.9.0", versao_disponivel="2.9.3", disponivel=True
+    )
+    aplicador.verificar_permissao_escrita.return_value = True
+    plano_fake = MagicMock()
+    aplicador.preparar_atualizacao.return_value = plano_fake
+    aplicador.gerar_script_substituicao.return_value = str(tmp_path / "update.cmd")
+    aplicador.disparar_script_substituicao.return_value = True
+    instalador.baixar_tradutor.return_value = str(tmp_path / "TradutorLegendas.exe")
+
+    servico_explicito = ServicoAtualizacao(
+        detector=detector,
+        verificador=verificador,
+        aplicador=aplicador,
+        instalador=instalador,
+        diretorio_app=str(tmp_path / "app_fixo"),
+    )
+    assert servico_explicito._resolver_diretorio_app() == str(tmp_path / "app_fixo")
+
+    servico_auto = ServicoAtualizacao(
+        detector=detector,
+        verificador=verificador,
+        aplicador=aplicador,
+        instalador=instalador,
+        diretorio_app=None,
+    )
+    monkeypatch.delattr("sys.frozen", raising=False)
+    dir_source = servico_auto._resolver_diretorio_app()
+    assert os.path.isdir(dir_source)
+    res_src = servico_auto.verificar_atualizacao_omnime("1.7.0")
+    assert res_src.disponivel is True
+    verificador.verificar_omnime.assert_called_with(
+        "1.7.0", executando_compilado=False, pode_escrever_app=False
+    )
+
+    monkeypatch.setattr("sys.frozen", True, raising=False)
+    exe_fake = str(tmp_path / "dist_app" / "Omnime.exe")
+    monkeypatch.setattr(sys, "executable", exe_fake)
+    assert servico_auto._resolver_diretorio_app() == str(tmp_path / "dist_app")
+    servico_auto.verificar_atualizacao_omnime("1.7.0")
+    verificador.verificar_omnime.assert_called_with(
+        "1.7.0", executando_compilado=True, pode_escrever_app=True
+    )
+
+    assert servico_auto.verificar_atualizacao_tradutor().alvo == "tradutor"
+    assert servico_auto.preparar_atualizacao_omnime(res_src) is plano_fake
+    assert servico_auto.aplicar_atualizacao_omnime(plano_fake) is True
+    assert servico_auto.atualizar_tradutor() == str(tmp_path / "TradutorLegendas.exe")

@@ -128,9 +128,9 @@ def test_tradutor_cli_adapter_script_com_venv_disponivel(tmp_path: Path):
 
 
 def test_salvar_config_em_env_persiste_tradutor_python_path(tmp_path: Path, monkeypatch):
-    from omnime.config import salvar_config_em_env
-    from omnime.contratos_ui import AppConfigDTO
+    from omnime.infra.config_store import EnvJsonConfigStore
     from omnime.preferencias_portateis import PreferenciasPortateis
+    from omnime.presentation.contracts import AppConfigDTO
 
     script = tmp_path / "TradutorLegendas26.py"
     script.write_text("# script")
@@ -147,7 +147,8 @@ def test_salvar_config_em_env_persiste_tradutor_python_path(tmp_path: Path, monk
         qb_username="admin",
         qb_password="pwd",
     )
-    salvar_config_em_env(str(caminho_env), cfg)
+    store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
+    store.salvar(str(caminho_env), cfg)
 
     conteudo_env = caminho_env.read_text(encoding="utf-8")
     assert f"TRADUTOR_PYTHON_PATH={venv_py.resolve()}" in conteudo_env
@@ -156,7 +157,7 @@ def test_salvar_config_em_env_persiste_tradutor_python_path(tmp_path: Path, monk
 
 
 def test_modal_config_limpa_tradutor_python_path_quando_executavel_muda(qapp_qt, tmp_path: Path) -> None:
-    from omnime.contratos_ui import AppConfigDTO
+    from omnime.presentation.contracts import AppConfigDTO
     from omnime.ui.pyside6.modal_config import ModalConfiguracoesQt
 
     cfg_inicial = AppConfigDTO(

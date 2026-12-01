@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import concurrent.futures
+
 from omnime.domain.enums import EpisodeStatus, RecapPolicy
 from omnime.domain.models import SearchProfile, TrackedEpisode
 from omnime.repositories.sqlite_repository import RepositorioSqlite
@@ -166,6 +167,7 @@ def test_atualizar_reproducao_atomica_preserva_campos_concorrentes(tmp_path):
 
 def test_sqlite_schema_pragma_user_version(tmp_path):
     from contextlib import closing
+
     from omnime.repositories.sqlite_schema import SCHEMA_VERSION
 
     db_file = str(tmp_path / "test_version.db")
@@ -179,6 +181,7 @@ def test_sqlite_schema_pragma_user_version(tmp_path):
 def test_obter_watchlist_dados_consulta_episodios_em_o1(tmp_path):
     """Garante que obter_watchlist_dados elimina queries N+1 com uma consulta unica de episodios."""
     from unittest.mock import MagicMock
+
     from omnime.orquestrador import OrquestradorOmnime
 
     db_file = str(tmp_path / "test_nplus1.db")

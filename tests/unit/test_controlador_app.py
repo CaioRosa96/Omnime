@@ -2,26 +2,42 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 import Omnime
 from omnime.adapters import QBittorrentAdapter
-from omnime.contratos_ui import (
-    AnimeSeasonCardDTO, AppConfigDTO, ControladorViewPort, EpisodeViewDTO,
-    LibraryMigrationResultDTO, SearchProfileDTO, SystemStatusDTO, TrackedAnimeDTO,
-)
 from omnime.controlador import ControladorApp
-from omnime.domain.enums import EpisodeStatus, RecapPolicy
+from omnime.domain.downloader_diagnostics import DiagnosticoConexaoDownloader
+from omnime.domain.enums import EpisodeStatus, RecapPolicy, StatusConexaoDownloader
 from omnime.domain.models import (
-    MediaIdentity, PlayerSessionStatus, PostProcessRequest, PostProcessResult,
-    ReleaseCandidate, SeasonCatalogEntry, TorrentStatus, TrackedEpisode,
+    MediaIdentity,
+    PlayerSessionStatus,
+    PostProcessRequest,
+    PostProcessResult,
+    ReleaseCandidate,
+    SeasonCatalogEntry,
+    TorrentStatus,
+    TrackedEpisode,
 )
-from omnime.config import salvar_config_em_env
-from omnime.mapeadores_ui import (
-    converter_episodio_para_dto, converter_perfil_dominio_para_dto,
-    converter_perfil_dto_para_dominio, formatar_horario_exibicao_local,
-)
+from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import (
+    AnimeSeasonCardDTO,
+    AppConfigDTO,
+    ControladorViewPort,
+    EpisodeViewDTO,
+    LibraryMigrationResultDTO,
+    SearchProfileDTO,
+    SystemStatusDTO,
+    TrackedAnimeDTO,
+)
+from omnime.presentation.mappers import (
+    converter_episodio_para_dto,
+    converter_perfil_dominio_para_dto,
+    converter_perfil_dto_para_dominio,
+    formatar_horario_exibicao_local,
+)
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 
 
@@ -34,7 +50,7 @@ class FakeView:
         self.covers: dict[int, str] = {}
         self.statuses: list[SystemStatusDTO] = []
         self.logs: list[str] = []
-        self.progress: list[tuple[int, int, Optional[str]]] = []
+        self.progress: list[tuple[int, int, str | None]] = []
         self.migration_notices: list[LibraryMigrationResultDTO] = []
         self.dev_mode: bool = False
         self.closed = False
@@ -49,7 +65,7 @@ class FakeView:
     def apply_shortcuts(self, shortcuts: dict[str, str] | Any) -> None: _ = shortcuts
     def update_system_status(self, status: SystemStatusDTO) -> None: self.statuses.append(status)
     def log(self, msg: str) -> None: self.logs.append(msg)
-    def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None: self.progress.append((current, total, status_msg))
+    def update_progress(self, current: int, total: int, status_msg: str | None = None) -> None: self.progress.append((current, total, status_msg))
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None: self.migration_notices.append(result)
     def set_dev_mode(self, enabled: bool) -> None: self.dev_mode = bool(enabled)
     def dispatch(self, callback: Callable[[], None]) -> None: callback()
@@ -62,7 +78,7 @@ class FakeMetadata:
     def __init__(self, cover_path: str) -> None:
         self._cover_path = cover_path
 
-    def buscar_temporada(self, season: Optional[str] = None, year: Optional[int] = None) -> list[SeasonCatalogEntry]:
+    def buscar_temporada(self, season: str | None = None, year: int | None = None) -> list[SeasonCatalogEntry]:
         return [SeasonCatalogEntry(
             anilist_id=139587, canonical_title="Tensei Shitara Ken Deshita",
             subtitle_romaji="Reincarnated as a Sword", english_title="Reincarnated as a Sword",
@@ -72,16 +88,16 @@ class FakeMetadata:
             airing_time_local="11:30", airing_schedule=({"episode": 1, "airingAt": 1700000000},),
         )]
 
-    def obter_detalhes_obra(self, external_id: int | str) -> Optional[MediaIdentity]:
+    def obter_detalhes_obra(self, external_id: int | str) -> MediaIdentity | None:
         return MediaIdentity(media_id=f"anilist:{external_id}", canonical_title="TenKen")
 
-    def obter_calendario_obra(self, external_id: int | str) -> Optional[dict[str, Any]]:
+    def obter_calendario_obra(self, external_id: int | str) -> dict[str, Any] | None:
         return None
 
     def buscar_personagens(self, external_id: int | str) -> list[str]:
         return ["Fran"]
 
-    def baixar_capa(self, anilist_id: int, cover_url: Optional[str]) -> Optional[str]:
+    def baixar_capa(self, anilist_id: int, cover_url: str | None) -> str | None:
         return self._cover_path if cover_url else None
 
     def fechar(self) -> None:
@@ -102,16 +118,16 @@ class FakeIndexer:
 
 class FakeDownloader:
     def esta_online(self) -> bool: return True
-    def adicionar_torrent(self, magnet_url: str, save_path: Optional[str] = None, category: Optional[str] = None) -> Optional[str]:
+    def adicionar_torrent(self, magnet_url: str, save_path: str | None = None, category: str | None = None) -> str | None:
         return "0123456789abcdef0123456789abcdef01234567"
-    def obter_status_torrent(self, torrent_hash: str) -> Optional[TorrentStatus]: return TorrentStatus(hash=torrent_hash, progress=0.5)
+    def obter_status_torrent(self, torrent_hash: str) -> TorrentStatus | None: return TorrentStatus(hash=torrent_hash, progress=0.5)
     def obter_status_torrents_em_lote(self, hashes: Any) -> dict[str, TorrentStatus]:
         return {h: TorrentStatus(hash=h, progress=0.5) for h in hashes}
     def listar_arquivos_torrent(self, torrent_hash: str) -> list[Any]: return []
     def definir_prioridade_arquivos(self, torrent_hash: str, file_ids: Any, priority: int) -> bool: return True
-    def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]: return None
-    def obter_arquivo_episodio(self, torrent_hash: str, episode_number: float, season_number: Optional[int] = None) -> Optional[str]: return None
-    def esta_concluido_para_processamento(self, torrent_hash: str, episode_number: Optional[float] = None) -> bool: return False
+    def obter_arquivo_principal(self, torrent_hash: str) -> str | None: return None
+    def obter_arquivo_episodio(self, torrent_hash: str, episode_number: float, season_number: int | None = None) -> str | None: return None
+    def esta_concluido_para_processamento(self, torrent_hash: str, episode_number: float | None = None) -> bool: return False
     def mover_torrent(self, torrent_hash: str, novo_save_path: str) -> bool: return True
     def remover_torrent(self, torrent_hash: str, apagar_dados: bool = False) -> bool: return True
 
@@ -155,10 +171,13 @@ def test_mapeadores_ui_conversoes_e_env(tmp_path, monkeypatch) -> None:
 
     env_path = tmp_path / ".env"
     env_path.write_text("# Comentario\nANILIST_API_URL=https://graphql.anilist.co\n", encoding="utf-8")
-    salvar_config_em_env(str(env_path), AppConfigDTO(str(tmp_path / "L"), "t.exe", "m.exe", "http://127.0.0.1:9090", "u", "s"))
+    store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
+    store.salvar(str(env_path), AppConfigDTO(str(tmp_path / "L"), "t.exe", "m.exe", "http://127.0.0.1:9090", "u", "s"))
     conteudo = env_path.read_text(encoding="utf-8")
     assert "# Comentario" in conteudo and "QBITTORRENT_URL=http://127.0.0.1:9090" in conteudo
-    assert os.environ["QBITTORRENT_USERNAME"] == "u"
+    assert store.carregar().qb_username == "u"
+    assert EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path)).carregar().qb_username == "u"
+    assert "QBITTORRENT_USERNAME" not in os.environ
 
 
 def test_controlador_app_contrato_sync_e_capas(tmp_path) -> None:
@@ -239,6 +258,16 @@ def test_omnime_entrypoint_check_mode(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setenv("OMNIME_LIBRARY_DIR", str(tmp_path / "Bib"))
     monkeypatch.setenv("OMNIME_LOG_DIR", str(tmp_path / "logs"))
     monkeypatch.setenv("QBITTORRENT_PASSWORD", "senha_nao_imprimir")
+    monkeypatch.setattr(
+        QBittorrentAdapter,
+        "diagnosticar_conexao",
+        lambda self: DiagnosticoConexaoDownloader(
+            ok=False,
+            codigo=StatusConexaoDownloader.OFFLINE_RECUSADO,
+            mensagem="qBittorrent offline (simulado).",
+            url_testada=self._url,
+        ),
+    )
     monkeypatch.setattr(QBittorrentAdapter, "esta_online", lambda self: False)
 
     codigo = Omnime.main(["--check"])
@@ -247,7 +276,7 @@ def test_omnime_entrypoint_check_mode(tmp_path, monkeypatch, capsys) -> None:
 
 
 def test_omnime_check_mode_nunca_importa_gui(tmp_path, monkeypatch) -> None:
-    """Garante que o entrypoint --check execute sem carregar toolkits graficos."""
+    """Garante que o entrypoint --check execute sem carregar toolkits graficos nem rede real."""
     import subprocess
     import sys
 
@@ -257,16 +286,23 @@ def test_omnime_check_mode_nunca_importa_gui(tmp_path, monkeypatch) -> None:
     env["OMNIME_DB_PATH"] = str(tmp_path / "check_iso.db")
     env["OMNIME_LIBRARY_DIR"] = str(tmp_path / "Bib")
     env["OMNIME_LOG_DIR"] = str(tmp_path / "logs")
+    env["QBITTORRENT_URL"] = "http://127.0.0.1:19999"
+    script = (
+        "import sys, Omnime; "
+        "from omnime.adapters import QBittorrentAdapter; "
+        "from omnime.domain.downloader_diagnostics import DiagnosticoConexaoDownloader; "
+        "from omnime.domain.enums import StatusConexaoDownloader; "
+        "QBittorrentAdapter.diagnosticar_conexao = lambda self: DiagnosticoConexaoDownloader("
+        "ok=False, codigo=StatusConexaoDownloader.OFFLINE_RECUSADO, "
+        "mensagem='qBittorrent offline (simulado).', url_testada=self._url); "
+        "code = Omnime.main(['--check']); "
+        "assert code == 0; "
+        "assert 'PySide6' not in sys.modules, 'PySide6 foi importado em --check!'; "
+        "assert 'omnime.ui.pyside6' not in sys.modules; "
+        "assert 'tkinter' not in sys.modules"
+    )
     proc = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "import sys, Omnime; code = Omnime.main(['--check']); "
-            "assert code == 0; "
-            "assert 'PySide6' not in sys.modules, 'PySide6 foi importado em --check!'; "
-            "assert 'omnime.ui.pyside6' not in sys.modules; "
-            "assert 'tkinter' not in sys.modules",
-        ],
+        [sys.executable, "-c", script],
         cwd=str(tmp_path),
         env=env,
         capture_output=True,
@@ -316,9 +352,30 @@ def test_controlador_force_episode_translation(tmp_path) -> None:
     ctrl.on_closing()
 
 
-def test_save_settings_propaga_adaptadores_para_todos_subservicos(tmp_path) -> None:
+def test_save_settings_propaga_adaptadores_para_todos_subservicos(tmp_path, monkeypatch) -> None:
     """Regressao CRIT-01: salvar configuracoes sincroniza todas as sub-instancias internas."""
     from omnime.adapters import MpcHcAdapter, TradutorLegendasCliAdapter
+
+    monkeypatch.setattr(
+        QBittorrentAdapter,
+        "diagnosticar_conexao",
+        lambda self: DiagnosticoConexaoDownloader(
+            ok=False,
+            codigo=StatusConexaoDownloader.OFFLINE_RECUSADO,
+            mensagem="qBittorrent offline (simulado).",
+            url_testada=self._url,
+        ),
+    )
+    monkeypatch.setattr(
+        OrquestradorOmnime,
+        "garantir_qbittorrent_pronto",
+        lambda self, **kwargs: DiagnosticoConexaoDownloader(
+            ok=False,
+            codigo=StatusConexaoDownloader.OFFLINE_RECUSADO,
+            mensagem="qBittorrent offline (simulado).",
+            url_testada="http://127.0.0.1:9095",
+        ),
+    )
 
     orq = OrquestradorOmnime(
         repo=RepositorioSqlite(str(tmp_path / "prop.db")),
@@ -361,12 +418,12 @@ def test_save_settings_propaga_adaptadores_para_todos_subservicos(tmp_path) -> N
 
 def test_controlador_contratos_fase1_tema_ferramenta_url_e_dtos(tmp_path, monkeypatch) -> None:
     """Valida novos contratos agnosticos da Fase 1 no ControladorApp."""
-    from omnime.contratos_ui import (
+    from omnime.preferencias_portateis import PreferenciasPortateis
+    from omnime.presentation.contracts import (
         CacheCleanupResultDTO,
         DiagnosticoSistemaDTO,
         ReleaseCandidateDTO,
     )
-    from omnime.preferencias_portateis import PreferenciasPortateis
 
     pref_path = tmp_path / "preferencias.json"
     monkeypatch.setattr(PreferenciasPortateis, "obter_caminho_padrao", lambda: str(pref_path))
@@ -427,7 +484,7 @@ def test_controlador_contratos_fase1_tema_ferramenta_url_e_dtos(tmp_path, monkey
             ),
             None,
         )
-        resultados_pt: list[tuple[Optional[ReleaseCandidateDTO], Optional[str]]] = []
+        resultados_pt: list[tuple[ReleaseCandidateDTO | None, str | None]] = []
         ctrl.buscar_versao_pt("501:ep01", lambda cand, err: resultados_pt.append((cand, err)))
         assert len(resultados_pt) == 1
         assert isinstance(resultados_pt[0][0], ReleaseCandidateDTO)

@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import os
+import sys
+
 import pytest
 
 
 @pytest.fixture(scope="session", autouse=True)
 def isolar_sessao_testes(tmp_path_factory):
     """Isola diretorios globais ja no escopo de sessao (antes de fixtures scope=module)."""
-    from omnime import config as mod_config, preferencias_portateis as mod_pref
+    from omnime import preferencias_portateis as mod_pref
     from omnime.adapters import anilist_adapter as mod_anilist
-    from omnime.config import GerenciadorConfig
     from omnime.infra import (
         config_store as mod_config_store,
         paths as mod_paths,
@@ -20,14 +21,11 @@ def isolar_sessao_testes(tmp_path_factory):
 
     sess_dir = tmp_path_factory.mktemp("omnime_session")
     sess_str = str(sess_dir)
-    orig_proj = GerenciadorConfig.DIRETORIO_PROJETO
-    orig_exec = GerenciadorConfig.DIRETORIO_EXECUCAO
     orig_obter = PreferenciasPortateis.__dict__["obter_caminho_padrao"]
 
     orig_paths_exec = mod_paths.obter_diretorio_execucao
     orig_store_exec = mod_config_store.obter_diretorio_execucao
     orig_pref_exec = mod_pref.obter_diretorio_execucao
-    orig_cfg_exec = mod_config.obter_diretorio_execucao
 
     orig_paths_capas = mod_paths.obter_capas_dir_padrao
     orig_store_capas = mod_config_store.obter_capas_dir_padrao
@@ -43,15 +41,12 @@ def isolar_sessao_testes(tmp_path_factory):
     mod_paths.obter_diretorio_execucao = _sess_exec
     mod_config_store.obter_diretorio_execucao = _sess_exec
     mod_pref.obter_diretorio_execucao = _sess_exec
-    mod_config.obter_diretorio_execucao = _sess_exec
 
     mod_paths.obter_capas_dir_padrao = _sess_capas
     mod_config_store.obter_capas_dir_padrao = _sess_capas
     mod_season_cache.obter_capas_dir_padrao = _sess_capas
     mod_anilist.obter_capas_dir_padrao = _sess_capas
 
-    GerenciadorConfig.DIRETORIO_PROJETO = sess_str
-    GerenciadorConfig.DIRETORIO_EXECUCAO = sess_str
     PreferenciasPortateis.obter_caminho_padrao = classmethod(
         lambda cls: str(sess_dir / cls.NOME_ARQUIVO)
     )
@@ -59,15 +54,12 @@ def isolar_sessao_testes(tmp_path_factory):
     mod_paths.obter_diretorio_execucao = orig_paths_exec
     mod_config_store.obter_diretorio_execucao = orig_store_exec
     mod_pref.obter_diretorio_execucao = orig_pref_exec
-    mod_config.obter_diretorio_execucao = orig_cfg_exec
 
     mod_paths.obter_capas_dir_padrao = orig_paths_capas
     mod_config_store.obter_capas_dir_padrao = orig_store_capas
     mod_season_cache.obter_capas_dir_padrao = orig_cache_capas
     mod_anilist.obter_capas_dir_padrao = orig_anilist_capas
 
-    GerenciadorConfig.DIRETORIO_PROJETO = orig_proj
-    GerenciadorConfig.DIRETORIO_EXECUCAO = orig_exec
     PreferenciasPortateis.obter_caminho_padrao = orig_obter
 
 
@@ -118,9 +110,8 @@ def isolar_ambiente_testes(tmp_path, monkeypatch):
     lib_dir.mkdir(parents=True, exist_ok=True)
     monkeypatch.setenv("OMNIME_LIBRARY_DIR", str(lib_dir))
 
-    from omnime import config as mod_config, preferencias_portateis as mod_pref
+    from omnime import preferencias_portateis as mod_pref
     from omnime.adapters import anilist_adapter as mod_anilist
-    from omnime.config import GerenciadorConfig
     from omnime.infra import (
         config_store as mod_config_store,
         paths as mod_paths,
@@ -141,22 +132,18 @@ def isolar_ambiente_testes(tmp_path, monkeypatch):
     monkeypatch.setattr(mod_paths, "obter_diretorio_execucao", _proj_exec)
     monkeypatch.setattr(mod_config_store, "obter_diretorio_execucao", _proj_exec)
     monkeypatch.setattr(mod_pref, "obter_diretorio_execucao", _proj_exec)
-    monkeypatch.setattr(mod_config, "obter_diretorio_execucao", _proj_exec)
 
     monkeypatch.setattr(mod_paths, "obter_capas_dir_padrao", _proj_capas)
     monkeypatch.setattr(mod_config_store, "obter_capas_dir_padrao", _proj_capas)
     monkeypatch.setattr(mod_season_cache, "obter_capas_dir_padrao", _proj_capas)
     monkeypatch.setattr(mod_anilist, "obter_capas_dir_padrao", _proj_capas)
 
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_PROJETO", proj_str)
-    monkeypatch.setattr(GerenciadorConfig, "DIRETORIO_EXECUCAO", proj_str)
     pref_path = proj_dir / PreferenciasPortateis.NOME_ARQUIVO
     monkeypatch.setattr(
         PreferenciasPortateis,
         "obter_caminho_padrao",
         classmethod(lambda cls: str(pref_path)),
     )
-    GerenciadorConfig.resetar_inicializacao()
 
     yield {
         "log_dir": str(log_dir),
@@ -164,4 +151,17 @@ def isolar_ambiente_testes(tmp_path, monkeypatch):
         "lib_dir": str(lib_dir),
     }
 
-    GerenciadorConfig.resetar_inicializacao()
+    if "PySide6.QtWidgets" in sys.modules:
+        from PySide6.QtCore import QCoreApplication, QEvent
+        from PySide6.QtWidgets import QApplication
+
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            for widget in list(app.topLevelWidgets()):
+                try:
+                    widget.close()
+                    widget.deleteLater()
+                except RuntimeError:
+                    pass
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+            app.processEvents()

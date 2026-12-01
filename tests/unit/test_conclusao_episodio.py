@@ -4,14 +4,15 @@ from __future__ import annotations
 import os
 from pathlib import Path
 from unittest.mock import MagicMock
+
 import pytest
 
-from omnime.config import GerenciadorConfig, salvar_config_em_env
-from omnime.contratos_ui import AppConfigDTO, EpisodeViewDTO, InterfaceGraficaPort
 from omnime.controlador import ControladorApp
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import PlayerSessionStatus, SearchProfile, TrackedEpisode
+from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import AppConfigDTO, EpisodeViewDTO, InterfaceGraficaPort
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.ui.pyside6.card_episodio import CardEpisodioQt
 from omnime.ui.pyside6.modal_confirmacao_conclusao import ModalConfirmacaoConclusaoQt
@@ -59,11 +60,12 @@ def _criar_orquestrador_isolado(tmp_path: Path, lib_dir: Path | None = None) -> 
 
 def test_config_auto_delete_watched_video_e_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Valida leitura e persistencia da flag auto_delete_watched_video."""
+    store = EnvJsonConfigStore(diretorio_execucao=str(tmp_path), diretorio_projeto=str(tmp_path))
     monkeypatch.setenv("OMNIME_AUTO_DELETE_WATCHED", "true")
-    assert GerenciadorConfig.get_auto_delete_watched_video() is True
+    assert store.carregar().auto_delete_watched_video is True
 
     monkeypatch.setenv("OMNIME_AUTO_DELETE_WATCHED", "0")
-    assert GerenciadorConfig.get_auto_delete_watched_video() is False
+    assert store.carregar().auto_delete_watched_video is False
 
     caminho_env = str(tmp_path / ".env")
     cfg = AppConfigDTO(
@@ -75,8 +77,8 @@ def test_config_auto_delete_watched_video_e_env(monkeypatch: pytest.MonkeyPatch,
         qb_password="pwd",
         auto_delete_watched_video=True,
     )
-    salvar_config_em_env(caminho_env, cfg)
-    with open(caminho_env, "r", encoding="utf-8") as f:
+    store.salvar(caminho_env, cfg)
+    with open(caminho_env, encoding="utf-8") as f:
         conteudo = f.read()
     assert "OMNIME_AUTO_DELETE_WATCHED=true" in conteudo
 

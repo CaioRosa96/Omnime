@@ -4,6 +4,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
 from PIL import Image
 
 from omnime.adapters.anilist_adapter import AniListAdapter

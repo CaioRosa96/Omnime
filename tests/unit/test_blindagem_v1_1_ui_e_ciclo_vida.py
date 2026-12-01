@@ -1,19 +1,27 @@
 """Testes unitarios da blindagem v1.1.0 (ciclo de vida Qt, reuso in-place, concorrencia e UX inline)."""
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
-from dataclasses import replace
 import os
 import re
 import threading
-from typing import Any, Optional
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from typing import Any
 from unittest.mock import MagicMock
 
+import pytest
 from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
-import pytest
 
-from omnime.contratos_ui import (
+from omnime.controlador import ControladorApp
+from omnime.controlador_catalogo import ControladorCatalogo
+from omnime.domain.enums import EpisodeStatus
+from omnime.domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpisode
+from omnime.events import EpisodioAtualizado
+from omnime.infra.config_store import EnvJsonConfigStore
+from omnime.orquestrador import OrquestradorOmnime
+from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     BatchReconciliationResultDTO,
     DiagnosticoSistemaDTO,
@@ -22,15 +30,7 @@ from omnime.contratos_ui import (
     SearchProfileDTO,
     TrackedAnimeDTO,
 )
-from omnime.controlador import ControladorApp
-from omnime.controlador_catalogo import ControladorCatalogo
-from omnime.domain.enums import EpisodeStatus
-from omnime.domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpisode
-from omnime.events import EpisodioAtualizado
-from omnime.infra.config_store import EnvJsonConfigStore
-from omnime.orquestrador import OrquestradorOmnime
 from omnime.presentation.theme_tokens import TEMAS
-from omnime.preferencias_portateis import PreferenciasPortateis
 from omnime.repositories.sqlite_repository import RepositorioSqlite
 from omnime.ui.factory import criar_interface
 from omnime.ui.pyside6.app import InterfaceGraficaQt
@@ -139,7 +139,7 @@ def test_confirmacoes_inline_remover_e_buscar_pt_sem_qmessagebox(
         monkeypatch.setattr(
             QMessageBox,
             fn,
-            lambda *a, **kw: pytest.fail(f"QMessageBox.{fn} nao deve ser aberto no fluxo inline"),
+            lambda *a, _fn=fn, **kw: pytest.fail(f"QMessageBox.{_fn} nao deve ser aberto no fluxo inline"),
         )
 
     removidos: list[int] = []
@@ -242,8 +242,8 @@ def test_sync_season_descarta_resposta_fora_de_ordem_com_sync_seq() -> None:
     item_novo = SeasonCatalogEntry(anilist_id=20, canonical_title="Temporada Nova")
 
     def _sincronizar_temporada(
-        season: Optional[str] = None,
-        year: Optional[int] = None,
+        season: str | None = None,
+        year: int | None = None,
         usar_cache_se_disponivel: bool = False,
     ) -> list[SeasonCatalogEntry]:
         _ = usar_cache_se_disponivel

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from omnime.contratos_ui import (
+from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     EpisodeViewDTO,
     InterfaceGraficaPort,
@@ -106,6 +106,7 @@ def test_fabrica_ui_backends_suportados_e_erros() -> None:
 
 def test_pyside6_interface_cumpre_contrato_interface_grafica_port() -> None:
     from PySide6.QtWidgets import QApplication
+
     from omnime.ui.pyside6.app import InterfaceGraficaQt
 
     view = criar_interface("pyside6")

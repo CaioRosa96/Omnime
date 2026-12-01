@@ -1,7 +1,10 @@
 """Testes unitarios para os Value Objects e Entidades do dominio do Omnime."""
 from __future__ import annotations
 
+from dataclasses import FrozenInstanceError
+
 import pytest
+
 from omnime.domain.enums import EpisodeStatus, MediaType, RecapPolicy
 from omnime.domain.models import (
     MediaIdentity,
@@ -23,14 +26,14 @@ def test_media_identity_imutabilidade_e_colecoes():
     )
 
     # Verifica imutabilidade basica
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         media.canonical_title = "Outro Titulo"
 
     # Verifica que colecoes foram convertidas para tipos imutaveis
-    with pytest.raises(Exception):
+    with pytest.raises(TypeError):
         media.external_ids["anilist"] = 999999
 
-    with pytest.raises(Exception):
+    with pytest.raises(AttributeError):
         media.aliases.append("Novo Alias")
 
     assert media.external_ids["anilist"] == 139587
@@ -47,7 +50,7 @@ def test_search_profile_defaults_e_imutabilidade():
     assert isinstance(profile.preferred_groups, tuple)
     assert profile.recap_policy == RecapPolicy.IGNORAR
 
-    with pytest.raises(Exception):
+    with pytest.raises(FrozenInstanceError):
         profile.preferred_groups += ("OutroGrupo",)
 
 

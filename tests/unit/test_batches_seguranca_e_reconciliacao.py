@@ -1,7 +1,7 @@
 """Testes de regressao para seguranca de torrent_hash compartilhado e ReconciliadorBatchLocalService."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -22,7 +22,7 @@ def test_cancelar_substituicao_nao_apaga_torrent_compartilhado_em_batch(tmp_path
     lib_dir.mkdir()
 
     hash_batch = "e" * 40
-    passado = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     repo.salvar_obra(7001, "Clevatess II", SearchProfile())
     repo.salvar_episodio(
         TrackedEpisode(
@@ -88,7 +88,7 @@ def test_auditoria_e_retradutor_resolvem_via_obter_arquivo_episodio(tmp_path: Pa
     )
 
     repo.salvar_obra(7002, "Clevatess II", SearchProfile())
-    passado = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=3)).isoformat()
     repo.salvar_episodio(
         TrackedEpisode(
             "7002:ep02", 7002, 2.0, passado,
@@ -166,7 +166,7 @@ def test_reconciliador_batch_local_corrige_ep_errado_e_substitui_tdl_sem_tocar_s
     avulso_dub = pasta_temp_anime / "[Yameii] Clevatess - S02E03 [English Dub] [1080p].mkv"
 
     for arq in (seed_ep1, seed_ep2, seed_ep3, seed_ep10, avulso_dub):
-        arq.write_bytes(f"seed_{arq.name}".encode("utf-8"))
+        arq.write_bytes(f"seed_{arq.name}".encode())
 
     # Estado degradado previo na Biblioteca e no banco:
     pasta_bib = lib_dir / "Clevatess II"
@@ -176,7 +176,7 @@ def test_reconciliador_batch_local_corrige_ep_errado_e_substitui_tdl_sem_tocar_s
     proc_tdl_ep3 = pasta_bib / "[Yameii] Clevatess - S02E03_PT-BR.mkv"
     proc_tdl_ep3.write_bytes(b"tdl_ruim_dub")
 
-    passado = (datetime.now(timezone.utc) - timedelta(hours=4)).isoformat()
+    passado = (datetime.now(UTC) - timedelta(hours=4)).isoformat()
     # ep01: estava com erro de busca
     repo.salvar_episodio(
         TrackedEpisode("7003:ep01", 7003, 1.0, passado, status=EpisodeStatus.ATRASADO_OU_ERRO, error_message="Erro")
@@ -231,5 +231,5 @@ def test_reconciliador_batch_local_corrige_ep_errado_e_substitui_tdl_sem_tocar_s
 
     # Garantia absoluta: NENHUM arquivo em _temp_downloads (seeding) foi apagado ou alterado!
     for arq in (seed_ep1, seed_ep2, seed_ep3, seed_ep10, avulso_dub):
-        assert arq.is_file() and arq.read_bytes() == f"seed_{arq.name}".encode("utf-8")
+        assert arq.is_file() and arq.read_bytes() == f"seed_{arq.name}".encode()
     orq.encerrar()

@@ -1,8 +1,8 @@
 """Duble em memoria de RepositoryPort para testes rapidos sem I/O SQLite."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
-from typing import Optional, Sequence
 
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.formatadores import atingiu_limiar_assistido
@@ -22,13 +22,13 @@ class FakeRepository:
         anilist_id: int,
         canonical_title: str,
         profile: SearchProfile,
-        title_romaji: Optional[str] = None,
-        title_english: Optional[str] = None,
-        title_native: Optional[str] = None,
-        total_episodes: Optional[int] = None,
-        studio: Optional[str] = None,
-        cover_url: Optional[str] = None,
-        cover_local_path: Optional[str] = None,
+        title_romaji: str | None = None,
+        title_english: str | None = None,
+        title_native: str | None = None,
+        total_episodes: int | None = None,
+        studio: str | None = None,
+        cover_url: str | None = None,
+        cover_local_path: str | None = None,
     ) -> None:
         existente = self.obras.get(anilist_id)
         self.obras[anilist_id] = TrackedMedia(
@@ -54,7 +54,7 @@ class FakeRepository:
             self.episodios.pop(eid, None)
         return existed
 
-    def obter_obra(self, anilist_id: int) -> Optional[TrackedMedia]:
+    def obter_obra(self, anilist_id: int) -> TrackedMedia | None:
         return self.obras.get(anilist_id)
 
     def listar_obras(self) -> list[TrackedMedia]:
@@ -81,10 +81,10 @@ class FakeRepository:
             )
         self.episodios[ep.episode_id] = ep
 
-    def obter_episodio(self, episode_id: str) -> Optional[TrackedEpisode]:
+    def obter_episodio(self, episode_id: str) -> TrackedEpisode | None:
         return self.episodios.get(episode_id)
 
-    def obter_episodio_por_numero(self, anilist_id: int, episode_number: float) -> Optional[TrackedEpisode]:
+    def obter_episodio_por_numero(self, anilist_id: int, episode_number: float) -> TrackedEpisode | None:
         for ep in self.episodios.values():
             if ep.anilist_id == anilist_id and abs(ep.episode_number - episode_number) < 0.001:
                 return ep
@@ -92,8 +92,8 @@ class FakeRepository:
 
     def listar_episodios(
         self,
-        anilist_id: Optional[int] = None,
-        status: Optional[EpisodeStatus] = None,
+        anilist_id: int | None = None,
+        status: EpisodeStatus | None = None,
     ) -> list[TrackedEpisode]:
         res = [
             ep
@@ -114,7 +114,7 @@ class FakeRepository:
         episode_id: str,
         position_ms: int,
         duration_ms: int,
-        is_watched: Optional[bool] = None,
+        is_watched: bool | None = None,
     ) -> bool:
         ep = self.episodios.get(episode_id)
         if ep is None:

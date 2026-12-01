@@ -1,17 +1,17 @@
 """Testes cruzados da Fonte Unica da Verdade (InfoVersao, temas, URLs e chaves de configuracao)."""
 from __future__ import annotations
 
-from pathlib import Path
 import re
 import tomllib
+from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
 from omnime import InfoVersao, __version__
-from omnime.contratos_ui import AppConfigDTO
 from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.logger import VERSAO_APP
 from omnime.preferencias_portateis import PreferenciasPortateis
+from omnime.presentation.contracts import AppConfigDTO
 from omnime.presentation.theme_tokens import CHAVES_TEMAS_VALIDOS, TEMAS
 from omnime.services.diagnostico_sistema import coletar_diagnostico_sistema
 from omnime.ui.factory import criar_interface

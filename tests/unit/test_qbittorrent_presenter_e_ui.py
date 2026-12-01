@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QApplication
 
-from omnime.contratos_ui import AppConfigDTO, SystemStatusDTO
+from omnime.presentation.contracts import AppConfigDTO, SystemStatusDTO
 from omnime.presentation.qbittorrent_presenter import (
     apresentar_config_qbittorrent,
     formatar_diagnostico_qbittorrent_ui,

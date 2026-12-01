@@ -5,11 +5,11 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QApplication
 
-from omnime.contratos_ui import AppConfigDTO, EpisodeViewDTO, SystemStatusDTO
 from omnime.controlador_episodios import ControladorEpisodios
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import SearchProfile, TrackedEpisode
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.presentation.contracts import AppConfigDTO, EpisodeViewDTO, SystemStatusDTO
 from omnime.presentation.episode_card_presenter import apresentar_card_episodio
 from omnime.ui.pyside6.banner_onboarding_qt import BannerOnboardingQt
 from omnime.ui.pyside6.card_episodio import CardEpisodioQt

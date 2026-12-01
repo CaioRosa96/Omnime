@@ -4,9 +4,9 @@ from __future__ import annotations
 import logging
 from unittest.mock import MagicMock, patch
 
+import pytest
 from PySide6.QtCore import qInstallMessageHandler
 from PySide6.QtWidgets import QApplication
-import pytest
 
 from omnime.adapters.tradutor_cli_adapter import TradutorLegendasCliAdapter
 from omnime.domain.enums import EpisodeStatus

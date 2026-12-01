@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime
+
 from omnime import InfoVersao, __version__
 from omnime.logger import (
     VERSAO_APP,
@@ -62,7 +63,7 @@ def test_handler_arquivo_com_teto(tmp_path):
     tamanho_final = os.path.getsize(caminho_log)
     # Deve respeitar aproximadamente o teto com o aviso final sem explodir
     assert tamanho_final >= teto_pequeno
-    with open(caminho_log, "r", encoding="utf-8") as f:
+    with open(caminho_log, encoding="utf-8") as f:
         conteudo = f.read()
     assert "Limite diario de log atingido" in conteudo
 

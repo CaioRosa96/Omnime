@@ -4,9 +4,9 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from omnime.contratos_ui import EpisodeViewDTO, SearchProfileDTO, TrackedAnimeDTO
 from omnime.domain.enums import EpisodeStatus
 from omnime.domain.models import SearchProfile, TrackedEpisode
+from omnime.presentation.contracts import EpisodeViewDTO, SearchProfileDTO, TrackedAnimeDTO
 from omnime.presentation.watchlist_state import montar_plano_watchlist
 from omnime.presentation.watchlist_summary import (
     calcular_resumo_bloco_watchlist,
