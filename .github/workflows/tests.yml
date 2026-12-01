@@ -1,0 +1,100 @@
+name: CI - Qualidade e Testes
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, Tipagem, Testes Unitarios e Diagnostico
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: "."
+      QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: C:\Windows\Fonts
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias de desenvolvimento
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt ruff mypy pytest-cov
+
+      - name: Lint estatico (ruff)
+        run: ruff check omnime tests packaging Omnime.py
+
+      - name: Verificacao de tipos (mypy)
+        run: mypy omnime
+
+      - name: Suite de testes unitarios com cobertura de branches
+        run: pytest tests/unit -v --durations=10 --cov=omnime --cov-branch --cov-report=term-missing --cov-report=json:coverage.json
+
+      - name: Gate de cobertura do nucleo nao-GUI (>= 85% linhas, >= 65% branches)
+        run: |
+          @'
+          import json, pathlib
+
+          raiz = pathlib.Path.cwd().resolve()
+          dados = json.loads(pathlib.Path("coverage.json").read_text(encoding="utf-8"))
+          linhas_cov = linhas_tot = branches_cov = branches_tot = 0
+          for arq, info in dados.get("files", {}).items():
+              p = pathlib.Path(arq)
+              if p.is_absolute():
+                  try:
+                      rel = p.resolve().relative_to(raiz).as_posix()
+                  except ValueError:
+                      continue
+              else:
+                  rel = arq.replace("\\", "/").lstrip("./")
+              rel_low = rel.lower()
+              if not rel_low.startswith("omnime/") or rel_low.startswith("omnime/ui/pyside6/"):
+                  continue
+              resumo = info.get("summary", {})
+              linhas_cov += int(resumo.get("covered_lines", 0))
+              linhas_tot += int(resumo.get("num_statements", 0))
+              branches_cov += int(resumo.get("covered_branches", 0))
+              branches_tot += int(resumo.get("num_branches", 0))
+
+          assert linhas_tot > 0, "Nenhum arquivo do nucleo nao-GUI encontrado em coverage.json."
+          assert branches_tot > 0, "Nenhum branch medido em coverage.json (verifique --cov-branch)."
+          pct_linhas = 100.0 * linhas_cov / linhas_tot
+          pct_branches = 100.0 * branches_cov / branches_tot
+          print(
+              f"Nucleo nao-GUI: {pct_linhas:.2f}% linhas ({linhas_cov}/{linhas_tot}) | "
+              f"{pct_branches:.2f}% branches ({branches_cov}/{branches_tot})"
+          )
+          assert pct_linhas >= 85.0, f"Cobertura de linhas do nucleo nao-GUI abaixo de 85%: {pct_linhas:.2f}%"
+          assert pct_branches >= 65.0, f"Cobertura de branches do nucleo nao-GUI abaixo de 65%: {pct_branches:.2f}%"
+          '@ | python -
+
+      - name: Suite smoke E2E deterministica
+        run: pytest tests/e2e -v
+
+      - name: Smoke headless (Omnime.py --check)
+        run: |
+          $env:OMNIME_DB_PATH = Join-Path $env:RUNNER_TEMP "ci_check.db"
+          $env:OMNIME_LIBRARY_DIR = Join-Path $env:RUNNER_TEMP "ci_biblioteca"
+          $env:OMNIME_LOG_DIR = Join-Path $env:RUNNER_TEMP "ci_logs"
+          $env:QBITTORRENT_PROFILE_DIR = Join-Path $env:RUNNER_TEMP "ci_qb_profile"
+          python Omnime.py --check

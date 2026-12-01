@@ -1,0 +1,131 @@
+name: Release - Build Sidecar Windows
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Validar, Compilar (--onedir) e Publicar Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      PYTHONUTF8: "1"
+      PYTHONPATH: "."
+      QT_QPA_PLATFORM: offscreen
+      QT_QPA_FONTDIR: C:\Windows\Fonts
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias de build e validacao
+        run: python -m pip install --upgrade pip && pip install -r requirements.txt ruff mypy pyinstaller
+
+      - name: Lint estatico (ruff)
+        run: ruff check omnime tests packaging Omnime.py
+
+      - name: Verificacao de tipos (mypy)
+        run: mypy omnime
+
+      - name: Executar suite unitaria
+        run: pytest tests/unit -v --durations=10
+
+      - name: Executar suite smoke E2E
+        run: pytest tests/e2e -v
+
+      - name: Smoke headless (Omnime.py --check)
+        run: |
+          $env:OMNIME_DB_PATH = Join-Path $env:RUNNER_TEMP "release_check.db"
+          $env:OMNIME_LIBRARY_DIR = Join-Path $env:RUNNER_TEMP "release_biblioteca"
+          $env:OMNIME_LOG_DIR = Join-Path $env:RUNNER_TEMP "release_logs"
+          $env:QBITTORRENT_PROFILE_DIR = Join-Path $env:RUNNER_TEMP "release_qb_profile"
+          python Omnime.py --check
+
+      - name: Validar aderencia da tag com InfoVersao.NUMERO
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          $versaoCodigo = (python -c "from omnime.versao import InfoVersao; print(InfoVersao.NUMERO)").Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $versaoCodigo) {
+            throw "Falha ao ler InfoVersao.NUMERO."
+          }
+          $tagEsperada = "v$versaoCodigo"
+          if ($env:GITHUB_REF_NAME -ne $tagEsperada) {
+            throw "Tag '$($env:GITHUB_REF_NAME)' diverge de InfoVersao.NUMERO ('$tagEsperada')."
+          }
+
+      - name: Compilar distribuicao Sidecar (--onedir) e gerar SHA256SUMS.txt
+        run: python packaging/build.py --pacote-release
+
+      - name: Verificar conformidade LGPLv3, integridade SHA-256 e ausencia de .env
+        run: |
+          $versaoCodigo = (python -c "from omnime.versao import InfoVersao; print(InfoVersao.NUMERO)").Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $versaoCodigo) {
+            throw "Falha ao ler InfoVersao.NUMERO."
+          }
+          $zipPath = Join-Path "dist" "Omnime-v$versaoCodigo-win64.zip"
+          if (-not (Test-Path $zipPath)) { throw "Pacote esperado '$zipPath' nao encontrado em dist/." }
+          $sums = Join-Path "dist" "SHA256SUMS.txt"
+          if (-not (Test-Path $sums)) { throw "SHA256SUMS.txt nao encontrado em dist/." }
+          if (-not (Test-Path "dist\Omnime\Omnime.exe")) { throw "dist\Omnime\Omnime.exe ausente." }
+          if (-not (Test-Path "dist\Omnime\LICENSES")) { throw "dist\Omnime\LICENSES ausente (conformidade LGPLv3)." }
+          $env:RELEASE_ZIP_PATH = (Resolve-Path $zipPath).Path
+          $env:RELEASE_SUMS_PATH = (Resolve-Path $sums).Path
+          @'
+          import hashlib, os, pathlib, zipfile
+
+          zip_path = pathlib.Path(os.environ["RELEASE_ZIP_PATH"])
+          sums_text = pathlib.Path(os.environ["RELEASE_SUMS_PATH"]).read_text(encoding="utf-8")
+          sha_real = hashlib.sha256(zip_path.read_bytes()).hexdigest().lower()
+          assert f"{sha_real}  {zip_path.name.lower()}" in sums_text.lower(), (
+              "SHA-256 ou nome do pacote divergente em SHA256SUMS.txt"
+          )
+          with zipfile.ZipFile(zip_path) as zf:
+              nomes = [n.lower() for n in zf.namelist()]
+              assert not any(n.endswith("/.env") or n == ".env" for n in nomes), ".env vazou no pacote!"
+              assert any(n.endswith("/omnime.exe") for n in nomes), "Omnime.exe ausente no zip!"
+              assert any("/_internal/" in n for n in nomes), "_internal/ ausente no zip!"
+              assert any("/licenses/" in n for n in nomes), "LICENSES/ ausente no zip!"
+          print("Pacote de release validado:", zip_path.name, sha_real)
+          '@ | python -
+
+      - name: Publicar artefatos da compilacao
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnime-win64-release
+          path: |
+            dist/Omnime-v*-win64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publicar GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $versaoCodigo = (python -c "from omnime.versao import InfoVersao; print(InfoVersao.NUMERO)").Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $versaoCodigo) {
+            throw "Falha ao ler InfoVersao.NUMERO."
+          }
+          $zip = (Resolve-Path (Join-Path "dist" "Omnime-v$versaoCodigo-win64.zip")).Path
+          $sums = (Resolve-Path "dist/SHA256SUMS.txt").Path
+          gh release view "$env:GITHUB_REF_NAME" *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload "$env:GITHUB_REF_NAME" "$zip" "$sums" --clobber
+          } else {
+            gh release create "$env:GITHUB_REF_NAME" "$zip" "$sums" --title "Omnime $env:GITHUB_REF_NAME" --generate-notes
+          }
