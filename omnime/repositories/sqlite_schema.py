@@ -61,7 +61,7 @@ SCHEMA_SQL = """
 def mapear_obra(cursor: sqlite3.Cursor, row: tuple) -> TrackedMedia:
     """Converte tupla crua da tabela tracked_media em entidade TrackedMedia."""
     col_names = [d[0] for d in cursor.description]
-    d = dict(zip(col_names, row))
+    d = dict(zip(col_names, row, strict=True))
     return TrackedMedia(
         anilist_id=int(d["anilist_id"]),
         canonical_title=str(d["canonical_title"]),
@@ -79,7 +79,7 @@ def mapear_obra(cursor: sqlite3.Cursor, row: tuple) -> TrackedMedia:
 def mapear_episodio(cursor: sqlite3.Cursor, row: tuple) -> TrackedEpisode:
     """Converte tupla crua da tabela tracked_episodes em entidade TrackedEpisode."""
     col_names = [d[0] for d in cursor.description]
-    d = dict(zip(col_names, row))
+    d = dict(zip(col_names, row, strict=True))
     return TrackedEpisode(
         episode_id=d["episode_id"],
         anilist_id=d["anilist_id"],

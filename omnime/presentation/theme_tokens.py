@@ -1,8 +1,8 @@
 """Tokens visuais, catalogo e mapeamento puro de cores de tema (Zero-GUI e sem I/O)."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Mapping, Optional
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,20 +146,20 @@ _STATUS_BADGE_MAP: dict[str, tuple[str, str]] = {
 }
 
 
-def resolver_chave_tema(nome_tema: Optional[str]) -> str:
+def resolver_chave_tema(nome_tema: str | None) -> str:
     """Resolve uma chave de tema valida aplicando fallback deterministico para 'escuro'."""
     if nome_tema and nome_tema in TEMAS:
         return nome_tema
     return "escuro"
 
 
-def obter_paleta_tema(nome_tema: Optional[str]) -> dict[str, str | int]:
+def obter_paleta_tema(nome_tema: str | None) -> dict[str, str | int]:
     """Retorna uma copia da paleta correspondente ao tema informado."""
     return dict(TEMAS[resolver_chave_tema(nome_tema)])
 
 
 def obter_cores_badge(
-    status: str, cores: Optional[Mapping[str, str | int]] = None
+    status: str, cores: Mapping[str, str | int] | None = None
 ) -> tuple[str, str]:
     """Retorna o par (cor_fundo, cor_texto) correspondente ao status do episodio."""
     paleta = cores if cores is not None else TEMAS["escuro"]

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from ..domain.enums import StatusConexaoDownloader
 from .contracts import SystemStatusDTO
@@ -74,7 +73,7 @@ def formatar_diagnostico_qbittorrent_ui(
 def apresentar_config_qbittorrent(
     modo: str,
     exe_path: str,
-    status: Optional[SystemStatusDTO] = None,
+    status: SystemStatusDTO | None = None,
 ) -> QBittorrentConfigVM:
     """Projeta o estado da secao qBittorrent respeitando Progressive Disclosure."""
     modo_norm = "avancado" if str(modo or "").strip().lower() == "avancado" else "gerenciado"
@@ -117,7 +116,7 @@ def apresentar_config_qbittorrent(
     )
 
 
-def formatar_status_rodape_integracoes(status: SystemStatusDTO) -> Optional[str]:
+def formatar_status_rodape_integracoes(status: SystemStatusDTO) -> str | None:
     """Retorna alerta curto para o rodape quando o qBittorrent exigir acao do usuario."""
     if status.qbittorrent_online:
         return None

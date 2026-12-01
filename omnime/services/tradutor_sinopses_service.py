@@ -2,10 +2,39 @@
 from __future__ import annotations
 
 import threading
-from typing import Optional
 
-from ..infra.synopsis_cache_store import SynopsisCacheStore
+from ..ports.synopsis_cache_port import SynopsisCachePort
 from ..ports.synopsis_translator_port import SynopsisTranslatorPort
+
+
+class _SynopsisCacheEmMemoria:
+    """Fallback em memoria sem I/O quando nenhum SynopsisCachePort persistente e injetado."""
+
+    def __init__(self) -> None:
+        self._lock = threading.RLock()
+        self._dados: dict[tuple[int, str], str] = {}
+
+    def definir_capas_dir(self, capas_dir: str) -> None:
+        _ = capas_dir
+
+    def obter(self, anilist_id: int, texto_original: str) -> str | None:
+        chave = (int(anilist_id), (texto_original or "").strip())
+        with self._lock:
+            return self._dados.get(chave)
+
+    def salvar(self, anilist_id: int, texto_original: str, texto_pt: str) -> None:
+        orig = (texto_original or "").strip()
+        pt = (texto_pt or "").strip()
+        if not orig or not pt:
+            return
+        with self._lock:
+            self._dados[(int(anilist_id), orig)] = pt
+
+    def limpar_disco(self) -> int:
+        with self._lock:
+            qtd = len(self._dados)
+            self._dados.clear()
+            return qtd
 
 
 class TradutorSinopsesService:
@@ -14,11 +43,10 @@ class TradutorSinopsesService:
     def __init__(
         self,
         translator: SynopsisTranslatorPort,
-        capas_dir: Optional[str] = None,
-        cache_store: Optional[SynopsisCacheStore] = None,
+        cache_store: SynopsisCachePort | None = None,
     ) -> None:
         self._translator = translator
-        self._cache = cache_store or SynopsisCacheStore(capas_dir=capas_dir)
+        self._cache: SynopsisCachePort = cache_store or _SynopsisCacheEmMemoria()
         self._em_voo_lock = threading.Lock()
         self._condicao = threading.Condition(self._em_voo_lock)
         self._em_voo: set[int] = set()
@@ -31,13 +59,13 @@ class TradutorSinopsesService:
         """Substitui o adaptador de traducao ativo."""
         self._translator = translator
 
-    def obter_traducao_cache(self, anilist_id: int, texto_original: str) -> Optional[str]:
+    def obter_traducao_cache(self, anilist_id: int, texto_original: str) -> str | None:
         """Consulta apenas o cache local de forma O(1) sem acionar rede."""
         return self._cache.obter(anilist_id, texto_original)
 
     def traduzir_sinopse(
         self, anilist_id: int, texto_original: str, idioma_destino: str = "pt"
-    ) -> Optional[str]:
+    ) -> str | None:
         """Retorna traducao do cache ou traduz via porta deduplicando requisicoes concorrentes."""
         limpo = (texto_original or "").strip()
         if not limpo:

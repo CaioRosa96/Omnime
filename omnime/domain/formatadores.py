@@ -1,8 +1,7 @@
 """Formatadores, constantes e funcoes puras de calculo do dominio do Omnime."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Optional
+from datetime import UTC, datetime, timedelta
 
 LIMIAR_ASSISTIDO_RATIO: float = 0.85
 CARENCIA_POS_EXIBICAO_MINUTOS: int = 30
@@ -44,40 +43,40 @@ def formatar_tamanho_bytes(num_bytes: int) -> str:
     return f"{int(valor)} B"
 
 
-def parse_iso_utc(iso_str: Optional[str]) -> Optional[datetime]:
+def parse_iso_utc(iso_str: str | None) -> datetime | None:
     """Converte string ISO-8601 em datetime timezone-aware em UTC."""
     if not iso_str:
         return None
     try:
         dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00"))
-        return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+        return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
     except (ValueError, TypeError):
         return None
 
 
 def episodio_liberado_para_busca(
-    airing_at_utc: Optional[str | datetime],
-    agora_utc: Optional[datetime] = None,
+    airing_at_utc: str | datetime | None,
+    agora_utc: datetime | None = None,
     carencia_minutos: int = CARENCIA_POS_EXIBICAO_MINUTOS,
 ) -> bool:
     """Indica se o horario oficial do episodio acrescido da carencia pos-exibicao ja passou."""
-    dt_ep: Optional[datetime]
+    dt_ep: datetime | None
     if isinstance(airing_at_utc, datetime):
-        dt_ep = airing_at_utc if airing_at_utc.tzinfo is not None else airing_at_utc.replace(tzinfo=timezone.utc)
+        dt_ep = airing_at_utc if airing_at_utc.tzinfo is not None else airing_at_utc.replace(tzinfo=UTC)
     else:
         dt_ep = parse_iso_utc(airing_at_utc)
     if dt_ep is None:
         return True
-    ref = agora_utc or datetime.now(timezone.utc)
+    ref = agora_utc or datetime.now(UTC)
     if ref.tzinfo is None:
-        ref = ref.replace(tzinfo=timezone.utc)
+        ref = ref.replace(tzinfo=UTC)
     return (dt_ep + timedelta(minutes=max(0, int(carencia_minutos)))) <= ref
 
 
 def obter_estacao_e_ano_atuais(
-    referencia: Optional[datetime] = None, uppercase: bool = False
+    referencia: datetime | None = None, uppercase: bool = False
 ) -> tuple[str, int]:
     """Retorna a estacao (Winter/Spring/Summer/Fall) e o ano da data de referencia."""
-    ref = referencia or datetime.now(timezone.utc)
+    ref = referencia or datetime.now(UTC)
     estacao = ESTACOES_ANO[(ref.month - 1) // 3]
     return (estacao.upper() if uppercase else estacao), ref.year

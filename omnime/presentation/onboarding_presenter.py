@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from .contracts import SystemStatusDTO
 from .qbittorrent_presenter import formatar_status_rodape_integracoes
@@ -32,7 +31,7 @@ class OnboardingBannerVM:
 
 
 def apresentar_banner_onboarding(
-    status: Optional[SystemStatusDTO], dispensado: bool = False
+    status: SystemStatusDTO | None, dispensado: bool = False
 ) -> OnboardingBannerVM:
     """Projeta SystemStatusDTO no estado da faixa de primeiro uso em 1 clique."""
     if status is None or dispensado:
@@ -83,7 +82,7 @@ def apresentar_banner_onboarding(
     )
 
 
-def formatar_status_rodape_completo(status: SystemStatusDTO) -> Optional[str]:
+def formatar_status_rodape_completo(status: SystemStatusDTO) -> str | None:
     """Retorna alerta coerente para o rodape quando qualquer servico essencial faltar."""
     alerta_qb = formatar_status_rodape_integracoes(status)
     if alerta_qb:

@@ -1,9 +1,10 @@
 """Servico de sessao de reproducao no MPC-HC, check-in e exclusao segura de video."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from dataclasses import replace
+from typing import Any
 
 from ..domain.enums import EpisodeStatus
 from ..domain.formatadores import (
@@ -29,9 +30,9 @@ class GerenciadorPlayerService:
         player: PlayerPort,
         library_dir: str,
         emitir_evento: Callable[[str, Any], None],
-        auto_delete_provider: Optional[Callable[[], bool]] = None,
-        downloader: Optional[DownloaderPort] = None,
-        temp_downloads_dir: Optional[str] = None,
+        auto_delete_provider: Callable[[], bool] | None = None,
+        downloader: DownloaderPort | None = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._player = player
@@ -40,13 +41,13 @@ class GerenciadorPlayerService:
         self._auto_delete_provider = auto_delete_provider or (lambda: False)
         self._downloader = downloader
         self._temp_downloads_dir = temp_downloads_dir
-        self.active_player_episode_id: Optional[str] = None
+        self.active_player_episode_id: str | None = None
 
     def definir_library_dir(self, novo_dir: str) -> None:
         """Atualiza o diretorio base da biblioteca."""
         self._library_dir = novo_dir
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 
@@ -59,7 +60,7 @@ class GerenciadorPlayerService:
         self._downloader = downloader
 
     @staticmethod
-    def _arquivo_corresponde_ao_episodio(filepath_player: Optional[str], ep: Optional[TrackedEpisode]) -> bool:
+    def _arquivo_corresponde_ao_episodio(filepath_player: str | None, ep: TrackedEpisode | None) -> bool:
         if not filepath_player or ep is None:
             return True
         caminhos = [c for c in (ep.processed_file_path, ep.raw_file_path) if c]
@@ -98,7 +99,7 @@ class GerenciadorPlayerService:
             self._emitir("episodio_atualizado", n)
         return True
 
-    def monitorar_sessao_player_ativa(self) -> Optional[TrackedEpisode]:
+    def monitorar_sessao_player_ativa(self) -> TrackedEpisode | None:
         """Consulta a sessao ativa do MPC-HC e grava progresso / check-in >= 85%."""
         ep_id = self.active_player_episode_id
         if not ep_id:
@@ -109,7 +110,7 @@ class GerenciadorPlayerService:
             return None
         status = self._player.obter_status_reproducao()
         mesmo_arquivo = self._arquivo_corresponde_ao_episodio(status.filepath, ep_atual)
-        atualizado: Optional[TrackedEpisode] = None
+        atualizado: TrackedEpisode | None = None
         if status.position_ms > 0 and mesmo_arquivo:
             dur = status.duration_ms if status.duration_ms > 0 else ep_atual.duration_ms
             assistido = True if atingiu_limiar_assistido(status.position_ms, dur) else None
@@ -174,7 +175,7 @@ class GerenciadorPlayerService:
             self._repo.limpar_arquivo_processado(ep.episode_id, limpar_raw=limpar_raw)
         return True
 
-    def concluir_episodio(self, episode_id: str, excluir_video: bool = False) -> Optional[TrackedEpisode]:
+    def concluir_episodio(self, episode_id: str, excluir_video: bool = False) -> TrackedEpisode | None:
         """Marca o episodio como assistido e exclui com seguranca o video da biblioteca se solicitado."""
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:
@@ -197,7 +198,7 @@ class GerenciadorPlayerService:
             self._emitir("episodio_atualizado", n)
         return novo
 
-    def alternar_episodio_assistido(self, episode_id: str, watched: bool) -> Optional[TrackedEpisode]:
+    def alternar_episodio_assistido(self, episode_id: str, watched: bool) -> TrackedEpisode | None:
         """Marca ou desmarca manualmente um episodio como assistido."""
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:

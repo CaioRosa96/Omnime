@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 _MAPA_ROMANOS = {
     "ii": 2,
@@ -108,7 +108,7 @@ def extrair_temporadas_release(raw_title: str) -> tuple[int, ...]:
     return ()
 
 
-def extrair_temporada_de_titulo_obra(titulo: str) -> tuple[Optional[int], str]:
+def extrair_temporada_de_titulo_obra(titulo: str) -> tuple[int | None, str]:
     """Extrai o numero da temporada e o titulo-base de um nome/alias de obra (suporta Season X e II..X)."""
     texto = (titulo or "").strip()
     if not texto:
@@ -129,7 +129,7 @@ def extrair_temporada_de_titulo_obra(titulo: str) -> tuple[Optional[int], str]:
     return None, texto
 
 
-def extrair_temporada_obra(canonical_title: str, aliases: Sequence[str] = ()) -> Optional[int]:
+def extrair_temporada_obra(canonical_title: str, aliases: Sequence[str] = ()) -> int | None:
     """Determina o numero da temporada da obra acompanhada a partir do titulo canonico e aliases."""
     for bruto in (canonical_title, *aliases):
         num, _ = extrair_temporada_de_titulo_obra(bruto)
@@ -153,7 +153,7 @@ def extrair_flags_idioma(raw_title: str) -> tuple[bool, bool, bool, bool, bool]:
 
 def extrair_metadados_batch(
     raw_title: str, possui_episodio_unico: bool
-) -> tuple[bool, Optional[float], Optional[float], Optional[int]]:
+) -> tuple[bool, float | None, float | None, int | None]:
     """Detecta se o release e um batch e extrai (is_batch, ep_start, ep_end, season_number)."""
     cabecalho = obter_cabecalho_antes_pipe(raw_title)
     sem_grupo = RE_GRUPO_INICIAL.sub("", cabecalho).strip()

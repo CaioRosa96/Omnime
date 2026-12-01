@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 QUERY_TEMPORADA = """query ($season: MediaSeason, $year: Int, $page: Int = 1) {
   Page(page: $page, perPage: 50) {
@@ -54,7 +54,7 @@ def titulo_canonico(title_dict: dict[str, Any], aid: int) -> str:
     return title_dict.get("romaji") or title_dict.get("english") or title_dict.get("native") or f"AniList {aid}"
 
 
-def limpar_html(texto: Optional[str]) -> str:
+def limpar_html(texto: str | None) -> str:
     """Remove marcacoes HTML da sinopse preservando espacos simples."""
     if not texto:
         return ""

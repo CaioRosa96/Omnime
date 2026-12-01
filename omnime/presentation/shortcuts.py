@@ -1,10 +1,10 @@
 """Definicoes puras (Zero-GUI) de atalhos de teclado, validacao de conflitos e serializacao."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
+from collections.abc import Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Mapping, Optional
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +47,7 @@ ATALHOS_PADRAO: Mapping[str, str] = MappingProxyType(
 )
 
 
-def normalizar_sequencia_atalho(seq: Optional[str]) -> str:
+def normalizar_sequencia_atalho(seq: str | None) -> str:
     """Normaliza uma string de combinacao de teclas removendo espacos extras."""
     if seq is None:
         return ""
@@ -80,7 +80,7 @@ def normalizar_sequencia_atalho(seq: Optional[str]) -> str:
     return "+".join(normalizadas)
 
 
-def mesclar_atalhos_personalizados(custom: Optional[Mapping[str, str]]) -> dict[str, str]:
+def mesclar_atalhos_personalizados(custom: Mapping[str, str] | None) -> dict[str, str]:
     """Combina o mapa padrao com sobrescritas validas do usuario."""
     resultado = dict(ATALHOS_PADRAO)
     if not custom:
@@ -122,7 +122,7 @@ def serializar_atalhos_json(mapa: Mapping[str, str]) -> str:
     return json.dumps(diferencas, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def desserializar_atalhos_json(raw: Optional[str]) -> dict[str, str]:
+def desserializar_atalhos_json(raw: str | None) -> dict[str, str]:
     """Carrega JSON de atalhos personalizados mesclando com os padroes de fabrica."""
     if not raw or not str(raw).strip():
         return dict(ATALHOS_PADRAO)

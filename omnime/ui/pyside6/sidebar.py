@@ -1,11 +1,11 @@
 """Barra lateral PySide6 de navegacao e status de integracoes."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtWidgets import QButtonGroup, QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from ...contratos_ui import SystemStatusDTO
+from ...presentation.contracts import SystemStatusDTO
 from ...presentation.sidebar_counters import (
     ABAS_NAVEGACAO,
     SERVICOS_UI,
@@ -22,9 +22,9 @@ class SidebarQt(QFrame):
     def __init__(
         self,
         parent=None,
-        on_select_tab: Optional[Callable[[str], None]] = None,
-        on_toggle_scheduler: Optional[Callable[[bool], None]] = None,
-        on_open_integrations: Optional[Callable[[], None]] = None,
+        on_select_tab: Callable[[str], None] | None = None,
+        on_toggle_scheduler: Callable[[bool], None] | None = None,
+        on_open_integrations: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "sidebar")
@@ -34,7 +34,7 @@ class SidebarQt(QFrame):
         self._on_open_integrations = on_open_integrations
         self._aba_ativa = "grade"
         self._scheduler_ativo = True
-        self._ultimo_status: Optional[SystemStatusDTO] = None
+        self._ultimo_status: SystemStatusDTO | None = None
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
         self._contadores = {"grade": 0, "watchlist": 0, "em_andamento": 0, "downloads": 0}
         self._labels_rotulo = dict(ABAS_NAVEGACAO)

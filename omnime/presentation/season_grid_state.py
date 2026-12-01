@@ -1,9 +1,9 @@
 """Logica pura de filtragem e paginacao da Grade Semanal (Zero-GUI)."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import replace
 from datetime import datetime
-from typing import Optional, Sequence
 
 from .contracts import AnimeSeasonCardDTO
 from .profile_options import temporada_eh_atual
@@ -19,7 +19,7 @@ OPCOES_ORDENACAO_GRADE: tuple[tuple[str, str], ...] = (
 )
 
 
-def dia_atual_padrao(referencia: Optional[datetime] = None) -> str:
+def dia_atual_padrao(referencia: datetime | None = None) -> str:
     """Retorna o rotulo de dia da semana correspondente a data de referencia."""
     dt = referencia or datetime.now()
     return OPCOES_DIA_SEMANA[dt.weekday()]
@@ -64,7 +64,7 @@ def escolher_dia_inicial_temporada(
     season: str,
     year: int,
     dia_atual: str,
-    referencia: Optional[datetime] = None,
+    referencia: datetime | None = None,
 ) -> str:
     """Seleciona 'Todos' para temporadas passadas/encerradas e preserva o dia na temporada atual."""
     if not temporada_eh_atual(season, year, referencia=referencia):
@@ -74,7 +74,7 @@ def escolher_dia_inicial_temporada(
     return dia_atual
 
 
-def formatar_contagem_grade(exibidos: int, total: int) -> tuple[str, Optional[str]]:
+def formatar_contagem_grade(exibidos: int, total: int) -> tuple[str, str | None]:
     """Formata o texto de contagem do cabecalho e o rotulo opcional de paginacao."""
     sufixo = "anime" if total == 1 else "animes"
     if exibidos < total:

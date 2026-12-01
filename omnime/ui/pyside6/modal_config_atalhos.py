@@ -1,19 +1,19 @@
 """Aba PySide6 de configuracao e personalizacao de atalhos de teclado."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QKeySequenceEdit,
     QLabel,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
     QWidget,
-    QKeySequenceEdit,
 )
 
 from ...presentation.shortcuts import (
@@ -31,8 +31,8 @@ class EditorAtalhosQt(QWidget):
     def __init__(
         self,
         parent=None,
-        atalhos_iniciais: Optional[Mapping[str, str]] = None,
-        on_conflict_change: Optional[Callable[[bool], None]] = None,
+        atalhos_iniciais: Mapping[str, str] | None = None,
+        on_conflict_change: Callable[[bool], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self._on_conflict_change = on_conflict_change

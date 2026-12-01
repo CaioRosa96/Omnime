@@ -1,9 +1,8 @@
 """Servico utilitario de reconciliacao segura de pacotes Batch locais ja baixados."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Optional
+from dataclasses import replace
 
 from ..domain.enums import EpisodeStatus
 from ..domain.formatadores import episodio_liberado_para_busca
@@ -35,7 +34,7 @@ class ReconciliadorBatchLocalService:
         downloader: DownloaderPort,
         post_processor: PostProcessorPort,
         library_dir: str,
-        temp_downloads_dir: Optional[str] = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._downloader = downloader
@@ -51,7 +50,7 @@ class ReconciliadorBatchLocalService:
         self._library_dir = novo_dir
         self._processador.definir_library_dir(novo_dir)
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 
@@ -85,64 +84,59 @@ class ReconciliadorBatchLocalService:
         self,
         anilist_id: int,
         canonical_title: str,
-        season_num: Optional[int],
+        season_num: int | None,
         profile: SearchProfile,
-    ) -> dict[float, tuple[TorrentFileEntry, Optional[str]]]:
-        candidatos_pacote: list[tuple[int, Optional[str], dict[float, TorrentFileEntry]]] = []
-        eps_obra = self._repo.listar_episodios(anilist_id=anilist_id)
+    ) -> dict[float, tuple[TorrentFileEntry, str | None]]:
+        candidatos_pacote = self._coletar_candidatos_torrents(anilist_id, season_num, profile)
+        candidatos_pacote.extend(self._coletar_candidatos_disco(canonical_title, season_num, profile))
+        candidatos_pacote.sort(key=lambda item: item[0], reverse=True)
+        consolidado: dict[float, tuple[TorrentFileEntry, str | None]] = {}
+        for _, th_opt, mapa in candidatos_pacote:
+            for num_ep, entry in mapa.items():
+                if num_ep not in consolidado:
+                    consolidado[num_ep] = (entry, th_opt)
+        return consolidado
 
-        hashes_vistos: set[str] = set()
+    def _coletar_candidatos_torrents(
+        self,
+        anilist_id: int,
+        season_num: int | None,
+        profile: SearchProfile,
+    ) -> list[tuple[int, str | None, dict[float, TorrentFileEntry]]]:
         listar_fn = getattr(self._downloader, "listar_arquivos_torrent", None)
-        if callable(listar_fn):
-            for ep in eps_obra:
-                th = (ep.torrent_hash or "").strip().lower()
-                if not th or th in hashes_vistos:
-                    continue
-                hashes_vistos.add(th)
-                arquivos = listar_fn(th)
-                if not isinstance(arquivos, list) or len(arquivos) < 2:
-                    continue
-                prontos = [
-                    f
-                    for f in arquivos
-                    if f.progress >= 1.0 and os.path.isfile(f.full_path) and os.path.getsize(f.full_path) > 0
-                ]
-                mapa = ResolvedorArquivosBatchService.mapear_episodios_do_batch(
-                    prontos, season_number=season_num, recap_policy=profile.recap_policy
-                )
-                if len(mapa) >= 2:
-                    rotulo = os.path.dirname(next(iter(mapa.values())).relative_path) or th
-                    candidatos_pacote.append((self._pontuar_pacote(rotulo, len(mapa), profile), th, mapa))
-
-        pasta_anime_sanitizada = sanitizar_nome_pasta(canonical_title)
-        por_pasta: dict[str, list[TorrentFileEntry]] = {}
-        idx_local = 0
-        vistos_arquivos: set[str] = set()
-        for raiz_temp in listar_raizes_temp_downloads(self._library_dir, self._temp_downloads_dir):
-            pasta_temp = os.path.join(raiz_temp, pasta_anime_sanitizada)
-            if not os.path.isdir(pasta_temp):
+        if not callable(listar_fn):
+            return []
+        candidatos: list[tuple[int, str | None, dict[float, TorrentFileEntry]]] = []
+        hashes_vistos: set[str] = set()
+        for ep in self._repo.listar_episodios(anilist_id=anilist_id):
+            th = (ep.torrent_hash or "").strip().lower()
+            if not th or th in hashes_vistos:
                 continue
-            for raiz_atual, _, nomes in os.walk(pasta_temp):
-                for nome in sorted(nomes):
-                    if not ResolvedorArquivosBatchService.eh_arquivo_video(nome):
-                        continue
-                    full = os.path.normpath(os.path.join(raiz_atual, nome))
-                    chave_arq = os.path.normcase(os.path.abspath(full))
-                    if chave_arq in vistos_arquivos:
-                        continue
-                    try:
-                        tam = os.path.getsize(full)
-                    except OSError:
-                        continue
-                    if tam <= 0:
-                        continue
-                    vistos_arquivos.add(chave_arq)
-                    rel = os.path.relpath(full, pasta_temp)
-                    por_pasta.setdefault(raiz_atual, []).append(
-                        TorrentFileEntry(idx_local, rel, full, tam, progress=1.0, priority=1)
-                    )
-                    idx_local += 1
+            hashes_vistos.add(th)
+            arquivos = listar_fn(th)
+            if not isinstance(arquivos, list) or len(arquivos) < 2:
+                continue
+            prontos = [
+                f
+                for f in arquivos
+                if f.progress >= 1.0 and os.path.isfile(f.full_path) and os.path.getsize(f.full_path) > 0
+            ]
+            mapa = ResolvedorArquivosBatchService.mapear_episodios_do_batch(
+                prontos, season_number=season_num, recap_policy=profile.recap_policy
+            )
+            if len(mapa) >= 2:
+                rotulo = os.path.dirname(next(iter(mapa.values())).relative_path) or th
+                candidatos.append((self._pontuar_pacote(rotulo, len(mapa), profile), th, mapa))
+        return candidatos
 
+    def _coletar_candidatos_disco(
+        self,
+        canonical_title: str,
+        season_num: int | None,
+        profile: SearchProfile,
+    ) -> list[tuple[int, str | None, dict[float, TorrentFileEntry]]]:
+        por_pasta = self._listar_videos_temp_por_pasta(sanitizar_nome_pasta(canonical_title))
+        candidatos: list[tuple[int, str | None, dict[float, TorrentFileEntry]]] = []
         for pasta_pai, entradas in por_pasta.items():
             if len(entradas) < 2:
                 continue
@@ -151,15 +145,48 @@ class ReconciliadorBatchLocalService:
             )
             if len(mapa) >= 2:
                 rotulo_pasta = os.path.basename(pasta_pai)
-                candidatos_pacote.append((self._pontuar_pacote(rotulo_pasta, len(mapa), profile), None, mapa))
+                candidatos.append((self._pontuar_pacote(rotulo_pasta, len(mapa), profile), None, mapa))
+        return candidatos
 
-        candidatos_pacote.sort(key=lambda item: item[0], reverse=True)
-        consolidado: dict[float, tuple[TorrentFileEntry, Optional[str]]] = {}
-        for _, th_opt, mapa in candidatos_pacote:
-            for num_ep, entry in mapa.items():
-                if num_ep not in consolidado:
-                    consolidado[num_ep] = (entry, th_opt)
-        return consolidado
+    def _listar_videos_temp_por_pasta(self, pasta_anime_sanitizada: str) -> dict[str, list[TorrentFileEntry]]:
+        por_pasta: dict[str, list[TorrentFileEntry]] = {}
+        idx_local = 0
+        vistos_arquivos: set[str] = set()
+        for raiz_temp in listar_raizes_temp_downloads(self._library_dir, self._temp_downloads_dir):
+            pasta_temp = os.path.join(raiz_temp, pasta_anime_sanitizada)
+            if not os.path.isdir(pasta_temp):
+                continue
+            idx_local = self._escanear_pasta_temp(pasta_temp, vistos_arquivos, por_pasta, idx_local)
+        return por_pasta
+
+    @staticmethod
+    def _escanear_pasta_temp(
+        pasta_temp: str,
+        vistos_arquivos: set[str],
+        por_pasta: dict[str, list[TorrentFileEntry]],
+        idx_local: int,
+    ) -> int:
+        for raiz_atual, _, nomes in os.walk(pasta_temp):
+            for nome in sorted(nomes):
+                if not ResolvedorArquivosBatchService.eh_arquivo_video(nome):
+                    continue
+                full = os.path.normpath(os.path.join(raiz_atual, nome))
+                chave_arq = os.path.normcase(os.path.abspath(full))
+                if chave_arq in vistos_arquivos:
+                    continue
+                try:
+                    tam = os.path.getsize(full)
+                except OSError:
+                    continue
+                if tam <= 0:
+                    continue
+                vistos_arquivos.add(chave_arq)
+                rel = os.path.relpath(full, pasta_temp)
+                por_pasta.setdefault(raiz_atual, []).append(
+                    TorrentFileEntry(idx_local, rel, full, tam, progress=1.0, priority=1)
+                )
+                idx_local += 1
+        return idx_local
 
     @staticmethod
     def _aponta_para_episodio_errado(ep: TrackedEpisode) -> bool:
@@ -172,7 +199,7 @@ class ReconciliadorBatchLocalService:
         return False
 
     def _remover_antigo_biblioteca_seguro(
-        self, antigo_proc: Optional[str], antigo_raw: Optional[str], novo_proc: str
+        self, antigo_proc: str | None, antigo_raw: str | None, novo_proc: str
     ) -> None:
         if not antigo_proc or not os.path.isfile(antigo_proc):
             return
@@ -218,76 +245,18 @@ class ReconciliadorBatchLocalService:
                 mensagem="Nenhum pacote Batch local concluido encontrado em _temp_downloads ou qBittorrent.",
             )
 
-        corrigidos = 0
-        atualizados_pt = 0
-        vinculados = 0
-
+        contadores = {"corrigido": 0, "atualizado_pt": 0, "vinculado": 0}
         for ep in sorted(self._repo.listar_episodios(anilist_id=anilist_id), key=lambda e: e.episode_number):
-            if not episodio_liberado_para_busca(ep.airing_at_utc):
-                continue
             par = mapa_batch.get(float(ep.episode_number))
-            if par is None:
+            if par is None or not episodio_liberado_para_busca(ep.airing_at_utc):
                 continue
-            entry_batch, th_batch = par
-            novo_raw = entry_batch.full_path
+            acao = self._reconciliar_episodio_com_batch(ep, par[0], par[1])
+            if acao is not None:
+                contadores[acao] += 1
 
-            eh_errado = self._aponta_para_episodio_errado(ep)
-            tem_proc_valido = bool(ep.processed_file_path and os.path.isfile(ep.processed_file_path))
-            mesmo_raw = bool(
-                ep.raw_file_path
-                and os.path.normcase(os.path.abspath(ep.raw_file_path)) == os.path.normcase(os.path.abspath(novo_raw))
-            )
-            eh_tdl_substituivel = (
-                not eh_errado
-                and tem_proc_valido
-                and str(ep.fonte_legenda).upper() == "TDL"
-                and not mesmo_raw
-            )
-            eh_pendente = not eh_errado and not tem_proc_valido and not ep.is_watched
-
-            if not (eh_errado or eh_tdl_substituivel or eh_pendente):
-                if (
-                    tem_proc_valido
-                    and mesmo_raw
-                    and ep.processed_file_path
-                    and not arquivos_compartilham_inode(ep.raw_file_path, ep.processed_file_path)
-                ):
-                    self._tentar_deduplicar_existente(ep, novo_raw)
-                continue
-
-            antigo_proc = ep.processed_file_path
-            antigo_raw = ep.raw_file_path
-            estava_assistido = ep.is_watched
-
-            ep_prep = replace(
-                ep,
-                status=EpisodeStatus.TRADUZINDO_LEGENDA,
-                torrent_hash=th_batch or ep.torrent_hash,
-                raw_file_path=novo_raw,
-                error_message=None,
-            )
-            self._repo.salvar_episodio(ep_prep)
-            ep_res = self._processador.executar(ep_prep, novo_raw, skip_if_target_exists=True)
-
-            if ep_res.status == EpisodeStatus.PRONTO_PARA_ASSISTIR and ep_res.processed_file_path:
-                self._remover_antigo_biblioteca_seguro(
-                    antigo_proc, antigo_raw, ep_res.processed_file_path
-                )
-                if estava_assistido:
-                    ep_res = replace(
-                        ep_res,
-                        status=EpisodeStatus.ASSISTIDO,
-                        is_watched=True,
-                        playback_position_ms=0 if eh_errado else ep.playback_position_ms,
-                    )
-                    self._repo.salvar_episodio(ep_res)
-                if eh_errado:
-                    corrigidos += 1
-                elif eh_tdl_substituivel:
-                    atualizados_pt += 1
-                else:
-                    vinculados += 1
-
+        corrigidos = contadores["corrigido"]
+        atualizados_pt = contadores["atualizado_pt"]
+        vinculados = contadores["vinculado"]
         total_acoes = corrigidos + atualizados_pt + vinculados
         if total_acoes == 0:
             msg = f"Batch verificado ({len(mapa_batch)} arquivo(s)): nenhuma inconsistencia pendente."
@@ -305,3 +274,58 @@ class ReconciliadorBatchLocalService:
             episodios_vinculados=vinculados,
             mensagem=msg,
         )
+
+    def _reconciliar_episodio_com_batch(
+        self, ep: TrackedEpisode, entry_batch: TorrentFileEntry, th_batch: str | None
+    ) -> str | None:
+        novo_raw = entry_batch.full_path
+        eh_errado = self._aponta_para_episodio_errado(ep)
+        tem_proc_valido = bool(ep.processed_file_path and os.path.isfile(ep.processed_file_path))
+        mesmo_raw = bool(
+            ep.raw_file_path
+            and os.path.normcase(os.path.abspath(ep.raw_file_path)) == os.path.normcase(os.path.abspath(novo_raw))
+        )
+        eh_tdl_substituivel = (
+            not eh_errado
+            and tem_proc_valido
+            and str(ep.fonte_legenda).upper() == "TDL"
+            and not mesmo_raw
+        )
+        eh_pendente = not eh_errado and not tem_proc_valido and not ep.is_watched
+
+        if not (eh_errado or eh_tdl_substituivel or eh_pendente):
+            if (
+                tem_proc_valido
+                and mesmo_raw
+                and ep.processed_file_path
+                and not arquivos_compartilham_inode(ep.raw_file_path, ep.processed_file_path)
+            ):
+                self._tentar_deduplicar_existente(ep, novo_raw)
+            return None
+
+        ep_prep = replace(
+            ep,
+            status=EpisodeStatus.TRADUZINDO_LEGENDA,
+            torrent_hash=th_batch or ep.torrent_hash,
+            raw_file_path=novo_raw,
+            error_message=None,
+        )
+        self._repo.salvar_episodio(ep_prep)
+        ep_res = self._processador.executar(ep_prep, novo_raw, skip_if_target_exists=True)
+        if ep_res.status != EpisodeStatus.PRONTO_PARA_ASSISTIR or not ep_res.processed_file_path:
+            return None
+
+        self._remover_antigo_biblioteca_seguro(
+            ep.processed_file_path, ep.raw_file_path, ep_res.processed_file_path
+        )
+        if ep.is_watched:
+            ep_res = replace(
+                ep_res,
+                status=EpisodeStatus.ASSISTIDO,
+                is_watched=True,
+                playback_position_ms=0 if eh_errado else ep.playback_position_ms,
+            )
+            self._repo.salvar_episodio(ep_res)
+        if eh_errado:
+            return "corrigido"
+        return "atualizado_pt" if eh_tdl_substituivel else "vinculado"

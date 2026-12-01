@@ -5,7 +5,8 @@ import os
 import shutil
 import subprocess
 import tempfile
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from ..detector_ferramentas import DetectorFerramentas
 from ..ports.tool_installer_port import ToolInstallerPort
@@ -32,8 +33,8 @@ class InstaladorDependencias(ToolInstallerPort):
     def __init__(
         self,
         detector: DetectorFerramentas,
-        baixador: Optional[BaixadorReleasesGithub] = None,
-        executar: Optional[Callable[..., Any]] = None,
+        baixador: BaixadorReleasesGithub | None = None,
+        executar: Callable[..., Any] | None = None,
     ) -> None:
         self._detector = detector
         self._baixador = baixador or BaixadorReleasesGithub()
@@ -41,8 +42,8 @@ class InstaladorDependencias(ToolInstallerPort):
 
     def baixar_tradutor(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str:
         """Baixa o executavel mais recente do Tradutor de Legendas para a pasta bin/ com validacao SHA-256."""
         pasta_destino = self._detector.pasta_portatil(self._detector.PASTA_TRADUTOR)
@@ -102,8 +103,8 @@ class InstaladorDependencias(ToolInstallerPort):
 
     def baixar_mpchc_portatil(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str:
         """Baixa e extrai a versao portatil do MPC-HC em bin/ preservando e configurando o .ini."""
         pasta_destino = self._detector.pasta_portatil(self._detector.PASTA_MPCHC)
@@ -143,42 +144,60 @@ class InstaladorDependencias(ToolInstallerPort):
             "RememberFilePos": "1",
         }
         for caminho_ini in alvos:
-            linhas = ler_linhas_ini_mpchc(caminho_ini)
-            em_settings = False
-            encontrou_settings = False
-            gravadas: set[str] = set()
-            saida: list[str] = []
-            for linha in linhas:
-                limpa = linha.strip()
-                if limpa.startswith("[") and limpa.endswith("]"):
-                    if em_settings:
-                        for ch, val in obrigatorias.items():
-                            if ch.lower() not in gravadas:
-                                saida.append(f"{ch}={val}")
-                                gravadas.add(ch.lower())
-                    em_settings = limpa.lower() == "[settings]"
-                    if em_settings:
-                        encontrou_settings = True
-                    saida.append(linha)
-                    continue
-                if em_settings and "=" in limpa and not limpa.startswith((";", "#")):
-                    chave_atual = limpa.split("=", 1)[0].strip()
-                    for ch, val in obrigatorias.items():
-                        if chave_atual.lower() == ch.lower():
-                            saida.append(f"{ch}={val}")
-                            gravadas.add(ch.lower())
-                            break
-                    else:
-                        saida.append(linha)
-                else:
-                    saida.append(linha)
-            if not encontrou_settings:
-                saida.append("[Settings]")
-            for ch, val in obrigatorias.items():
-                if ch.lower() not in gravadas:
-                    saida.append(f"{ch}={val}")
-            with open(caminho_ini, "w", encoding="utf-8") as f:
-                f.write("\n".join(saida) + "\n")
+            InstaladorDependencias._atualizar_ini_mpchc(caminho_ini, obrigatorias)
+
+    @staticmethod
+    def _atualizar_ini_mpchc(caminho_ini: str, obrigatorias: dict[str, str]) -> None:
+        linhas = ler_linhas_ini_mpchc(caminho_ini)
+        mapa_low = {ch.lower(): (ch, val) for ch, val in obrigatorias.items()}
+        em_settings = False
+        encontrou_settings = False
+        gravadas: set[str] = set()
+        saida: list[str] = []
+
+        for linha in linhas:
+            limpa = linha.strip()
+            if limpa.startswith("[") and limpa.endswith("]"):
+                if em_settings:
+                    InstaladorDependencias._acrescentar_obrigatorias_ini(saida, obrigatorias, gravadas)
+                em_settings = limpa.lower() == "[settings]"
+                encontrou_settings = encontrou_settings or em_settings
+                saida.append(linha)
+                continue
+            saida.append(
+                InstaladorDependencias._reescrever_linha_settings(linha, limpa, em_settings, mapa_low, gravadas)
+            )
+
+        if not encontrou_settings:
+            saida.append("[Settings]")
+        InstaladorDependencias._acrescentar_obrigatorias_ini(saida, obrigatorias, gravadas)
+        with open(caminho_ini, "w", encoding="utf-8") as f:
+            f.write("\n".join(saida) + "\n")
+
+    @staticmethod
+    def _reescrever_linha_settings(
+        linha: str,
+        limpa: str,
+        em_settings: bool,
+        mapa_low: dict[str, tuple[str, str]],
+        gravadas: set[str],
+    ) -> str:
+        if em_settings and "=" in limpa and not limpa.startswith((";", "#")):
+            chave_low = limpa.split("=", 1)[0].strip().lower()
+            if chave_low in mapa_low:
+                ch, val = mapa_low[chave_low]
+                gravadas.add(chave_low)
+                return f"{ch}={val}"
+        return linha
+
+    @staticmethod
+    def _acrescentar_obrigatorias_ini(
+        saida: list[str], obrigatorias: dict[str, str], gravadas: set[str]
+    ) -> None:
+        for ch, val in obrigatorias.items():
+            if ch.lower() not in gravadas:
+                saida.append(f"{ch}={val}")
+                gravadas.add(ch.lower())
 
     def instalar_via_winget(self, id_pacote: str) -> bool:
         """Instala silenciosamente uma ferramenta oficial sem abrir janela de terminal no Windows."""
@@ -205,6 +224,10 @@ class InstaladorDependencias(ToolInstallerPort):
             return ok
         except (OSError, subprocess.TimeoutExpired):
             return False
+
+    def configurar_webserver_mpchc_sistema(self) -> bool:
+        """Habilita Web Interface loopback (13579) no Registro HKCU para MPC-HC do sistema."""
+        return garantir_webserver_registro_mpchc()
 
     @staticmethod
     def _achatar_pasta_unica(pasta_raiz: str) -> None:

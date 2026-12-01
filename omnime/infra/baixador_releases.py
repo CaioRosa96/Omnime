@@ -5,8 +5,9 @@ import hashlib
 import hmac
 import os
 import zipfile
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any
 from urllib.parse import urlparse
 
 import requests
@@ -158,8 +159,8 @@ class BaixadorReleasesGithub:
         self,
         url: str,
         destino: str,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str:
         """Executa download streaming com gravacao atomica via arquivo temporario .part."""
         caminho_final = os.path.abspath(destino)

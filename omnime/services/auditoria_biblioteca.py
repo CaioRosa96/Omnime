@@ -1,9 +1,9 @@
 """Servico de auditoria de integridade e reprocessamento de episodios prontos ausentes."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Callable
+from collections.abc import Callable
+from dataclasses import replace
 
 from ..domain.enums import EpisodeStatus
 from ..domain.models import TrackedEpisode

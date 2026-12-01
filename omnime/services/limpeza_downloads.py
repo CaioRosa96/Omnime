@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from ..domain.models import TrackedEpisode
 from ..logger import app_logger
@@ -16,7 +16,7 @@ from .caminhos_pipeline import (
 
 
 def _episodio_ativo_no_temp(
-    ep: TrackedEpisode, library_dir: str, temp_downloads_dir: Optional[str]
+    ep: TrackedEpisode, library_dir: str, temp_downloads_dir: str | None
 ) -> bool:
     if not ep.is_watched:
         return True
@@ -28,11 +28,11 @@ def _episodio_ativo_no_temp(
 
 def torrent_compartilhado_por_episodio_ativo(
     repo: RepositoryPort,
-    torrent_hash: Optional[str],
+    torrent_hash: str | None,
     library_dir: str,
-    temp_downloads_dir: Optional[str] = None,
+    temp_downloads_dir: str | None = None,
     ignorar_episode_ids: Sequence[str] = (),
-    ignorar_anilist_id: Optional[int] = None,
+    ignorar_anilist_id: int | None = None,
 ) -> bool:
     """Indica se outro episodio ativo compartilha o mesmo torrent_hash."""
     hash_norm = (torrent_hash or "").strip().lower()
@@ -57,11 +57,11 @@ def torrent_compartilhado_por_episodio_ativo(
 
 def raw_compartilhado_por_episodio_ativo(
     repo: RepositoryPort,
-    raw_file_path: Optional[str],
+    raw_file_path: str | None,
     library_dir: str,
-    temp_downloads_dir: Optional[str] = None,
+    temp_downloads_dir: str | None = None,
     ignorar_episode_ids: Sequence[str] = (),
-    ignorar_anilist_id: Optional[int] = None,
+    ignorar_anilist_id: int | None = None,
 ) -> bool:
     """Indica se outro episodio ativo aponta para o mesmo arquivo fisico temporario."""
     if not raw_file_path:
@@ -112,13 +112,13 @@ def limpar_pastas_vazias_temp(caminho_inicial: str, raizes_temp: Sequence[str]) 
 
 def remover_torrent_e_temp_se_exclusivo(
     repo: RepositoryPort,
-    downloader: Optional[DownloaderPort],
-    torrent_hash: Optional[str],
-    raw_file_path: Optional[str],
+    downloader: DownloaderPort | None,
+    torrent_hash: str | None,
+    raw_file_path: str | None,
     library_dir: str,
-    temp_downloads_dir: Optional[str] = None,
+    temp_downloads_dir: str | None = None,
     ignorar_episode_ids: Sequence[str] = (),
-    ignorar_anilist_id: Optional[int] = None,
+    ignorar_anilist_id: int | None = None,
     downloader_ja_acionado: bool = False,
 ) -> tuple[bool, bool]:
     """Remove torrent do cliente e sobra em temp apenas se nenhum episodio ativo compartilhar.

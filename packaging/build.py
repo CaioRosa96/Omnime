@@ -7,7 +7,6 @@ import os
 import shutil
 import subprocess
 import zipfile
-from typing import Optional
 
 DIRETORIO_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULOS_QT_OCIOSOS: tuple[str, ...] = (
@@ -53,10 +52,10 @@ def _obter_versao_build() -> str:
 
         return str(InfoVersao.NUMERO)
     except Exception:
-        return "1.7.0"
+        return "1.8.0"
 
 
-def obter_pyinstaller_exec(diretorio_raiz: Optional[str] = None) -> str:
+def obter_pyinstaller_exec(diretorio_raiz: str | None = None) -> str:
     """Localiza o binario do PyInstaller no ambiente virtual ou no PATH do sistema."""
     raiz = diretorio_raiz or DIRETORIO_RAIZ
     no_venv = os.path.join(raiz, "venv", "Scripts", "pyinstaller.exe")
@@ -67,7 +66,7 @@ def obter_pyinstaller_exec(diretorio_raiz: Optional[str] = None) -> str:
 
 def montar_comando_pyinstaller(
     modo_onefile: bool = False,
-    diretorio_raiz: Optional[str] = None,
+    diretorio_raiz: str | None = None,
 ) -> list[str]:
     """Monta o comando de execucao do PyInstaller sem --add-binary (Mera Agregacao GPL/LGPL)."""
     if modo_onefile:
@@ -191,7 +190,7 @@ def _calcular_sha256_streaming(caminho: str) -> str:
 
 def empacotar_zip_release(
     diretorio_base: str,
-    versao: Optional[str] = None,
+    versao: str | None = None,
 ) -> tuple[str, str]:
     """Empacota dist/Omnime/ em Omnime-v{versao}-win64.zip limpo e gera dist/SHA256SUMS.txt."""
     ver = (versao or _obter_versao_build()).strip().lstrip("vV")
@@ -225,8 +224,8 @@ def empacotar_zip_release(
 
     sha256_zip = _calcular_sha256_streaming(caminho_zip)
     caminho_sums = os.path.join(pasta_dist_raiz, "SHA256SUMS.txt")
-    with open(caminho_sums, "w", encoding="utf-8") as arq:
-        arq.write(f"{sha256_zip}  {nome_zip}\n")
+    with open(caminho_sums, "w", encoding="utf-8") as arq_sums:
+        arq_sums.write(f"{sha256_zip}  {nome_zip}\n")
 
     return caminho_zip, caminho_sums
 

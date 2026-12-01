@@ -4,9 +4,8 @@ from __future__ import annotations
 import os
 import re
 import time
-from typing import Optional
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import xml.etree.ElementTree as ET
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import requests
 
@@ -70,7 +69,7 @@ class NyaaRssAdapter(IndexerPort):
 
     def __init__(
         self,
-        rss_url: Optional[str] = None,
+        rss_url: str | None = None,
         timeout: float = 12.0,
         max_retries: int = 3,
     ) -> None:
@@ -78,7 +77,7 @@ class NyaaRssAdapter(IndexerPort):
         self._timeout = timeout
         self._max_retries = max(1, max_retries)
 
-    def _baixar_xml(self, url: str) -> Optional[str]:
+    def _baixar_xml(self, url: str) -> str | None:
         for tentativa in range(self._max_retries):
             try:
                 resp = requests.get(url, timeout=self._timeout)
@@ -95,7 +94,7 @@ class NyaaRssAdapter(IndexerPort):
                 time.sleep(0.5 * (2 ** tentativa))
         return None
 
-    def _parsear_feed(self, xml_texto: Optional[str], limit: int) -> list[ReleaseCandidate]:
+    def _parsear_feed(self, xml_texto: str | None, limit: int) -> list[ReleaseCandidate]:
         if not xml_texto or limit <= 0:
             return []
         try:

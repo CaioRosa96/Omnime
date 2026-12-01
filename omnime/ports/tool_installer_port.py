@@ -1,7 +1,8 @@
 """Porta abstrata para instalacao e download de utilitarios sidecar externos."""
 from __future__ import annotations
 
-from typing import Callable, Optional, Protocol, runtime_checkable
+from collections.abc import Callable
+from typing import Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -13,14 +14,16 @@ class ToolInstallerPort(Protocol):
 
     def baixar_tradutor(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str: ...
 
     def baixar_mpchc_portatil(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str: ...
 
     def instalar_via_winget(self, pacote_id: str) -> bool: ...
+
+    def configurar_webserver_mpchc_sistema(self) -> bool: ...

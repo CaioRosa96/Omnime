@@ -1,7 +1,7 @@
 """Porta abstrata da fabrica de adaptadores de infraestrutura para o Composition Root."""
 from __future__ import annotations
 
-from typing import Any, Optional, Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from .cover_cache_port import CoverCachePort
 from .downloader_port import DownloaderPort
@@ -36,4 +36,4 @@ class AdapterFactoryPort(Protocol):
         downloader: DownloaderPort,
         post_processor: PostProcessorPort,
         player: PlayerPort,
-    ) -> tuple[Optional[DownloaderPort], Optional[PostProcessorPort], Optional[PlayerPort]]: ...
+    ) -> tuple[DownloaderPort | None, PostProcessorPort | None, PlayerPort | None]: ...

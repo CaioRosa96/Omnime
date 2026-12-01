@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import os
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Sequence
 
 ORIGEM_PORTATIL = "portatil"
 ORIGEM_SISTEMA = "sistema"
@@ -18,7 +18,7 @@ class ResultadoDeteccao:
 
     caminho: str
     origem: str
-    python_path: Optional[str] = None
+    python_path: str | None = None
 
     @property
     def encontrado(self) -> bool:
@@ -115,26 +115,36 @@ class DetectorFerramentas:
             registrado = _consultar_app_paths(nome)
             if registrado:
                 return registrado
-        for pasta in pastas_conhecidas:
-            if os.path.isdir(pasta):
-                for nome in nomes_exe:
-                    candidato = os.path.join(pasta, nome)
-                    if os.path.isfile(candidato):
-                        return candidato
-        for raiz in _raizes_programas():
-            for pasta in pastas_programa:
-                for nome in nomes_exe:
-                    candidato = os.path.join(raiz, pasta, nome)
-                    if os.path.isfile(candidato):
-                        return candidato
+        encontrado = self._buscar_em_pastas(pastas_conhecidas, nomes_exe)
+        if encontrado:
+            return encontrado
+        pastas_expandidas = [
+            os.path.join(raiz, pasta)
+            for raiz in _raizes_programas()
+            for pasta in pastas_programa
+        ]
+        encontrado = self._buscar_em_pastas(pastas_expandidas, nomes_exe)
+        if encontrado:
+            return encontrado
         for nome in nomes_exe:
             no_path = shutil.which(nome)
             if no_path:
                 return os.path.abspath(no_path)
         return ""
 
+    @staticmethod
+    def _buscar_em_pastas(pastas: Sequence[str], nomes_exe: Sequence[str]) -> str:
+        for pasta in pastas:
+            if not os.path.isdir(pasta):
+                continue
+            for nome in nomes_exe:
+                candidato = os.path.join(pasta, nome)
+                if os.path.isfile(candidato):
+                    return candidato
+        return ""
 
-def resolver_python_venv(caminho_script: str) -> Optional[str]:
+
+def resolver_python_venv(caminho_script: str) -> str | None:
     """Localiza o interpretador python no venv adjacente ao script .py."""
     if not caminho_script or not caminho_script.lower().endswith(".py"):
         return None

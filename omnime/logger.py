@@ -9,7 +9,6 @@ import sys
 import tempfile
 import threading
 from datetime import datetime, timedelta
-from typing import Optional
 
 from . import __version__
 from .infra.paths import obter_log_dir_padrao
@@ -22,7 +21,7 @@ _PADRAO_ARQUIVO_LOG = re.compile(r"^omnime_(\d{8})\.log$")
 _hooks_instalados = False
 
 
-def escolher_diretorio_logs(diretorio_preferido: Optional[str] = None) -> str:
+def escolher_diretorio_logs(diretorio_preferido: str | None = None) -> str:
     """Seleciona um diretorio com permissao real de escrita para os arquivos de log.
 
     Testa a criacao de um arquivo sonda na pasta preferida (ao lado do executavel).
@@ -59,7 +58,7 @@ def escolher_diretorio_logs(diretorio_preferido: Optional[str] = None) -> str:
 def expurgar_logs_antigos(
     log_dir: str,
     dias_retencao: int = DIAS_RETENCAO,
-    referencia: Optional[datetime] = None,
+    referencia: datetime | None = None,
 ) -> int:
     """Remove arquivos omnime_YYYYMMDD.log mais antigos que dias_retencao."""
     if not os.path.isdir(log_dir):
@@ -168,7 +167,7 @@ def instalar_hooks_excecao(logger: logging.Logger) -> None:
 
 
 def setup_logger(
-    diretorio_preferido: Optional[str] = None,
+    diretorio_preferido: str | None = None,
     max_bytes: int = LIMITE_BYTES_ARQUIVO,
     dias_retencao: int = DIAS_RETENCAO,
 ) -> logging.Logger:

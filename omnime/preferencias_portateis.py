@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Mapping
+from collections.abc import Mapping
 
 from .infra.paths import obter_diretorio_execucao
 from .presentation.theme_tokens import CHAVES_TEMAS_VALIDOS
@@ -83,7 +83,7 @@ class PreferenciasPortateis:
         if not os.path.isfile(caminho):
             return {}
         try:
-            with open(caminho, "r", encoding="utf-8") as arq:
+            with open(caminho, encoding="utf-8") as arq:
                 dados = json.load(arq)
         except (OSError, ValueError):
             return {}

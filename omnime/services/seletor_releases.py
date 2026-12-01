@@ -1,7 +1,7 @@
 """Servico de selecao, ranking e resolucao de releases de episodios e batches."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from ..domain.models import ReleaseCandidate, SearchProfile, TrackedMedia
 from ..domain.release_parser import ReleaseParser
@@ -62,7 +62,7 @@ class SeletorReleasesService:
         canonical_title: str,
         aliases: Sequence[str],
         episode_number: float,
-        season_number: Optional[int] = None,
+        season_number: int | None = None,
     ) -> list[str]:
         """Gera queries direcionadas para um episodio especifico (ex.: 'Clevatess S02E01', 'Clevatess II 01')."""
         ep_num = float(episode_number)
@@ -98,7 +98,7 @@ class SeletorReleasesService:
         return termos
 
     @staticmethod
-    def eh_release_ideal(cand: Optional[ReleaseCandidate], profile: SearchProfile) -> bool:
+    def eh_release_ideal(cand: ReleaseCandidate | None, profile: SearchProfile) -> bool:
         """Verifica se o candidato atende integralmente a resolucao, grupo e codec preferidos."""
         if cand is None:
             return False
@@ -125,9 +125,9 @@ class SeletorReleasesService:
         aliases: Sequence[str],
         episode_number: float,
         profile: SearchProfile,
-    ) -> tuple[Optional[ReleaseCandidate], int]:
+    ) -> tuple[ReleaseCandidate | None, int]:
         """Avalia lista de candidatos de episodio unico (nunca batches) e retorna o melhor."""
-        melhor: Optional[ReleaseCandidate] = None
+        melhor: ReleaseCandidate | None = None
         melhor_score = -1
         for cand in candidatos:
             if cand.is_batch:
@@ -152,7 +152,7 @@ class SeletorReleasesService:
         aliases: Sequence[str],
         episode_number: float,
         profile: SearchProfile,
-    ) -> Optional[ReleaseCandidate]:
+    ) -> ReleaseCandidate | None:
         """Atalho que retorna o melhor candidato de episodio unico encontrado ou None."""
         return cls.ranquear_melhor_release(
             candidatos, canonical_title, aliases, episode_number, profile
@@ -175,9 +175,9 @@ class SeletorReleasesService:
         aliases: Sequence[str],
         profile: SearchProfile,
         episodios_desejados: Sequence[float] = (),
-    ) -> tuple[Optional[ReleaseCandidate], int]:
+    ) -> tuple[ReleaseCandidate | None, int]:
         """Avalia candidatos de temporada/faixa completa (Batch) e retorna o melhor com pontuacao."""
-        melhor: Optional[ReleaseCandidate] = None
+        melhor: ReleaseCandidate | None = None
         melhor_score = -1
         alvos = tuple(float(ep) for ep in episodios_desejados)
         for cand in candidatos:
@@ -207,7 +207,7 @@ class SeletorReleasesService:
         aliases: Sequence[str],
         profile: SearchProfile,
         episodios_desejados: Sequence[float] = (),
-    ) -> Optional[ReleaseCandidate]:
+    ) -> ReleaseCandidate | None:
         """Atalho que retorna o melhor candidato Batch compativel ou None."""
         return cls.ranquear_melhor_batch(
             candidatos, canonical_title, aliases, profile, episodios_desejados=episodios_desejados
@@ -217,7 +217,7 @@ class SeletorReleasesService:
     def acumular_candidatos_unicos(
         existentes: Sequence[ReleaseCandidate],
         novos: Sequence[ReleaseCandidate],
-        filtro_opcional: Optional[Callable[[ReleaseCandidate], bool]] = None,
+        filtro_opcional: Callable[[ReleaseCandidate], bool] | None = None,
     ) -> list[ReleaseCandidate]:
         """Mescla listas de releases deduplicando por torrent_hash, magnet_url ou raw_title."""
         acumulados = list(existentes)

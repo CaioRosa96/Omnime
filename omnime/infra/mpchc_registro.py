@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 CHAVE_REGISTRO_MPCHC = r"Software\MPC-HC\MPC-HC\Settings"
 VALORES_WEBSERVER_MPCHC: dict[str, int] = {
@@ -15,7 +15,7 @@ VALORES_WEBSERVER_MPCHC: dict[str, int] = {
 }
 
 
-def mpchc_em_execucao(verificador_processos: Optional[Callable[[], str]] = None) -> bool:
+def mpchc_em_execucao(verificador_processos: Callable[[], str] | None = None) -> bool:
     """Indica se mpc-hc64.exe ou mpc-hc.exe esta em execucao no Windows."""
     if sys.platform != "win32" and verificador_processos is None:
         return False
@@ -56,8 +56,8 @@ def _gravar_dwords_hkcu(subchave: str, valores: Mapping[str, int]) -> bool:
 
 
 def garantir_webserver_registro_mpchc(
-    gravador_registro: Optional[Callable[[str, Mapping[str, int]], bool]] = None,
-    em_execucao_cb: Optional[Callable[[], bool]] = None,
+    gravador_registro: Callable[[str, Mapping[str, int]], bool] | None = None,
+    em_execucao_cb: Callable[[], bool] | None = None,
 ) -> bool:
     """Habilita WebServer loopback (13579) e RememberFilePos no Registro HKCU se MPC-HC fechado."""
     if os.name != "nt" and gravador_registro is None:

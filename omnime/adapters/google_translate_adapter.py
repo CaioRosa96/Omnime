@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -39,7 +40,7 @@ def _dividir_em_blocos(texto: str, limite: int = _TAMANHO_MAX_BLOCO) -> list[str
     return [b for b in blocos if b]
 
 
-def _extrair_texto_traduzido(payload: Any) -> Optional[str]:
+def _extrair_texto_traduzido(payload: Any) -> str | None:
     """Extrai o texto concatenado da estrutura JSON retornada pelo endpoint translate_a."""
     if not isinstance(payload, list) or not payload:
         return None
@@ -64,9 +65,9 @@ class GoogleTranslateAdapter(SynopsisTranslatorPort):
         max_retries: int = 3,
         limiar_falhas: int = 3,
         cooldown_segundos: float = 120.0,
-        session_factory: Optional[Callable[[], Any]] = None,
-        sleep_fn: Optional[Callable[[float], None]] = None,
-        time_fn: Optional[Callable[[], float]] = None,
+        session_factory: Callable[[], Any] | None = None,
+        sleep_fn: Callable[[float], None] | None = None,
+        time_fn: Callable[[], float] | None = None,
     ) -> None:
         self._endpoint_url = endpoint_url
         self._timeout = float(timeout)
@@ -137,7 +138,7 @@ class GoogleTranslateAdapter(SynopsisTranslatorPort):
             return "pt"
         return limpo or "pt"
 
-    def _traduzir_bloco(self, bloco: str, destino: str) -> Optional[str]:
+    def _traduzir_bloco(self, bloco: str, destino: str) -> str | None:
         sessao = self._obter_sessao()
         for tentativa in range(self._max_retries):
             if not self.esta_disponivel():
@@ -176,7 +177,7 @@ class GoogleTranslateAdapter(SynopsisTranslatorPort):
                 self._sleep(0.5 * (2 ** tentativa))
         return None
 
-    def traduzir_texto(self, texto: str, idioma_destino: str = "pt") -> Optional[str]:
+    def traduzir_texto(self, texto: str, idioma_destino: str = "pt") -> str | None:
         """Traduz texto livre para o idioma alvo, retornando None em caso de indisponibilidade."""
         bruto = (texto or "").strip()
         if not bruto or not self.esta_disponivel():

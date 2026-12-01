@@ -2,13 +2,12 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 
 def formatar_status_ciclo_ui(
     buscados: int,
     processados: int,
-    horario_local: Optional[str] = None,
+    horario_local: str | None = None,
 ) -> str:
     """Converte o resumo numerico do ciclo em mensagem legivel com horario da verificacao."""
     hora = (horario_local or "").strip() or datetime.now().strftime("%H:%M")

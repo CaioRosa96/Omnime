@@ -1,7 +1,7 @@
 """Modal PySide6 para confirmacao de conclusao e exclusao segura do arquivo assistido."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -22,7 +22,7 @@ class ModalConfirmacaoConclusaoQt(QDialog):
         titulo_episodio: str = "",
         possui_arquivo_video: bool = True,
         sempre_excluir_padrao: bool = False,
-        on_confirm: Optional[Callable[[bool, bool], None]] = None,
+        on_confirm: Callable[[bool, bool], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Confirmar Conclusao")

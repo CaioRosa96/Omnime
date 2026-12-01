@@ -1,9 +1,11 @@
 """Value Objects e Entidades imutaveis do dominio do Omnime."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any
+
 from .enums import EpisodeStatus, MediaType, ModoDownload, RecapPolicy
 from .formatadores import atingiu_limiar_assistido, calcular_playback_ratio, gerar_episode_id
 
@@ -15,8 +17,8 @@ def normalizar_campos_perfil(
     modo_download: Any = "PADRAO",
     on_demand_janela: int | str = 3,
     faixa_inicio: int | str = 1,
-    faixa_fim: Optional[int | str] = None,
-    preferir_batch: Optional[bool] = None,
+    faixa_fim: int | str | None = None,
+    preferir_batch: bool | None = None,
 ) -> dict[str, Any]:
     """Normaliza e sanitiza campos de SearchProfile e SearchProfileDTO."""
     modo = str(modo_download.value if hasattr(modo_download, "value") else modo_download or "PADRAO")
@@ -34,7 +36,7 @@ def normalizar_campos_perfil(
     }
 
 
-def resolver_preferir_batch(modo_download: Any, preferir_batch: Optional[bool]) -> bool:
+def resolver_preferir_batch(modo_download: Any, preferir_batch: bool | None) -> bool:
     """Resolve a preferencia efetiva por batch aplicando default coerente por modo quando None."""
     if preferir_batch is not None:
         return bool(preferir_batch)
@@ -72,8 +74,8 @@ class SearchProfile:
     modo_download: ModoDownload | str = ModoDownload.PADRAO
     on_demand_janela: int = 3
     faixa_inicio: int = 1
-    faixa_fim: Optional[int] = None
-    preferir_batch: Optional[bool] = None
+    faixa_fim: int | None = None
+    preferir_batch: bool | None = None
 
     def __post_init__(self) -> None:
         norm = normalizar_campos_perfil(
@@ -144,17 +146,17 @@ class ReleaseCandidate:
     parsed_title: str
     episode_number: float
     is_recap: bool
-    group: Optional[str]
-    resolution: Optional[str]
-    codec: Optional[str]
+    group: str | None
+    resolution: str | None
+    codec: str | None
     magnet_url: str
     torrent_hash: str
     pub_date_utc: str
     size_bytes: int = 0
     is_batch: bool = False
-    episode_start: Optional[float] = None
-    episode_end: Optional[float] = None
-    season_number: Optional[int] = None
+    episode_start: float | None = None
+    episode_end: float | None = None
+    season_number: int | None = None
     has_multi_sub: bool = False
     has_pt_sub: bool = False
     is_english_dub_only: bool = False
@@ -169,15 +171,15 @@ class TrackedEpisode:
     episode_number: float
     airing_at_utc: str
     status: EpisodeStatus = EpisodeStatus.AGUARDANDO_EXIBICAO
-    torrent_hash: Optional[str] = None
-    raw_file_path: Optional[str] = None
-    processed_file_path: Optional[str] = None
+    torrent_hash: str | None = None
+    raw_file_path: str | None = None
+    processed_file_path: str | None = None
     retry_count: int = 0
     playback_position_ms: int = 0
     duration_ms: int = 0
     is_watched: bool = False
-    last_watched_at_utc: Optional[str] = None
-    error_message: Optional[str] = None
+    last_watched_at_utc: str | None = None
+    error_message: str | None = None
     fonte_legenda: str = "PENDENTE"
     em_substituicao: bool = False
 
@@ -193,12 +195,12 @@ class TrackedEpisode:
     def com_status(
         self,
         novo_status: EpisodeStatus,
-        torrent_hash: Optional[str] = None,
-        raw_file_path: Optional[str] = None,
-        processed_file_path: Optional[str] = None,
-        error_message: Optional[str] = None,
-        fonte_legenda: Optional[str] = None,
-        em_substituicao: Optional[bool] = None,
+        torrent_hash: str | None = None,
+        raw_file_path: str | None = None,
+        processed_file_path: str | None = None,
+        error_message: str | None = None,
+        fonte_legenda: str | None = None,
+        em_substituicao: bool | None = None,
     ) -> TrackedEpisode:
         return replace(
             self,
@@ -215,8 +217,8 @@ class TrackedEpisode:
         self,
         position_ms: int,
         duration_ms: int,
-        is_watched: Optional[bool] = None,
-        last_watched_at_utc: Optional[str] = None,
+        is_watched: bool | None = None,
+        last_watched_at_utc: str | None = None,
     ) -> TrackedEpisode:
         watched_efetivo = (
             is_watched
@@ -240,7 +242,7 @@ class PostProcessRequest:
     input_mkv_path: str
     output_dir: str
     canonical_anime_title: str
-    anilist_id: Optional[int] = None
+    anilist_id: int | None = None
     target_lang: str = "pt-br"
     enable_whisper: bool = False
     skip_if_target_exists: bool = True
@@ -255,8 +257,8 @@ class PostProcessResult:
     exit_code: int
     skipped_already_exists: bool
     should_retry: bool
-    output_video_path: Optional[str]
-    error_message: Optional[str] = None
+    output_video_path: str | None
+    error_message: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -264,7 +266,7 @@ class PlayerSessionStatus:
     """Estado instantaneo de uma sessao de reproducao no player."""
 
     is_running: bool
-    filepath: Optional[str]
+    filepath: str | None
     position_ms: int
     duration_ms: int
     state: int  # 0=stopped, 1=paused, 2=playing

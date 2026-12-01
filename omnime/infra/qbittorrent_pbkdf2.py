@@ -5,7 +5,6 @@ import base64
 import hashlib
 import hmac
 import secrets
-from typing import Optional
 
 PBKDF2_ITERACOES = 100_000
 PBKDF2_SALT_BYTES = 16
@@ -19,7 +18,7 @@ def gerar_senha_webui(tamanho_bytes: int = 24) -> str:
     return secrets.token_urlsafe(max(16, int(tamanho_bytes)))
 
 
-def gerar_hash_pbkdf2_qbittorrent(senha: str, salt: Optional[bytes] = None) -> str:
+def gerar_hash_pbkdf2_qbittorrent(senha: str, salt: bytes | None = None) -> str:
     """Deriva hash PBKDF2-HMAC-SHA512 no formato nativo WebUI\\Password_PBKDF2 do qBittorrent."""
     if not senha:
         raise ValueError("A senha da WebUI nao pode ser vazia para gerar hash PBKDF2.")

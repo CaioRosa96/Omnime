@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from ..domain.enums import RecapPolicy
 from ..domain.models import TorrentFileEntry
@@ -54,7 +54,7 @@ class ResolvedorArquivosBatchService:
         return bool(_RE_ARQUIVO_EXTRA.search(nome_arq))
 
     @classmethod
-    def extrair_temporada_arquivo(cls, relative_path: str) -> Optional[int]:
+    def extrair_temporada_arquivo(cls, relative_path: str) -> int | None:
         """Extrai o numero da temporada do arquivo ou da subpasta (ignorando pastas multi-season)."""
         normalizado = (relative_path or "").replace("\\", "/").strip("/")
         partes = [p for p in normalizado.split("/") if p]
@@ -81,7 +81,7 @@ class ResolvedorArquivosBatchService:
         return None
 
     @classmethod
-    def extrair_episodio_de_arquivo(cls, relative_path: str) -> Optional[float]:
+    def extrair_episodio_de_arquivo(cls, relative_path: str) -> float | None:
         """Extrai o numero do episodio a partir do nome do arquivo individual."""
         nome_arq = os.path.basename((relative_path or "").replace("\\", "/"))
         sem_ext = os.path.splitext(nome_arq)[0]
@@ -117,9 +117,9 @@ class ResolvedorArquivosBatchService:
         cls,
         arquivos: Sequence[TorrentFileEntry],
         episode_number: float,
-        season_number: Optional[int] = None,
+        season_number: int | None = None,
         recap_policy: RecapPolicy = RecapPolicy.IGNORAR,
-    ) -> Optional[TorrentFileEntry]:
+    ) -> TorrentFileEntry | None:
         """Resolve a entrada exata do episodio; retorna None se nao identificado em batch >= 2 videos."""
         alvo_eh_recap = (float(episode_number) % 1.0) == 0.5
         if alvo_eh_recap and recap_policy == RecapPolicy.IGNORAR:
@@ -131,37 +131,55 @@ class ResolvedorArquivosBatchService:
             if cls.eh_arquivo_video(f.relative_path or f.full_path)
             and not cls.eh_arquivo_extra(f.relative_path or f.full_path)
         ]
-        total_videos = len(videos_validos)
-        if total_videos == 0:
+        if not videos_validos:
             return None
 
+        exato = cls._encontrar_candidato_exato(
+            videos_validos, episode_number, season_number, recap_policy, alvo_eh_recap
+        )
+        if exato is not None:
+            return exato
+        if len(videos_validos) >= 2:
+            return None
+        return cls._validar_video_unico(
+            videos_validos[0], episode_number, season_number, recap_policy, alvo_eh_recap
+        )
+
+    @classmethod
+    def _encontrar_candidato_exato(
+        cls,
+        videos_validos: Sequence[TorrentFileEntry],
+        episode_number: float,
+        season_number: int | None,
+        recap_policy: RecapPolicy,
+        alvo_eh_recap: bool,
+    ) -> TorrentFileEntry | None:
         candidatos_exatos: list[tuple[int, int, TorrentFileEntry]] = []
         for entry in videos_validos:
             caminho_ref = entry.relative_path or entry.full_path
             ep_num = cls.extrair_episodio_de_arquivo(caminho_ref)
             temp_num = cls.extrair_temporada_arquivo(caminho_ref)
-
-            if not alvo_eh_recap and recap_policy == RecapPolicy.IGNORAR:
-                if (ep_num is not None and (ep_num % 1.0) == 0.5) or ReleaseParser.is_recap(
-                    os.path.basename(caminho_ref), ep_num
-                ):
-                    continue
-
+            if cls._deve_ignorar_recap(caminho_ref, ep_num, alvo_eh_recap, recap_policy):
+                continue
             if season_number is not None and temp_num is not None and temp_num != season_number:
                 continue
-
             if ep_num is not None and abs(ep_num - float(episode_number)) < 0.001:
                 bonus_temp = 1 if (season_number is not None and temp_num == season_number) else 0
                 candidatos_exatos.append((bonus_temp, entry.size_bytes, entry))
-
-        if candidatos_exatos:
-            candidatos_exatos.sort(key=lambda item: (item[0], item[1]), reverse=True)
-            return candidatos_exatos[0][2]
-
-        if total_videos >= 2:
+        if not candidatos_exatos:
             return None
+        candidatos_exatos.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return candidatos_exatos[0][2]
 
-        unico = videos_validos[0]
+    @classmethod
+    def _validar_video_unico(
+        cls,
+        unico: TorrentFileEntry,
+        episode_number: float,
+        season_number: int | None,
+        recap_policy: RecapPolicy,
+        alvo_eh_recap: bool,
+    ) -> TorrentFileEntry | None:
         caminho_unico = unico.relative_path or unico.full_path
         temp_unico = cls.extrair_temporada_arquivo(caminho_unico)
         if season_number is not None and temp_unico is not None and temp_unico != season_number:
@@ -174,11 +192,24 @@ class ResolvedorArquivosBatchService:
                 return None
         return unico
 
+    @staticmethod
+    def _deve_ignorar_recap(
+        caminho_ref: str,
+        ep_num: float | None,
+        alvo_eh_recap: bool,
+        recap_policy: RecapPolicy,
+    ) -> bool:
+        if alvo_eh_recap or recap_policy != RecapPolicy.IGNORAR:
+            return False
+        return (ep_num is not None and (ep_num % 1.0) == 0.5) or ReleaseParser.is_recap(
+            os.path.basename(caminho_ref), ep_num
+        )
+
     @classmethod
     def mapear_episodios_do_batch(
         cls,
         arquivos: Sequence[TorrentFileEntry],
-        season_number: Optional[int] = None,
+        season_number: int | None = None,
         recap_policy: RecapPolicy = RecapPolicy.IGNORAR,
     ) -> dict[float, TorrentFileEntry]:
         """Retorna mapa {episode_number: TorrentFileEntry} de todos os episodios validos no pacote."""
@@ -207,7 +238,7 @@ def consultar_conclusao_episodio(
     downloader: DownloaderPort,
     torrent_hash: str,
     episode_number: float,
-    season_number: Optional[int] = None,
+    season_number: int | None = None,
 ) -> bool:
     """Consulta esta_concluido_para_processamento suportando dubles legados de 1 parametro."""
     try:
@@ -223,8 +254,8 @@ def consultar_arquivo_episodio(
     downloader: DownloaderPort,
     torrent_hash: str,
     episode_number: float,
-    season_number: Optional[int] = None,
-) -> Optional[str]:
+    season_number: int | None = None,
+) -> str | None:
     """Resolve o caminho do episodio via DownloaderPort com fallback seguro para torrents unitarios."""
     metodo = getattr(downloader, "obter_arquivo_episodio", None)
     if callable(metodo):

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import re
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from .enums import RecapPolicy
 from .models import ReleaseCandidate, SearchProfile
@@ -44,17 +44,17 @@ class ReleaseParser:
         return re.sub(r"\s+", " ", limpo).strip()
 
     @classmethod
-    def extrair_grupo(cls, raw_title: str) -> Optional[str]:
+    def extrair_grupo(cls, raw_title: str) -> str | None:
         match = cls._RE_GRUPO.match(raw_title.strip())
         return match.group(1).strip() if match else None
 
     @classmethod
-    def extrair_resolucao(cls, raw_title: str) -> Optional[str]:
+    def extrair_resolucao(cls, raw_title: str) -> str | None:
         match = cls._RE_RESOLUCAO.search(raw_title)
         return match.group(1).lower() if match else None
 
     @classmethod
-    def normalizar_codec(cls, codec: Optional[str]) -> Optional[str]:
+    def normalizar_codec(cls, codec: str | None) -> str | None:
         """Normaliza H.264/AVC para x264 e H.265/HEVC para x265."""
         if not codec:
             return None
@@ -68,12 +68,12 @@ class ReleaseParser:
         return codec.strip().lower()
 
     @classmethod
-    def extrair_codec(cls, raw_title: str) -> Optional[str]:
+    def extrair_codec(cls, raw_title: str) -> str | None:
         match = cls._RE_CODEC.search(raw_title)
         return cls.normalizar_codec(match.group(1)) if match else None
 
     @classmethod
-    def _extrair_episodio_bruto(cls, raw_title: str) -> Optional[float]:
+    def _extrair_episodio_bruto(cls, raw_title: str) -> float | None:
         cabecalho = obter_cabecalho_antes_pipe(raw_title)
         match_s_e = cls._RE_TEMPORADA_EP.search(cabecalho)
         if match_s_e:
@@ -96,7 +96,7 @@ class ReleaseParser:
         return candidatos[-1] if candidatos else None
 
     @classmethod
-    def extrair_numero_episodio(cls, raw_title: str) -> Optional[float]:
+    def extrair_numero_episodio(cls, raw_title: str) -> float | None:
         """Extrai o numero do episodio individual; retorna None se o titulo for um Batch ou sem episodio."""
         ep_cand = cls._extrair_episodio_bruto(raw_title)
         eh_batch, _, _, _ = extrair_metadados_batch(raw_title, possui_episodio_unico=ep_cand is not None)
@@ -111,7 +111,7 @@ class ReleaseParser:
         return limpar_titulo_batch_ou_episodio(sem_grupo)
 
     @classmethod
-    def is_recap(cls, raw_title: str, episode_number: Optional[float] = None) -> bool:
+    def is_recap(cls, raw_title: str, episode_number: float | None = None) -> bool:
         if episode_number is not None and (episode_number % 1.0) == 0.5:
             return True
         return bool(cls._RE_RECAP.search(obter_cabecalho_antes_pipe(raw_title)))
@@ -124,7 +124,7 @@ class ReleaseParser:
         torrent_hash: str = "",
         pub_date_utc: str = "",
         size_bytes: int = 0,
-    ) -> Optional[ReleaseCandidate]:
+    ) -> ReleaseCandidate | None:
         """Realiza o parse completo de uma string de release do Nyaa (episodio unico ou Batch)."""
         ep_bruto = cls._extrair_episodio_bruto(raw_title)
         eh_batch, ep_ini, ep_fim, season_num = extrair_metadados_batch(
@@ -243,30 +243,40 @@ class ReleaseParser:
             if grp_low in grupos_alvo:
                 score += max(50, 100 - grupos_alvo.index(grp_low) * 10)
 
-        alvo_codec = cls.normalizar_codec(profile.codec)
-        if alvo_codec:
-            cand_codec = cls.normalizar_codec(candidate.codec)
-            if cand_codec == alvo_codec:
-                score += 30
-            elif cand_codec is None:
-                score += 10
+        score += cls._pontuar_codec(candidate, profile)
+        score += cls._pontuar_idioma(candidate, profile)
+        return max(1, score)
 
+    @classmethod
+    def _pontuar_codec(cls, candidate: ReleaseCandidate, profile: SearchProfile) -> int:
+        alvo_codec = cls.normalizar_codec(profile.codec)
+        if not alvo_codec:
+            return 0
+        cand_codec = cls.normalizar_codec(candidate.codec)
+        if cand_codec == alvo_codec:
+            return 30
+        if cand_codec is None:
+            return 10
+        return 0
+
+    @staticmethod
+    def _pontuar_idioma(candidate: ReleaseCandidate, profile: SearchProfile) -> int:
         tem_pt, tem_multi, tem_dual, eng_sub_only, eng_dub_only = extrair_flags_idioma(candidate.raw_title)
         tem_pt = tem_pt or candidate.has_pt_sub
         tem_multi = tem_multi or candidate.has_multi_sub
         eng_dub_only = eng_dub_only or candidate.is_english_dub_only
         alvo_pt = str(profile.target_subtitle_lang or "").strip().lower().startswith("pt")
 
+        bonus = 0
         if tem_pt and alvo_pt:
-            score += 35
+            bonus += 35
         elif tem_multi:
-            score += 25
+            bonus += 25
         elif tem_dual and not eng_dub_only:
-            score += 3
+            bonus += 3
 
         if eng_sub_only and alvo_pt:
-            score -= 10
+            bonus -= 10
         if eng_dub_only:
-            score -= 30
-
-        return max(1, score)
+            bonus -= 30
+        return bonus

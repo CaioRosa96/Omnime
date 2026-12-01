@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from .dtos import UpdateInfoDTO
 
@@ -27,7 +26,7 @@ def _formatar_tag(versao: str) -> str:
     return limpa if limpa.lower().startswith("v") else f"v{limpa}"
 
 
-def apresentar_banner_atualizacao(info: Optional[UpdateInfoDTO]) -> UpdateBannerVM:
+def apresentar_banner_atualizacao(info: UpdateInfoDTO | None) -> UpdateBannerVM:
     """Constroi o ViewModel de exibicao do banner de nova versao disponivel."""
     if info is None or not info.disponivel:
         return UpdateBannerVM(
@@ -76,8 +75,8 @@ def apresentar_banner_atualizacao(info: Optional[UpdateInfoDTO]) -> UpdateBanner
 
 
 def formatar_status_atualizacao_sobre(
-    info_app: Optional[UpdateInfoDTO],
-    info_tdl: Optional[UpdateInfoDTO],
+    info_app: UpdateInfoDTO | None,
+    info_tdl: UpdateInfoDTO | None,
 ) -> tuple[str, str]:
     """Retorna par (texto_omnime, texto_tradutor) em PT-BR para a aba Sobre."""
     texto_app = _formatar_linha_omnime(info_app)
@@ -85,7 +84,7 @@ def formatar_status_atualizacao_sobre(
     return texto_app, texto_tdl
 
 
-def _formatar_linha_omnime(info: Optional[UpdateInfoDTO]) -> str:
+def _formatar_linha_omnime(info: UpdateInfoDTO | None) -> str:
     if info is None:
         return "Omnime: clique em 'Verificar Atualizações' para consultar o GitHub Releases."
     if info.codigo_erro == "sem_release":
@@ -102,7 +101,7 @@ def _formatar_linha_omnime(info: Optional[UpdateInfoDTO]) -> str:
     return f"Omnime ({_formatar_tag(info.versao_atual)}): você já está usando a versão mais recente."
 
 
-def _formatar_linha_tradutor(info: Optional[UpdateInfoDTO]) -> str:
+def _formatar_linha_tradutor(info: UpdateInfoDTO | None) -> str:
     if info is None:
         return "Tradutor de Legendas (bin/): verificação sob demanda disponível."
     if info.erro:

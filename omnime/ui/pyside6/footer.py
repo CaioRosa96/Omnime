@@ -1,7 +1,7 @@
 """Rodape PySide6 com barra de progresso, ciclo manual e gaveta retratil de logs."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -26,10 +26,10 @@ class FooterQt(QFrame):
     def __init__(
         self,
         parent=None,
-        on_trigger_scheduler: Optional[Callable[[], None]] = None,
-        on_open_logs_folder: Optional[Callable[[], None]] = None,
-        on_open_dev_tools: Optional[Callable[[], None]] = None,
-        on_change_log_level: Optional[Callable[[str], None]] = None,
+        on_trigger_scheduler: Callable[[], None] | None = None,
+        on_open_logs_folder: Callable[[], None] | None = None,
+        on_open_dev_tools: Callable[[], None] | None = None,
+        on_change_log_level: Callable[[str], None] | None = None,
         dev_mode: bool = False,
     ) -> None:
         super().__init__(parent)
@@ -184,7 +184,7 @@ class FooterQt(QFrame):
         """Atualiza o texto descritivo da barra de status."""
         self.lbl_status.setText(msg)
 
-    def set_progresso(self, atual: int, total: int, msg_status: Optional[str] = None) -> None:
+    def set_progresso(self, atual: int, total: int, msg_status: str | None = None) -> None:
         """Exibe barra de progresso durante execucoes ativas e oculta quando ocioso."""
         em_andamento = total > 0 and atual < total
         razao = 0.0 if total <= 0 else min(1.0, max(0.0, atual / total))

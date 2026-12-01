@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import html
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     BatchReconciliationResultDTO,
     TrackedAnimeDTO,
     WatchedCleanupResultDTO,
@@ -38,19 +38,15 @@ class BlocoAnimeWatchlistQt(QFrame):
     def __init__(
         self,
         parent=None,
-        anime: Optional[TrackedAnimeDTO] = None,
-        on_edit_profile: Optional[Callable[[TrackedAnimeDTO], None]] = None,
-        on_remove_anime: Optional[Callable[[TrackedAnimeDTO], None]] = None,
-        on_toggle_expand: Optional[Callable[[int], None]] = None,
-        on_reconcile_batch: Optional[
-            Callable[[int, Callable[[BatchReconciliationResultDTO], None]], None]
-        ] = None,
-        on_toggle_collapse: Optional[Callable[[int], None]] = None,
-        on_play_quick: Optional[Callable[[str, bool], None]] = None,
-        on_open_anime_folder: Optional[Callable[[int], None]] = None,
-        on_clean_watched: Optional[
-            Callable[[int, Callable[[WatchedCleanupResultDTO], None]], None]
-        ] = None,
+        anime: TrackedAnimeDTO | None = None,
+        on_edit_profile: Callable[[TrackedAnimeDTO], None] | None = None,
+        on_remove_anime: Callable[[TrackedAnimeDTO], None] | None = None,
+        on_toggle_expand: Callable[[int], None] | None = None,
+        on_reconcile_batch: Callable[[int, Callable[[BatchReconciliationResultDTO], None]], None] | None = None,
+        on_toggle_collapse: Callable[[int], None] | None = None,
+        on_play_quick: Callable[[str, bool], None] | None = None,
+        on_open_anime_folder: Callable[[int], None] | None = None,
+        on_clean_watched: Callable[[int, Callable[[WatchedCleanupResultDTO], None]], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "card")
@@ -68,7 +64,7 @@ class BlocoAnimeWatchlistQt(QFrame):
         self._total_filtrados_atual = 0
         self._mostrar_expandir_atual = False
         self._expandido_atual = False
-        self._episodio_continuar_id: Optional[str] = None
+        self._episodio_continuar_id: str | None = None
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
         self._cards_episodios: list[CardEpisodioQt] = []
         self._chips_perfil: list[QLabel] = []
@@ -77,7 +73,7 @@ class BlocoAnimeWatchlistQt(QFrame):
             self.atualizar_cabecalho(anime, len(anime.episodes), False, False, False)
 
     @property
-    def anime(self) -> Optional[TrackedAnimeDTO]:
+    def anime(self) -> TrackedAnimeDTO | None:
         """Retorna o DTO da obra associada a este bloco."""
         return self._anime
 

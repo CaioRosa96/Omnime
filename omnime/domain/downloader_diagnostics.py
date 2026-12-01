@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from .enums import StatusConexaoDownloader
 
@@ -14,5 +13,5 @@ class DiagnosticoConexaoDownloader:
     ok: bool
     codigo: StatusConexaoDownloader
     mensagem: str
-    versao_app: Optional[str] = None
+    versao_app: str | None = None
     url_testada: str = ""

@@ -1,8 +1,9 @@
 """Porta abstrata e value objects para verificacao e aplicacao segura de atualizacoes."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Optional, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True, slots=True)
@@ -51,14 +52,14 @@ class UpdaterPort(Protocol):
     def preparar_atualizacao_omnime(
         self,
         resultado: ResultadoVerificacaoAtualizacao,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> PlanoAplicacaoAtualizacao: ...
 
     def aplicar_atualizacao_omnime(self, plano: PlanoAplicacaoAtualizacao) -> bool: ...
 
     def atualizar_tradutor(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str: ...

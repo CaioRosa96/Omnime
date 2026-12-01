@@ -1,16 +1,16 @@
 """Card individual de anime em PySide6 exibido na Grade Semanal."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
+from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout
 
-from ...contratos_ui import AnimeSeasonCardDTO
 from ...presentation.anime_card_presenter import AnimeCardVM, apresentar_card_anime
+from ...presentation.contracts import AnimeSeasonCardDTO
 from ...presentation.theme_tokens import TEMAS
 from .carregador_capas_qt import CarregadorCapasQt, obter_carregador_capas_qt
 from .seguranca_qt import widget_qt_valido
@@ -23,7 +23,7 @@ _ALTURA_CAPA = 155
 class _LabelSinopseQt(QLabel):
     """QLabel clicavel que notifica o card para expandir ou recolher a sinopse."""
 
-    def __init__(self, parent=None, on_click: Optional[Callable[[], None]] = None) -> None:
+    def __init__(self, parent=None, on_click: Callable[[], None] | None = None) -> None:
         super().__init__(parent)
         self._on_click = on_click
 
@@ -41,12 +41,12 @@ class CardAnimeQt(QFrame):
     def __init__(
         self,
         parent=None,
-        dto: Optional[AnimeSeasonCardDTO] = None,
-        on_track_click: Optional[Callable[[AnimeSeasonCardDTO], None]] = None,
-        agendar_ui: Optional[Callable[[Callable[[], None]], None]] = None,
-        carregador_capas: Optional[CarregadorCapasQt] = None,
+        dto: AnimeSeasonCardDTO | None = None,
+        on_track_click: Callable[[AnimeSeasonCardDTO], None] | None = None,
+        agendar_ui: Callable[[Callable[[], None]], None] | None = None,
+        carregador_capas: CarregadorCapasQt | None = None,
         modo_desenvolvedor: bool = False,
-        on_expand_synopsis: Optional[Callable[[AnimeSeasonCardDTO], None]] = None,
+        on_expand_synopsis: Callable[[AnimeSeasonCardDTO], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "card")
@@ -57,11 +57,11 @@ class CardAnimeQt(QFrame):
         self._modo_dev = bool(modo_desenvolvedor)
         self._on_expand_synopsis = on_expand_synopsis
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
-        self._caminho_solicitado: Optional[str] = None
-        self._caminho_capa_atual: Optional[str] = None
+        self._caminho_solicitado: str | None = None
+        self._caminho_capa_atual: str | None = None
         self._versao_capa = 0
         self._sinopse_expandida = False
-        self._vm_atual: Optional[AnimeCardVM] = None
+        self._vm_atual: AnimeCardVM | None = None
         self._construir_widgets()
         self.atualizar_dto(self._dto)
 
@@ -184,7 +184,7 @@ class CardAnimeQt(QFrame):
         return (max(1, round(_LARGURA_CAPA * dpr)), max(1, round(_ALTURA_CAPA * dpr)))
 
     def atualizar_dto(
-        self, dto: AnimeSeasonCardDTO, cores: Optional[Mapping[str, str | int]] = None
+        self, dto: AnimeSeasonCardDTO, cores: Mapping[str, str | int] | None = None
     ) -> None:
         """Atualiza todos os campos visuais do card a partir do AnimeSeasonCardDTO."""
         mudou_id = dto.anilist_id != self._dto.anilist_id
@@ -274,7 +274,7 @@ class CardAnimeQt(QFrame):
         self.lbl_capa.clear()
         self.lbl_capa.setText("[Sem Capa]")
 
-        def _aplicar_na_main(caminho_ret: str, img_pil: Optional[object]) -> None:
+        def _aplicar_na_main(caminho_ret: str, img_pil: object | None) -> None:
             if not (widget_qt_valido(self) and widget_qt_valido(self.lbl_capa)):
                 return
             if self._versao_capa != versao_esperada:
@@ -295,7 +295,7 @@ class CardAnimeQt(QFrame):
             self.lbl_capa.setText("")
             self.lbl_capa.setPixmap(pixmap)
 
-        def _ao_decodificar(caminho_ret: str, img_pil: Optional[object]) -> None:
+        def _ao_decodificar(caminho_ret: str, img_pil: object | None) -> None:
             if self._agendar_ui is not None:
                 self._agendar_ui(lambda: _aplicar_na_main(caminho_ret, img_pil))
 

@@ -1,7 +1,7 @@
 """Modal PySide6 de Configuracoes do Sistema com abas Geral, Integracoes e Sobre."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -16,7 +16,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import AppConfigDTO, ControladorViewPort, SystemStatusDTO
+from ...presentation.contracts import (
+    AppConfigDTO,
+    AtualizacaoControllerPort,
+    ConfiguracaoControllerPort,
+    ControladorViewPort,
+    FerramentasControllerPort,
+    SystemStatusDTO,
+    resolver_subcontrolador_isp,
+)
 from .modal_config_armazenamento import construir_secao_armazenamento_qt
 from .modal_config_atalhos import EditorAtalhosQt
 from .modal_config_qbittorrent import SecaoQBittorrentQt
@@ -30,11 +38,15 @@ class ModalConfiguracoesQt(QDialog):
     def __init__(
         self,
         parent=None,
-        config_atual: Optional[AppConfigDTO] = None,
-        on_save: Optional[Callable[[AppConfigDTO], None]] = None,
-        controller: Optional[ControladorViewPort] = None,
+        config_atual: AppConfigDTO | None = None,
+        on_save: Callable[[AppConfigDTO], None] | None = None,
+        controller: ControladorViewPort | None = None,
         aba_inicial: int = 0,
-        status_sistema: Optional[SystemStatusDTO] = None,
+        status_sistema: SystemStatusDTO | None = None,
+        *,
+        config_controller: ConfiguracaoControllerPort | None = None,
+        ferramentas_controller: FerramentasControllerPort | None = None,
+        atualizacao_controller: AtualizacaoControllerPort | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Configurações do Omnime")
@@ -43,10 +55,24 @@ class ModalConfiguracoesQt(QDialog):
         self.setMinimumSize(540, 480)
         self._config_atual = config_atual or AppConfigDTO("", "", "", "http://127.0.0.1:8080", "admin", "")
         self._on_save = on_save
-        self._controller = controller
+        self._config_ctrl: ConfiguracaoControllerPort | None = (
+            config_controller
+            if config_controller is not None
+            else resolver_subcontrolador_isp(controller, "configuracao", ConfiguracaoControllerPort)
+        )
+        self._ferramentas_ctrl: FerramentasControllerPort | None = (
+            ferramentas_controller
+            if ferramentas_controller is not None
+            else resolver_subcontrolador_isp(controller, "ferramentas", FerramentasControllerPort)
+        )
+        self._atualizacao_ctrl: AtualizacaoControllerPort | None = (
+            atualizacao_controller
+            if atualizacao_controller is not None
+            else resolver_subcontrolador_isp(controller, "atualizacao", AtualizacaoControllerPort)
+        )
         self._aba_inicial = int(aba_inicial)
         self._status_sistema = status_sistema
-        self._gestor_sidecar: Optional[GestorAcoesSidecarQt] = None
+        self._gestor_sidecar: GestorAcoesSidecarQt | None = None
         self._construir_widgets()
 
     def _construir_widgets(self) -> None:
@@ -66,7 +92,12 @@ class ModalConfiguracoesQt(QDialog):
 
         self._construir_aba_geral(tab_geral)
         self._construir_aba_integracoes(tab_integ)
-        construir_aba_sobre_qt(tab_sobre, QVBoxLayout(tab_sobre), self._controller)
+        construir_aba_sobre_qt(
+            tab_sobre,
+            QVBoxLayout(tab_sobre),
+            config_controller=self._config_ctrl,
+            atualizacao_controller=self._atualizacao_ctrl,
+        )
 
         self.tabview.addTab(tab_geral, "Geral")
         self.tabview.addTab(tab_integ, "Integrações")
@@ -95,7 +126,7 @@ class ModalConfiguracoesQt(QDialog):
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(10)
 
-        refs = construir_secao_armazenamento_qt(aba, layout, self._config_atual, self._controller)
+        refs = construir_secao_armazenamento_qt(aba, layout, self._config_atual, self._config_ctrl)
         self.entry_library: QLineEdit = refs["entry_library"]  # type: ignore[assignment]
         self.entry_temp_downloads: QLineEdit = refs["entry_temp_downloads"]  # type: ignore[assignment]
         self.chk_auto_delete: QCheckBox = refs["chk_auto_delete"]  # type: ignore[assignment]
@@ -126,18 +157,22 @@ class ModalConfiguracoesQt(QDialog):
         self._gestor_sidecar = construir_secao_sidecar_qt(
             conteudo,
             layout,
-            self._controller,
+            None,
             self.entry_mpchc,
             self.entry_tradutor,
             self.entry_tradutor_python,
             status_sistema=self._status_sistema,
+            ferramentas_controller=self._ferramentas_ctrl,
+            config_controller=self._config_ctrl,
+            atualizacao_controller=self._atualizacao_ctrl,
         )
 
         self.secao_qb = SecaoQBittorrentQt(
             conteudo,
             config_atual=self._config_atual,
-            controller=self._controller,
             status_sistema=self._status_sistema,
+            config_controller=self._config_ctrl,
+            ferramentas_controller=self._ferramentas_ctrl,
         )
         self.entry_qb_url = self.secao_qb.entry_qb_url
         self.entry_qb_user = self.secao_qb.entry_qb_user

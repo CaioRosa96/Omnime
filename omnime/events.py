@@ -1,9 +1,10 @@
 """Eventos tipados de dominio/aplicacao e adaptador retrocompativel de callbacks."""
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Callable, Mapping, Optional, Union
+from typing import Any, Union
 
 from .domain.models import TrackedEpisode
 
@@ -19,7 +20,7 @@ class LogEmitido:
 class WatchlistAlterada:
     """Evento indicando inclusao, remocao ou recarga na Watchlist."""
 
-    anilist_id: Optional[int] = None
+    anilist_id: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +43,7 @@ class CicloConcluido:
 AppEvent = Union[LogEmitido, WatchlistAlterada, EpisodioAtualizado, CicloConcluido]
 
 
-def para_evento_tipado(nome: str, payload: Any = None) -> Optional[AppEvent]:
+def para_evento_tipado(nome: str, payload: Any = None) -> AppEvent | None:
     """Converte par legado (nome_evento, payload) no respectivo evento tipado."""
     if nome == "log" and isinstance(payload, str):
         return LogEmitido(mensagem=payload)

@@ -5,7 +5,6 @@ import hashlib
 import json
 import os
 import threading
-from typing import Optional
 
 from .paths import obter_capas_dir_padrao
 
@@ -21,8 +20,8 @@ class SynopsisCacheStore:
 
     def __init__(
         self,
-        capas_dir: Optional[str] = None,
-        cache_file_path: Optional[str] = None,
+        capas_dir: str | None = None,
+        cache_file_path: str | None = None,
     ) -> None:
         self._capas_dir = capas_dir or obter_capas_dir_padrao()
         self._cache_file_path = cache_file_path
@@ -39,7 +38,7 @@ class SynopsisCacheStore:
             self._carregado = False
             self._entradas.clear()
 
-    def resolver_caminho_cache(self) -> Optional[str]:
+    def resolver_caminho_cache(self) -> str | None:
         """Retorna o caminho completo do arquivo de cache de sinopses."""
         if self._cache_file_path:
             return self._cache_file_path
@@ -55,7 +54,7 @@ class SynopsisCacheStore:
         if not caminho or not os.path.isfile(caminho):
             return
         try:
-            with open(caminho, "r", encoding="utf-8") as arq:
+            with open(caminho, encoding="utf-8") as arq:
                 bruto = json.load(arq)
             if not isinstance(bruto, dict):
                 return
@@ -79,7 +78,7 @@ class SynopsisCacheStore:
         except OSError:
             pass
 
-    def obter(self, anilist_id: int, texto_original: str) -> Optional[str]:
+    def obter(self, anilist_id: int, texto_original: str) -> str | None:
         """Retorna a sinopse em PT-BR em cache se o hash do texto original coincidir."""
         limpo = (texto_original or "").strip()
         if not limpo:

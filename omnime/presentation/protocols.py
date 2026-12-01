@@ -1,7 +1,8 @@
 """Protocolos (Portas) agnosticos a toolkit entre Presentation/View e Controller."""
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping, Optional, Protocol, Sequence, runtime_checkable
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, Protocol, runtime_checkable
 
 from .dtos import (
     AnimeSeasonCardDTO,
@@ -27,18 +28,18 @@ class CatalogoControllerPort(Protocol):
     """Operacoes de catalogo de temporada, busca textual e Watchlist."""
 
     def sync_season(
-        self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
+        self, season: str | None = None, year: int | None = None, forcar_rede: bool = True
     ) -> None: ...
     def add_to_watchlist(self, anilist_id: int, profile: SearchProfileDTO) -> None: ...
     def update_search_profile(self, anilist_id: int, profile: SearchProfileDTO) -> None: ...
     def remove_from_watchlist(self, anilist_id: int) -> None: ...
     def buscar_animes_por_texto(
-        self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+        self, query: str, ao_concluir: Callable[[list[AnimeSeasonCardDTO]], None] | None = None
     ) -> None: ...
     def reconciliar_batch_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+        ao_concluir: Callable[[BatchReconciliationResultDTO], None] | None = None,
     ) -> None: ...
     def solicitar_traducao_sinopses(
         self, itens: Sequence[tuple[int, str]], forcar: bool = False
@@ -46,7 +47,7 @@ class CatalogoControllerPort(Protocol):
     def limpar_assistidos_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[WatchedCleanupResultDTO], None]] = None,
+        ao_concluir: Callable[[WatchedCleanupResultDTO], None] | None = None,
     ) -> None: ...
     def abrir_pasta_obra(self, anilist_id: int) -> None: ...
 
@@ -67,7 +68,7 @@ class EpisodiosControllerPort(Protocol):
     def buscar_versao_pt(
         self,
         episode_id: str,
-        ao_concluir: Optional[Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]] = None,
+        ao_concluir: Callable[[ReleaseCandidateDTO | None, str | None], None] | None = None,
     ) -> None: ...
     def confirmar_substituicao_pt(self, episode_id: str, candidato: ReleaseCandidateDTO) -> None: ...
     def cancelar_substituicao_pt(self, episode_id: str) -> None: ...
@@ -85,28 +86,28 @@ class ConfiguracaoControllerPort(Protocol):
         url: str,
         usuario: str,
         senha: str,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None: ...
     def preparar_qbittorrent_gerenciado(
         self,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None: ...
     def preparar_todos_servicos(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None: ...
     def dispensar_onboarding(self) -> None: ...
     def salvar_tema(self, tema: str) -> None: ...
     def registrar_caminho_ferramenta(
-        self, tipo: str, caminho: str, python_path: Optional[str] = None
+        self, tipo: str, caminho: str, python_path: str | None = None
     ) -> None: ...
     def abrir_url_externa(self, url: str) -> None: ...
     def otimizar_hardlinks_biblioteca(
-        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryOptimizationResultDTO], None] | None = None
     ) -> None: ...
     def migrar_temp_downloads_legado(
-        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryMigrationResultDTO], None] | None = None
     ) -> None: ...
     def obter_animes_recolhidos(self) -> set[int]: ...
     def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None: ...
@@ -117,7 +118,7 @@ class FerramentasControllerPort(Protocol):
     """Operacoes de deteccao e provisionamento de ferramentas externas."""
 
     def detectar_ferramenta(
-        self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
+        self, tipo: str, ao_concluir: Callable[[ToolActionResultDTO], None] | None = None
     ) -> None: ...
     def obter_ferramenta(
         self,
@@ -137,10 +138,10 @@ class DiagnosticoControllerPort(Protocol):
     def abrir_pasta_cache(self) -> None: ...
     def definir_nivel_log(self, nivel: str) -> None: ...
     def obter_diagnostico_sistema(
-        self, ao_concluir: Optional[Callable[[DiagnosticoSistemaDTO], None]] = None
+        self, ao_concluir: Callable[[DiagnosticoSistemaDTO], None] | None = None
     ) -> None: ...
     def limpar_cache_temporada_e_capas(
-        self, ao_concluir: Optional[Callable[[CacheCleanupResultDTO], None]] = None
+        self, ao_concluir: Callable[[CacheCleanupResultDTO], None] | None = None
     ) -> None: ...
 
 
@@ -161,17 +162,17 @@ class AtualizacaoControllerPort(Protocol):
     def verificar_atualizacoes(
         self,
         manual: bool = False,
-        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+        ao_concluir: Callable[[UpdateInfoDTO, UpdateInfoDTO | None], None] | None = None,
     ) -> None: ...
     def aplicar_atualizacao_omnime(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None: ...
     def atualizar_tradutor_bin(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[ToolActionResultDTO], None] | None = None,
     ) -> None: ...
     def ignorar_versao_atualizacao(self, versao: str) -> None: ...
 
@@ -203,7 +204,7 @@ class InterfaceGraficaPort(Protocol):
     def apply_shortcuts(self, shortcuts: Mapping[str, str]) -> None: ...
     def update_system_status(self, status: SystemStatusDTO) -> None: ...
     def log(self, msg: str) -> None: ...
-    def update_progress(self, current: int, total: int, status_msg: Optional[str] = None) -> None: ...
+    def update_progress(self, current: int, total: int, status_msg: str | None = None) -> None: ...
     def show_library_migration_notice(self, result: LibraryMigrationResultDTO) -> None: ...
     def show_update_available(self, info: UpdateInfoDTO) -> None: ...
     def set_dev_mode(self, enabled: bool) -> None: ...
@@ -211,3 +212,35 @@ class InterfaceGraficaPort(Protocol):
     def schedule(self, delay_ms: int, callback: Callable[[], None]) -> Any: ...
     def run(self) -> None: ...
     def close(self) -> None: ...
+
+
+def _membros_protocolo(protocolo: Any) -> set[str]:
+    """Extrai nomes de metodos publicos definidos em um Protocol (Python 3.11+)."""
+    membros: set[str] = set()
+    for cls in getattr(protocolo, "__mro__", ()):
+        if getattr(cls, "_is_protocol", False) and cls is not Protocol:
+            for nome in cls.__dict__:
+                if not nome.startswith("_"):
+                    membros.add(nome)
+    return membros
+
+
+def resolver_subcontrolador_isp(
+    controller: Any, atributo: str, protocolo: Any
+) -> Any:
+    """Extrai o subcontrolador ISP quando exposto explicitamente ou valida compatibilidade."""
+    if controller is None:
+        return None
+    if (
+        getattr(type(controller), atributo, None) is not None
+        or atributo in getattr(controller, "__dict__", {})
+    ):
+        candidato = getattr(controller, atributo)
+        if isinstance(candidato, protocolo):
+            return candidato
+    if isinstance(controller, protocolo):
+        return controller
+    membros = _membros_protocolo(protocolo)
+    if membros and any(hasattr(controller, nome) for nome in membros):
+        return controller
+    return None

@@ -1,9 +1,8 @@
 """Opcoes padrao, parsers e formatadores puros de perfil de busca e temporada (Zero-GUI)."""
 from __future__ import annotations
 
-from datetime import datetime
 import re
-from typing import Optional
+from datetime import datetime
 
 from ..domain.formatadores import ESTACOES_ANO, obter_estacao_e_ano_atuais
 from ..domain.models import resolver_preferir_batch
@@ -54,7 +53,7 @@ def parse_episodio_inicial(texto: str, padrao: int = 1) -> int:
     return max(1, int(match.group(0)))
 
 
-def parse_inteiro_opcional(texto: str, minimo: Optional[int] = None) -> Optional[int]:
+def parse_inteiro_opcional(texto: str, minimo: int | None = None) -> int | None:
     """Converte texto em inteiro opcional respeitando limite inferior quando informado."""
     limpo = str(texto or "").strip()
     if not limpo:
@@ -71,14 +70,14 @@ def preferir_batch_padrao_por_modo(modo: str) -> bool:
     return resolver_preferir_batch(modo, None)
 
 
-def resolver_preferir_batch_dto(profile: Optional[SearchProfileDTO]) -> bool:
+def resolver_preferir_batch_dto(profile: SearchProfileDTO | None) -> bool:
     """Resolve preferir_batch efetivo de um SearchProfileDTO com fallback por modo."""
     alvo = profile or SearchProfileDTO()
     return resolver_preferir_batch(alvo.modo_download, alvo.preferir_batch)
 
 
 def construir_perfil_edicao(
-    base: Optional[SearchProfileDTO],
+    base: SearchProfileDTO | None,
     grupos_texto: str,
     resolucao: str,
     codec: str,
@@ -87,7 +86,7 @@ def construir_perfil_edicao(
     whisper_ativo: bool,
     aliases_texto: str,
     episodio_inicial_texto: str,
-    preferir_batch: Optional[bool] = None,
+    preferir_batch: bool | None = None,
 ) -> SearchProfileDTO:
     """Constroi SearchProfileDTO preservando configuracoes de modo do perfil inicial."""
     inicial = base or SearchProfileDTO()
@@ -110,13 +109,13 @@ def construir_perfil_edicao(
 
 
 def construir_perfil_selecao_download(
-    base: Optional[SearchProfileDTO],
+    base: SearchProfileDTO | None,
     modo: str,
     faixa_inicio_texto: str,
     faixa_fim_texto: str,
     resolucao: str,
     codec: str,
-    preferir_batch: Optional[bool] = None,
+    preferir_batch: bool | None = None,
 ) -> SearchProfileDTO:
     """Constroi SearchProfileDTO para selecao de acompanhamento (On Demand, Faixa ou Padrao)."""
     inicial = base or SearchProfileDTO()
@@ -148,19 +147,19 @@ def construir_perfil_selecao_download(
     )
 
 
-def obter_temporada_atual(referencia: Optional[datetime] = None) -> tuple[str, int]:
+def obter_temporada_atual(referencia: datetime | None = None) -> tuple[str, int]:
     """Retorna a estacao atual ('Winter', 'Spring', 'Summer', 'Fall') e o ano corrente."""
     return obter_estacao_e_ano_atuais(referencia=referencia or datetime.now())
 
 
-def gerar_opcoes_temporada(ano: Optional[int] = None) -> list[str]:
+def gerar_opcoes_temporada(ano: int | None = None) -> list[str]:
     """Gera a lista de opcoes de temporada para o ano informado ou corrente."""
     ano_ref = ano if ano is not None else datetime.now().year
     return [f"{estacao} {ano_ref}" for estacao in ESTACOES_ANO]
 
 
 def gerar_opcoes_anos(
-    ano_referencia: Optional[int] = None, ano_minimo: int = ANO_MINIMO_TEMPORADA
+    ano_referencia: int | None = None, ano_minimo: int = ANO_MINIMO_TEMPORADA
 ) -> list[str]:
     """Gera lista decrescente de anos disponiveis de ano_referencia + 1 ate ano_minimo."""
     ano_ref = ano_referencia if ano_referencia is not None else datetime.now().year
@@ -170,7 +169,7 @@ def gerar_opcoes_anos(
 
 
 def temporada_eh_atual(
-    season: str, year: int, referencia: Optional[datetime] = None
+    season: str, year: int, referencia: datetime | None = None
 ) -> bool:
     """Indica se (season, year) corresponde a temporada em exibicao corrente."""
     estacao_atual, ano_atual = obter_temporada_atual(referencia=referencia)
@@ -183,14 +182,14 @@ def rotulo_estacao_pt(season: str) -> str:
     return _MAPA_ESTACAO_PT.get(codigo, "Jan–Mar")
 
 
-def normalizar_codigo_estacao(valor: str) -> Optional[str]:
+def normalizar_codigo_estacao(valor: str) -> str | None:
     """Normaliza codigo AniList ('SPRING') ou rotulo trimestral ('Abr–Jun') para codigo oficial."""
     chave = str(valor or "").strip().upper()
     return _MAPA_NORMALIZACAO_ESTACAO.get(chave)
 
 
 def parsear_temporada_selecionada(
-    texto: str, referencia: Optional[datetime] = None
+    texto: str, referencia: datetime | None = None
 ) -> tuple[str, int]:
     """Converte 'Abr–Jun 2026' ou 'Spring 2026' em ('SPRING', 2026) com fallback atual."""
     partes = str(texto or "").split()

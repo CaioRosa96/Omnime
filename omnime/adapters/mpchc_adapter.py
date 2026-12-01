@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 import sys
-from typing import Any, Optional
+from typing import Any
 
 import requests
 
@@ -27,7 +27,7 @@ def extrair_variaveis_html_mpchc(html_texto: str) -> dict[str, str]:
     return variaveis
 
 
-def _para_inteiro(valor: Optional[str], padrao: int = 0) -> int:
+def _para_inteiro(valor: str | None, padrao: int = 0) -> int:
     if not valor:
         return padrao
     try:
@@ -41,7 +41,7 @@ def _normalizar_posicao_mpc(bruto: int) -> int:
     return bruto // 10000 if bruto > 86_400_000 else bruto
 
 
-def _ler_posicao_ini_portatil(exe_path: Optional[str], file_path: Optional[str]) -> int:
+def _ler_posicao_ini_portatil(exe_path: str | None, file_path: str | None) -> int:
     """Consulta o arquivo .ini portatil (mpc-hc64.ini / mpc-hc.ini) ao lado do executavel."""
     if not exe_path or not file_path:
         return 0
@@ -73,7 +73,7 @@ def _ler_posicao_ini_portatil(exe_path: Optional[str], file_path: Optional[str])
     return 0
 
 
-def _ler_posicao_registro_windows(file_path: Optional[str]) -> int:
+def _ler_posicao_registro_windows(file_path: str | None) -> int:
     """Consulta o historico recente do MPC-HC no Registro do Windows em milissegundos."""
     if sys.platform != "win32" or not file_path:
         return 0
@@ -100,15 +100,15 @@ class MpcHcAdapter(PlayerPort):
 
     def __init__(
         self,
-        exe_path: Optional[str] = None,
+        exe_path: str | None = None,
         web_port: int = 13579,
         timeout: float = 1.5,
     ) -> None:
         self._exe_path = exe_path if exe_path is not None else os.environ.get("MPCHC_EXE_PATH", "").strip()
         self._web_port = web_port
         self._timeout = timeout
-        self._processo: Optional[subprocess.Popen[Any]] = None
-        self._ultimo_arquivo: Optional[str] = None
+        self._processo: subprocess.Popen[Any] | None = None
+        self._ultimo_arquivo: str | None = None
 
     def esta_disponivel(self) -> bool:
         """Verifica se o executavel do MPC-HC existe no caminho configurado."""

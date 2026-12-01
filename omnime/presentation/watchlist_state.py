@@ -1,8 +1,8 @@
 """Logica pura de filtragem, compactacao e plano de exibicao da Watchlist (Zero-GUI)."""
 from __future__ import annotations
 
+from collections.abc import Sequence, Set as AbstractSet
 from dataclasses import dataclass, replace
-from typing import AbstractSet, Optional, Sequence
 
 from .contracts import EpisodeViewDTO, TrackedAnimeDTO
 from .episode_card_presenter import (
@@ -26,7 +26,7 @@ class EstadoVazioWatchlistVM:
 
     titulo: str
     descricao: str
-    acao_texto: Optional[str] = None
+    acao_texto: str | None = None
 
 
 def obter_estado_vazio_watchlist(
@@ -165,7 +165,7 @@ def montar_plano_watchlist(
 
 
 def episodio_mudou_criterio_filtro(
-    ep_antigo: Optional[EpisodeViewDTO], ep_novo: EpisodeViewDTO
+    ep_antigo: EpisodeViewDTO | None, ep_novo: EpisodeViewDTO
 ) -> bool:
     """Indica se a mudanca no episodio altera sua elegibilidade nos filtros da Watchlist."""
     return (
@@ -178,7 +178,7 @@ def episodio_mudou_criterio_filtro(
 
 def atualizar_episodio_em_animes(
     animes: list[TrackedAnimeDTO], episode: EpisodeViewDTO
-) -> Optional[EpisodeViewDTO]:
+) -> EpisodeViewDTO | None:
     """Substitui in-place o DTO de episodio correspondente e atualiza o espaco da obra."""
     for idx_anime, anime in enumerate(animes):
         for ep in anime.episodes:

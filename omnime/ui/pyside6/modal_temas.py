@@ -1,7 +1,7 @@
 """Modal PySide6 para escolha de tema visual com aplicacao ao vivo."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QMouseEvent
@@ -21,7 +21,7 @@ from .tema_qss import aplicar_propriedade
 class _CardTemaQt(QFrame):
     """Card clicavel de selecao de tema visual."""
 
-    def __init__(self, parent=None, on_click: Optional[Callable[[], None]] = None) -> None:
+    def __init__(self, parent=None, on_click: Callable[[], None] | None = None) -> None:
         super().__init__(parent)
         self._on_click = on_click
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -40,7 +40,7 @@ class ModalTemasQt(QDialog):
     def __init__(
         self,
         parent=None,
-        on_select_theme: Optional[Callable[[str], str]] = None,
+        on_select_theme: Callable[[str], str] | None = None,
         tema_atual: str = "escuro",
     ) -> None:
         super().__init__(parent)

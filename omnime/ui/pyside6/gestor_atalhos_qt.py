@@ -1,7 +1,7 @@
 """Gerenciador dinamico de atalhos QShortcut na janela principal PySide6."""
 from __future__ import annotations
 
-from typing import Callable, Mapping
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut

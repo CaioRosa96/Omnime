@@ -1,7 +1,7 @@
 """Barra superior PySide6 com Busca Global AniList e acoes globais."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton
@@ -15,9 +15,9 @@ class HeaderQt(QFrame):
     def __init__(
         self,
         parent=None,
-        on_open_theme: Optional[Callable[[], None]] = None,
-        on_open_settings: Optional[Callable[[], None]] = None,
-        on_global_search: Optional[Callable[[str], None]] = None,
+        on_open_theme: Callable[[], None] | None = None,
+        on_open_settings: Callable[[], None] | None = None,
+        on_global_search: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "sidebar")
@@ -83,7 +83,7 @@ class HeaderQt(QFrame):
         """Retorna o texto atual da barra de busca global sem espacos nas pontas."""
         return self.entry_busca.text().strip()
 
-    def set_status(self, texto: str, cor: Optional[str] = None) -> None:
+    def set_status(self, texto: str, cor: str | None = None) -> None:
         """Atualiza o rotulo de status rapido do cabecalho."""
         self.lbl_status.setText(texto)
         if cor:

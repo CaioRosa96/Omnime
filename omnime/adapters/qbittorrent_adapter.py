@@ -5,11 +5,12 @@ import base64
 import os
 import re
 import threading
-from typing import Any, Callable, Optional, Sequence
+from collections.abc import Callable, Sequence
+from typing import Any
 
 import qbittorrentapi
-from qbittorrentapi import exceptions as qb_exc
 import requests
+from qbittorrentapi import exceptions as qb_exc
 
 from ..domain.downloader_diagnostics import DiagnosticoConexaoDownloader
 from ..domain.enums import StatusConexaoDownloader
@@ -25,7 +26,7 @@ _RE_BTIH = re.compile(r"(?:^|[?&])xt=urn:btih:([A-Za-z0-9]+)", re.IGNORECASE)
 _ESTADOS_SEED_SEGUROS = frozenset({"uploading", "stalledUP", "queuedUP", "pausedUP", "stoppedUP", "forcedUP"})
 
 
-def extrair_hash_de_magnet(magnet_url: str) -> Optional[str]:
+def extrair_hash_de_magnet(magnet_url: str) -> str | None:
     """Extrai e normaliza o infoHash SHA-1 hexadecimal (40 chars) de uma URI magnet."""
     if not magnet_url:
         return None
@@ -54,11 +55,11 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
 
     def __init__(
         self,
-        url: Optional[str] = None,
-        username: Optional[str] = None,
-        password: Optional[str] = None,
-        category: Optional[str] = None,
-        client_factory: Optional[Callable[..., Any]] = None,
+        url: str | None = None,
+        username: str | None = None,
+        password: str | None = None,
+        category: str | None = None,
+        client_factory: Callable[..., Any] | None = None,
     ) -> None:
         self._url = url or os.environ.get("QBITTORRENT_URL", "http://127.0.0.1:18080")
         self._username = username if username is not None else os.environ.get("QBITTORRENT_USERNAME", "omnime")
@@ -205,9 +206,9 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
     def adicionar_torrent(
         self,
         magnet_url: str,
-        save_path: Optional[str] = None,
-        category: Optional[str] = None,
-    ) -> Optional[str]:
+        save_path: str | None = None,
+        category: str | None = None,
+    ) -> str | None:
         """Enfileira o magnet com tag omnime e retorna o hash lowercase se aceito."""
         torrent_hash = extrair_hash_de_magnet(magnet_url)
         if not torrent_hash:
@@ -245,7 +246,7 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
             amount_left=int(_ler_campo(t, "amount_left", 0)),
         )
 
-    def obter_status_torrent(self, torrent_hash: str) -> Optional[TorrentStatus]:
+    def obter_status_torrent(self, torrent_hash: str) -> TorrentStatus | None:
         """Retorna TorrentStatus padronizado com estado, progresso e caminhos do torrent."""
         hash_norm = (torrent_hash or "").strip().lower()
         if not hash_norm:
@@ -334,7 +335,7 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
                 self._resetar_cliente()
                 return False
 
-    def obter_arquivo_principal(self, torrent_hash: str) -> Optional[str]:
+    def obter_arquivo_principal(self, torrent_hash: str) -> str | None:
         """Identifica o maior arquivo de video do torrent resolvido para caminho local."""
         status = self.obter_status_torrent(torrent_hash)
         if status is None:
@@ -351,8 +352,8 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
         self,
         torrent_hash: str,
         episode_number: float,
-        season_number: Optional[int] = None,
-    ) -> Optional[str]:
+        season_number: int | None = None,
+    ) -> str | None:
         """Resolve com seguranca o caminho local do arquivo correspondente a um episodio especifico."""
         status = self.obter_status_torrent(torrent_hash)
         if status is None:
@@ -379,7 +380,7 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
         return None
 
     def esta_concluido_para_processamento(
-        self, torrent_hash: str, episode_number: Optional[float] = None
+        self, torrent_hash: str, episode_number: float | None = None
     ) -> bool:
         """Valida conclusao em estado seguro de seed e integridade do arquivo (global ou por episodio)."""
         status = self.obter_status_torrent(torrent_hash)

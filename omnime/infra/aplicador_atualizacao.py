@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from ..detector_ferramentas import DetectorFerramentas
 from ..ports.updater_port import (
@@ -43,8 +43,8 @@ class AplicadorAtualizacaoOmnime:
 
     def __init__(
         self,
-        baixador: Optional[BaixadorReleasesGithub] = None,
-        diretorio_app: Optional[str] = None,
+        baixador: BaixadorReleasesGithub | None = None,
+        diretorio_app: str | None = None,
     ) -> None:
         self._baixador = baixador or BaixadorReleasesGithub(timeout_segundos=30)
         self._diretorio_app = diretorio_app
@@ -67,8 +67,8 @@ class AplicadorAtualizacaoOmnime:
         self,
         resultado: ResultadoVerificacaoAtualizacao,
         diretorio_app: str,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> PlanoAplicacaoAtualizacao:
         """Baixa o .zip em staging, exige SHA-256 valido e valida estrutura --onedir."""
         if not resultado.disponivel or not resultado.url_download:
@@ -204,10 +204,10 @@ class ServicoAtualizacao(UpdaterPort):
     def __init__(
         self,
         detector: DetectorFerramentas,
-        verificador: Optional[VerificadorAtualizacaoGithub] = None,
-        aplicador: Optional[AplicadorAtualizacaoOmnime] = None,
-        instalador: Optional[InstaladorDependencias] = None,
-        diretorio_app: Optional[str] = None,
+        verificador: VerificadorAtualizacaoGithub | None = None,
+        aplicador: AplicadorAtualizacaoOmnime | None = None,
+        instalador: InstaladorDependencias | None = None,
+        diretorio_app: str | None = None,
     ) -> None:
         self._detector = detector
         self._verificador = verificador or VerificadorAtualizacaoGithub()
@@ -246,8 +246,8 @@ class ServicoAtualizacao(UpdaterPort):
     def preparar_atualizacao_omnime(
         self,
         resultado: ResultadoVerificacaoAtualizacao,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> PlanoAplicacaoAtualizacao:
         return self._aplicador.preparar_atualizacao(
             resultado,
@@ -262,8 +262,8 @@ class ServicoAtualizacao(UpdaterPort):
 
     def atualizar_tradutor(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        cancelado: Optional[Callable[[], bool]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        cancelado: Callable[[], bool] | None = None,
     ) -> str:
         return self._instalador.baixar_tradutor(
             ao_progredir=ao_progredir, cancelado=cancelado

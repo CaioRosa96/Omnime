@@ -1,21 +1,75 @@
 """Servico de sincronizacao de temporada AniList e gerenciamento da Watchlist."""
 from __future__ import annotations
 
-from dataclasses import replace
-from datetime import datetime, timezone
 import os
-from typing import Any, Mapping, Optional, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
 
 from ..domain.enums import EpisodeStatus, RecapPolicy
 from ..domain.formatadores import episodio_liberado_para_busca
 from ..domain.models import SearchProfile, SeasonCatalogEntry, TrackedEpisode, TrackedMedia
-from ..infra.season_cache_store import SeasonCacheStore
 from ..ports.downloader_port import DownloaderPort
 from ..ports.metadata_port import MetadataPort
 from ..ports.repository_port import RepositoryPort
+from ..ports.season_cache_port import SeasonCachePort
 from .caminhos_pipeline import listar_raizes_temp_downloads, sanitizar_nome_pasta
 from .gerenciador_on_demand import GerenciadorOnDemand
 from .limpeza_downloads import limpar_pastas_vazias_temp, remover_torrent_e_temp_se_exclusivo
+
+
+class _SeasonCacheEmMemoria:
+    """Fallback em memoria sem I/O quando nenhum SeasonCachePort persistente e injetado."""
+
+    def __init__(self) -> None:
+        self._itens: dict[int, SeasonCatalogEntry] = {}
+        self._temporadas: dict[tuple[str, int], list[SeasonCatalogEntry]] = {}
+        self._ultima_temporada: list[SeasonCatalogEntry] = []
+
+    def definir_capas_dir(self, capas_dir: str) -> None:
+        _ = capas_dir
+
+    def obter(self, anilist_id: int) -> SeasonCatalogEntry | None:
+        return self._itens.get(anilist_id)
+
+    def registrar(self, itens: Sequence[SeasonCatalogEntry | Mapping[str, Any]]) -> None:
+        for item in itens:
+            if isinstance(item, SeasonCatalogEntry):
+                self._itens[item.anilist_id] = item
+            elif isinstance(item, Mapping) and "anilist_id" in item:
+                entry = SeasonCatalogEntry.from_dict(item)
+                self._itens[entry.anilist_id] = entry
+
+    def salvar(
+        self,
+        itens: Sequence[SeasonCatalogEntry],
+        season: str | None = None,
+        year: int | None = None,
+    ) -> None:
+        lista = list(itens)
+        self.registrar(lista)
+        self._ultima_temporada = lista
+        if season and year is not None:
+            self._temporadas[(season.strip().upper(), int(year))] = lista
+
+    def carregar(
+        self,
+        ids_seguidos: set[int],
+        season: str | None = None,
+        year: int | None = None,
+    ) -> list[SeasonCatalogEntry]:
+        if season and year is not None:
+            base = self._temporadas.get((season.strip().upper(), int(year)), [])
+        else:
+            base = self._ultima_temporada
+        return [item.com_tracked(item.anilist_id in ids_seguidos) for item in base]
+
+    def limpar_disco(self) -> dict[str, int]:
+        self._itens.clear()
+        self._temporadas.clear()
+        self._ultima_temporada.clear()
+        return {"capas_removidas": 0, "cache_temporada_removido": 0}
 
 
 class CatalogoWatchlistService:
@@ -25,24 +79,19 @@ class CatalogoWatchlistService:
         self,
         repo: RepositoryPort,
         metadata: MetadataPort,
-        cache_file_path: Optional[str] = None,
-        capas_dir: Optional[str] = None,
-        season_cache: Optional[SeasonCacheStore] = None,
-        downloader: Optional[DownloaderPort] = None,
+        season_cache: SeasonCachePort | None = None,
+        downloader: DownloaderPort | None = None,
         library_dir: str = "",
-        temp_downloads_dir: Optional[str] = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._metadata = metadata
         self._downloader = downloader
         self._library_dir = library_dir
         self._temp_downloads_dir = temp_downloads_dir
-        self._season_cache = season_cache or SeasonCacheStore(
-            cache_file_path=cache_file_path,
-            capas_dir=capas_dir,
-        )
+        self._season_cache: SeasonCachePort = season_cache or _SeasonCacheEmMemoria()
 
-    def definir_downloader(self, downloader: Optional[DownloaderPort]) -> None:
+    def definir_downloader(self, downloader: DownloaderPort | None) -> None:
         """Atualiza a referencia do cliente de downloads."""
         self._downloader = downloader
 
@@ -50,7 +99,7 @@ class CatalogoWatchlistService:
         """Atualiza o diretorio da biblioteca."""
         self._library_dir = novo_dir
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 
@@ -125,8 +174,8 @@ class CatalogoWatchlistService:
 
     def sincronizar_temporada(
         self,
-        season: Optional[str] = None,
-        year: Optional[int] = None,
+        season: str | None = None,
+        year: int | None = None,
         usar_cache_se_disponivel: bool = False,
     ) -> list[SeasonCatalogEntry]:
         """Consulta a grade da temporada no provedor (ou cache se permitido) e atualiza obras seguidas."""
@@ -161,10 +210,10 @@ class CatalogoWatchlistService:
         self,
         anilist_id: int,
         profile: SearchProfile,
-        dados_obra: Optional[SeasonCatalogEntry | Mapping[str, Any]] = None,
+        dados_obra: SeasonCatalogEntry | Mapping[str, Any] | None = None,
     ) -> None:
         """Registra um anime acompanhado e seus episodios iniciais no SQLite."""
-        info: Optional[SeasonCatalogEntry]
+        info: SeasonCatalogEntry | None
         if isinstance(dados_obra, SeasonCatalogEntry):
             info = dados_obra
         elif isinstance(dados_obra, Mapping):
@@ -224,7 +273,7 @@ class CatalogoWatchlistService:
     def _marcar_anteriores_como_assistidos(
         self, anilist_id: int, start_from_episode: int, inicio_anterior: int = 1
     ) -> None:
-        agora_utc = datetime.now(timezone.utc)
+        agora_utc = datetime.now(UTC)
         estados_pendentes = {
             EpisodeStatus.AGUARDANDO_EXIBICAO, EpisodeStatus.NA_JANELA_DE_BUSCA, EpisodeStatus.ATRASADO_OU_ERRO,
         }
@@ -247,14 +296,69 @@ class CatalogoWatchlistService:
                 )
                 self._repo.salvar_episodio(replace(ep, status=novo_st, is_watched=False, error_message=None))
 
+    @staticmethod
+    def _extrair_nodo_calendario(
+        node: Mapping[str, Any], recap_policy: RecapPolicy
+    ) -> tuple[float, datetime] | None:
+        num, ts = node.get("episode"), node.get("airingAt")
+        if num is None or ts is None:
+            return None
+        ep_num = float(num)
+        if (ep_num % 1.0) == 0.5 and recap_policy == RecapPolicy.IGNORAR:
+            return None
+        return ep_num, datetime.fromtimestamp(float(ts), tz=UTC)
+
+    @staticmethod
+    def _episodio_fora_da_faixa(ep_num: float, profile: SearchProfile) -> bool:
+        ini = max(1, int(profile.faixa_inicio or 1))
+        fim = int(profile.faixa_fim) if profile.faixa_fim else None
+        return ep_num < ini or (fim is not None and ep_num > fim)
+
+    def _reconciliar_episodio_existente(
+        self,
+        existente: TrackedEpisode,
+        iso_airing: str,
+        liberado: bool,
+    ) -> None:
+        estados_reversao = {
+            EpisodeStatus.AGUARDANDO_EXIBICAO,
+            EpisodeStatus.NA_JANELA_DE_BUSCA,
+            EpisodeStatus.ATRASADO_OU_ERRO,
+        }
+        sem_midia = not (
+            existente.torrent_hash
+            or existente.raw_file_path
+            or existente.processed_file_path
+            or existente.is_watched
+        )
+        if not liberado and sem_midia and existente.status in estados_reversao:
+            precisa_reverter = (
+                existente.airing_at_utc != iso_airing
+                or existente.status != EpisodeStatus.AGUARDANDO_EXIBICAO
+                or existente.retry_count != 0
+                or existente.error_message is not None
+            )
+            if precisa_reverter:
+                self._repo.salvar_episodio(
+                    replace(
+                        existente,
+                        airing_at_utc=iso_airing,
+                        status=EpisodeStatus.AGUARDANDO_EXIBICAO,
+                        retry_count=0,
+                        error_message=None,
+                    )
+                )
+        elif existente.status == EpisodeStatus.AGUARDANDO_EXIBICAO and existente.airing_at_utc != iso_airing:
+            self._repo.salvar_episodio(replace(existente, airing_at_utc=iso_airing))
+
     def _sincronizar_episodios_calendario(
         self,
         anilist_id: int,
         schedule_nodes: Sequence[Mapping[str, Any]],
         profile: SearchProfile,
-        agora_utc: Optional[datetime] = None,
+        agora_utc: datetime | None = None,
     ) -> None:
-        ref = agora_utc or datetime.now(timezone.utc)
+        ref = agora_utc or datetime.now(UTC)
         eh_on_demand = GerenciadorOnDemand.eh_modo_on_demand(profile)
         eh_faixa = str(profile.modo_download).upper() == "FAIXA"
         janela = max(1, int(profile.on_demand_janela or 3))
@@ -263,55 +367,20 @@ class CatalogoWatchlistService:
             if eh_on_demand
             else 0
         )
-        estados_reversao = {
-            EpisodeStatus.AGUARDANDO_EXIBICAO,
-            EpisodeStatus.NA_JANELA_DE_BUSCA,
-            EpisodeStatus.ATRASADO_OU_ERRO,
-        }
         for node in schedule_nodes:
-            num, ts = node.get("episode"), node.get("airingAt")
-            if num is None or ts is None:
+            extraido = self._extrair_nodo_calendario(node, profile.recap_policy)
+            if extraido is None:
                 continue
-            ep_num = float(num)
-            if (ep_num % 1.0) == 0.5 and profile.recap_policy == RecapPolicy.IGNORAR:
-                continue
+            ep_num, dt_airing = extraido
             ep_id = TrackedEpisode.gerar_id(anilist_id, ep_num)
-            dt_airing = datetime.fromtimestamp(float(ts), tz=timezone.utc)
             iso_airing = dt_airing.isoformat()
             liberado = episodio_liberado_para_busca(dt_airing, ref)
             existente = self._repo.obter_episodio(ep_id)
             if existente is not None:
-                sem_midia = (
-                    not existente.torrent_hash
-                    and not existente.raw_file_path
-                    and not existente.processed_file_path
-                    and not existente.is_watched
-                )
-                if not liberado and sem_midia and existente.status in estados_reversao:
-                    if (
-                        existente.airing_at_utc != iso_airing
-                        or existente.status != EpisodeStatus.AGUARDANDO_EXIBICAO
-                        or existente.retry_count != 0
-                        or existente.error_message is not None
-                    ):
-                        self._repo.salvar_episodio(
-                            replace(
-                                existente,
-                                airing_at_utc=iso_airing,
-                                status=EpisodeStatus.AGUARDANDO_EXIBICAO,
-                                retry_count=0,
-                                error_message=None,
-                            )
-                        )
-                elif existente.status == EpisodeStatus.AGUARDANDO_EXIBICAO and existente.airing_at_utc != iso_airing:
-                    self._repo.salvar_episodio(replace(existente, airing_at_utc=iso_airing))
+                self._reconciliar_episodio_existente(existente, iso_airing, liberado)
                 continue
-
-            if eh_faixa:
-                ini = max(1, int(profile.faixa_inicio or 1))
-                fim = int(profile.faixa_fim) if profile.faixa_fim else None
-                if ep_num < ini or (fim is not None and ep_num > fim):
-                    continue
+            if eh_faixa and self._episodio_fora_da_faixa(ep_num, profile):
+                continue
 
             ja_assistido = ep_num < profile.start_from_episode
             if eh_on_demand and not ja_assistido and liberado:
@@ -320,13 +389,18 @@ class CatalogoWatchlistService:
                 ativos_atuais += 1
 
             st = (
-                EpisodeStatus.ASSISTIDO if ja_assistido
+                EpisodeStatus.ASSISTIDO
+                if ja_assistido
                 else (EpisodeStatus.NA_JANELA_DE_BUSCA if liberado else EpisodeStatus.AGUARDANDO_EXIBICAO)
             )
             self._repo.salvar_episodio(
                 TrackedEpisode(
-                    episode_id=ep_id, anilist_id=anilist_id, episode_number=ep_num,
-                    airing_at_utc=iso_airing, status=st, is_watched=ja_assistido,
+                    episode_id=ep_id,
+                    anilist_id=anilist_id,
+                    episode_number=ep_num,
+                    airing_at_utc=iso_airing,
+                    status=st,
+                    is_watched=ja_assistido,
                 )
             )
 

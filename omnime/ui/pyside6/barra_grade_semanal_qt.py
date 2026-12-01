@@ -1,7 +1,7 @@
 """Barra superior PySide6 de controles da Grade Semanal (dias, filtro, estacao e ordenacao)."""
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QButtonGroup,

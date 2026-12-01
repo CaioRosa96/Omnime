@@ -1,16 +1,15 @@
 """Maquina de estados do pipeline de busca, download e legendagem de episodios."""
 from __future__ import annotations
 
-from dataclasses import replace
-from datetime import datetime, timezone
 import os
-from typing import Callable, Mapping, Optional, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
+from datetime import UTC, datetime
 
 from ..domain.enums import EpisodeStatus
 from ..domain.formatadores import episodio_liberado_para_busca
 from ..domain.models import ReleaseCandidate, TorrentStatus, TrackedEpisode
 from ..domain.release_parser import ReleaseParser
-from ..infra.paths import obter_library_dir_padrao
 from ..logger import app_logger
 from ..ports.downloader_port import DownloaderPort
 from ..ports.indexer_port import IndexerPort
@@ -47,16 +46,19 @@ class PipelineEpisodiosService:
         indexer: IndexerPort,
         downloader: DownloaderPort,
         post_processor: PostProcessorPort,
-        library_dir: Optional[str] = None,
+        library_dir: str | None = None,
         max_busca_retries: int = 10,
-        temp_downloads_dir: Optional[str] = None,
-        assegurar_downloader_online: Optional[Callable[[], bool]] = None,
+        temp_downloads_dir: str | None = None,
+        assegurar_downloader_online: Callable[[], bool] | None = None,
     ) -> None:
+        lib_limpo = (library_dir or "").strip()
+        if not lib_limpo:
+            raise ValueError("library_dir e obrigatorio para PipelineEpisodiosService.")
         self._repo = repo
         self._indexer = indexer
         self._downloader = downloader
         self._post_processor = post_processor
-        self._library_dir = library_dir or obter_library_dir_padrao()
+        self._library_dir = lib_limpo
         self._temp_downloads_dir = temp_downloads_dir
         self._assegurar_downloader_online = assegurar_downloader_online
         self._max_retries = max(1, max_busca_retries)
@@ -73,11 +75,14 @@ class PipelineEpisodiosService:
 
     def definir_library_dir(self, novo_dir: str) -> None:
         """Propaga o novo diretorio da biblioteca para o pipeline e sub-servicos."""
-        self._library_dir = novo_dir
-        self._processador_legendas.definir_library_dir(novo_dir)
-        self._retradutor.definir_library_dir(novo_dir)
+        limpo = (novo_dir or "").strip()
+        if not limpo:
+            raise ValueError("library_dir nao pode ser vazio em PipelineEpisodiosService.")
+        self._library_dir = limpo
+        self._processador_legendas.definir_library_dir(limpo)
+        self._retradutor.definir_library_dir(limpo)
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 
@@ -140,10 +145,10 @@ class PipelineEpisodiosService:
         return ep
 
     def resetar_erro_episodio(
-        self, ep: TrackedEpisode, agora_utc: Optional[datetime] = None
+        self, ep: TrackedEpisode, agora_utc: datetime | None = None
     ) -> TrackedEpisode:
         """Zera tentativas/erro do episodio e restaura seu estado adequado no pipeline."""
-        ref = agora_utc or datetime.now(timezone.utc)
+        ref = agora_utc or datetime.now(UTC)
         if ep.status in (
             EpisodeStatus.AGUARDANDO_EXIBICAO,
             EpisodeStatus.NA_JANELA_DE_BUSCA,
@@ -160,9 +165,9 @@ class PipelineEpisodiosService:
         self._repo.salvar_episodio(resetado)
         return resetado
 
-    def promover_episodios_exibidos(self, agora_utc: Optional[datetime] = None) -> list[TrackedEpisode]:
+    def promover_episodios_exibidos(self, agora_utc: datetime | None = None) -> list[TrackedEpisode]:
         """Promove episodios cujo horario oficial + carencia ja passou, respeitando janela On Demand."""
-        ref = agora_utc or datetime.now(timezone.utc)
+        ref = agora_utc or datetime.now(UTC)
         promovidos: list[TrackedEpisode] = []
         aguardando = sorted(
             self._repo.listar_episodios(status=EpisodeStatus.AGUARDANDO_EXIBICAO),
@@ -219,7 +224,7 @@ class PipelineEpisodiosService:
         return ep
 
     def _criar_buscador_cacheado(
-        self, cache_ciclo: Optional[dict[str, list[ReleaseCandidate]]] = None
+        self, cache_ciclo: dict[str, list[ReleaseCandidate]] | None = None
     ) -> Callable[[str], list[ReleaseCandidate]]:
         memoria = cache_ciclo if cache_ciclo is not None else {}
 
@@ -236,13 +241,13 @@ class PipelineEpisodiosService:
     def buscar_e_enfileirar_episodio(
         self,
         ep: TrackedEpisode,
-        lancamentos_cache: Optional[list[ReleaseCandidate]] = None,
-        agora_utc: Optional[datetime] = None,
+        lancamentos_cache: list[ReleaseCandidate] | None = None,
+        agora_utc: datetime | None = None,
         forcar_futuro: bool = False,
-        cache_busca_ciclo: Optional[dict[str, list[ReleaseCandidate]]] = None,
+        cache_busca_ciclo: dict[str, list[ReleaseCandidate]] | None = None,
     ) -> TrackedEpisode:
         """Busca release compativel (reaproveitando batch ativo ou query direcionada) e envia ao qBittorrent."""
-        ref = agora_utc or datetime.now(timezone.utc)
+        ref = agora_utc or datetime.now(UTC)
         liberado = episodio_liberado_para_busca(ep.airing_at_utc, ref)
         if not forcar_futuro and not liberado:
             return self._rebaixar_para_aguardando(ep)
@@ -320,19 +325,13 @@ class PipelineEpisodiosService:
         self._repo.salvar_episodio(ep_baixando)
         return ep_baixando
 
-    def processar_janela_de_busca(self, agora_utc: Optional[datetime] = None) -> list[TrackedEpisode]:
+    def processar_janela_de_busca(self, agora_utc: datetime | None = None) -> list[TrackedEpisode]:
         """Executa varredura agrupada por obra com cache intra-ciclo e suporte a Batches."""
-        ref = agora_utc or datetime.now(timezone.utc)
+        ref = agora_utc or datetime.now(UTC)
         pendentes = self._repo.listar_episodios(status=EpisodeStatus.NA_JANELA_DE_BUSCA)
         if not pendentes:
             return []
-        liberados: list[TrackedEpisode] = []
-        rebaixados: list[TrackedEpisode] = []
-        for ep in pendentes:
-            if episodio_liberado_para_busca(ep.airing_at_utc, ref):
-                liberados.append(ep)
-            else:
-                rebaixados.append(self._rebaixar_para_aguardando(ep))
+        liberados, rebaixados = self._separar_liberados_e_rebaixados(pendentes, ref)
         if not liberados:
             return rebaixados
 
@@ -341,10 +340,7 @@ class PipelineEpisodiosService:
                 "[BUSCA] qBittorrent indisponivel neste ciclo; %d episodio(s) aguardam sem consumir tentativas.",
                 len(liberados),
             )
-            aguardando_dl: list[TrackedEpisode] = []
-            for ep in liberados:
-                aguardando_dl.append(self._marcar_aguardando_downloader(ep))
-            return rebaixados + aguardando_dl
+            return rebaixados + [self._marcar_aguardando_downloader(ep) for ep in liberados]
 
         cache_rss = self._indexer.obter_ultimos_lancamentos(limit=75)
         cache_ciclo: dict[str, list[ReleaseCandidate]] = {}
@@ -357,47 +353,73 @@ class PipelineEpisodiosService:
 
         processados_busca: list[TrackedEpisode] = []
         for aid, eps_obra in por_obra.items():
-            obra = self._repo.obter_obra(aid)
-            eps_sem_reuso: list[TrackedEpisode] = []
-            for ep in eps_obra:
-                batch_ativo = CoordenadorBatchesService.encontrar_batch_existente_obra(
-                    self._repo, self._downloader, aid, ep.episode_number
-                )
-                if batch_ativo:
-                    ep_vinc = replace(
-                        ep, status=EpisodeStatus.BAIXANDO, torrent_hash=batch_ativo, retry_count=0, error_message=None
-                    )
-                    self._repo.salvar_episodio(ep_vinc)
-                    CoordenadorBatchesService.sincronizar_prioridades_seletivas(
-                        self._repo, self._downloader, aid, batch_ativo
-                    )
-                    processados_busca.append(ep_vinc)
-                else:
-                    eps_sem_reuso.append(ep)
-
-            if obra is not None and eps_sem_reuso:
-                vinculados_batch, eps_restantes = CoordenadorBatchesService.tentar_enfileirar_batch_para_obra(
-                    repo=self._repo,
-                    downloader=self._downloader,
-                    library_dir=self._library_dir,
-                    obra=obra,
-                    episodios_pendentes=eps_sem_reuso,
-                    lancamentos_rss=cache_rss,
-                    buscar_termo_cacheado=buscar_termo,
-                    temp_downloads_dir=self._temp_downloads_dir,
-                )
-                processados_busca.extend(vinculados_batch)
-            else:
-                eps_restantes = eps_sem_reuso
-
-            for ep in eps_restantes:
-                processados_busca.append(
-                    self.buscar_e_enfileirar_episodio(
-                        ep, lancamentos_cache=cache_rss, agora_utc=ref, cache_busca_ciclo=cache_ciclo
-                    )
-                )
-
+            processados_busca.extend(
+                self._processar_busca_obra(aid, eps_obra, cache_rss, cache_ciclo, buscar_termo, ref)
+            )
         return rebaixados + processados_busca
+
+    def _separar_liberados_e_rebaixados(
+        self, pendentes: list[TrackedEpisode], ref: datetime
+    ) -> tuple[list[TrackedEpisode], list[TrackedEpisode]]:
+        liberados: list[TrackedEpisode] = []
+        rebaixados: list[TrackedEpisode] = []
+        for ep in pendentes:
+            if episodio_liberado_para_busca(ep.airing_at_utc, ref):
+                liberados.append(ep)
+            else:
+                rebaixados.append(self._rebaixar_para_aguardando(ep))
+        return liberados, rebaixados
+
+    def _processar_busca_obra(
+        self,
+        aid: int,
+        eps_obra: list[TrackedEpisode],
+        cache_rss: list[ReleaseCandidate],
+        cache_ciclo: dict[str, list[ReleaseCandidate]],
+        buscar_termo: Callable[[str], list[ReleaseCandidate]],
+        ref: datetime,
+    ) -> list[TrackedEpisode]:
+        obra = self._repo.obter_obra(aid)
+        processados: list[TrackedEpisode] = []
+        eps_sem_reuso: list[TrackedEpisode] = []
+        for ep in eps_obra:
+            batch_ativo = CoordenadorBatchesService.encontrar_batch_existente_obra(
+                self._repo, self._downloader, aid, ep.episode_number
+            )
+            if batch_ativo:
+                ep_vinc = replace(
+                    ep, status=EpisodeStatus.BAIXANDO, torrent_hash=batch_ativo, retry_count=0, error_message=None
+                )
+                self._repo.salvar_episodio(ep_vinc)
+                CoordenadorBatchesService.sincronizar_prioridades_seletivas(
+                    self._repo, self._downloader, aid, batch_ativo
+                )
+                processados.append(ep_vinc)
+            else:
+                eps_sem_reuso.append(ep)
+
+        if obra is not None and eps_sem_reuso:
+            vinculados_batch, eps_restantes = CoordenadorBatchesService.tentar_enfileirar_batch_para_obra(
+                repo=self._repo,
+                downloader=self._downloader,
+                library_dir=self._library_dir,
+                obra=obra,
+                episodios_pendentes=eps_sem_reuso,
+                lancamentos_rss=cache_rss,
+                buscar_termo_cacheado=buscar_termo,
+                temp_downloads_dir=self._temp_downloads_dir,
+            )
+            processados.extend(vinculados_batch)
+        else:
+            eps_restantes = eps_sem_reuso
+
+        for ep in eps_restantes:
+            processados.append(
+                self.buscar_e_enfileirar_episodio(
+                    ep, lancamentos_cache=cache_rss, agora_utc=ref, cache_busca_ciclo=cache_ciclo
+                )
+            )
+        return processados
 
     def processar_downloads_e_legendas(self) -> list[TrackedEpisode]:
         """Verifica downloads concluidos em seed, sincroniza prioridades e faz fan-out por episodio."""
@@ -459,7 +481,7 @@ class PipelineEpisodiosService:
             ep, raw_path, skip_if_target_exists=skip_if_target_exists, preservar_raw_existente=preservar_raw_existente
         )
 
-    def _salvar_pronto(self, ep: TrackedEpisode, raw_path: Optional[str], processed_path: str) -> TrackedEpisode:
+    def _salvar_pronto(self, ep: TrackedEpisode, raw_path: str | None, processed_path: str) -> TrackedEpisode:
         return self._processador_legendas.salvar_pronto(ep, raw_path, processed_path)
 
     def _registrar_tentativa_ou_erro(

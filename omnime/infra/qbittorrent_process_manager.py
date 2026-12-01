@@ -6,7 +6,8 @@ import socket
 import subprocess
 import threading
 import time
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlparse
 
 from ..detector_ferramentas import DetectorFerramentas
@@ -67,10 +68,10 @@ class QBittorrentProcessManager(ManagedQBittorrentPort):
     def __init__(
         self,
         detector: DetectorFerramentas,
-        popen_factory: Optional[Callable[[list[str]], Any]] = None,
-        verificador_porta: Optional[Callable[[int], bool]] = None,
-        relogio: Optional[Callable[[], float]] = None,
-        sleeper: Optional[Callable[[float], None]] = None,
+        popen_factory: Callable[[list[str]], Any] | None = None,
+        verificador_porta: Callable[[int], bool] | None = None,
+        relogio: Callable[[], float] | None = None,
+        sleeper: Callable[[float], None] | None = None,
         timeout_inicio_segundos: float = 10.0,
         cooldown_falha_segundos: float = 45.0,
     ) -> None:
@@ -84,7 +85,7 @@ class QBittorrentProcessManager(ManagedQBittorrentPort):
         self._lock = threading.Lock()
         self._processo: Any = None
         self._iniciado_pelo_omnime = False
-        self._ultima_falha_ts: Optional[float] = None
+        self._ultima_falha_ts: float | None = None
 
     def detectar_executavel(self, caminho_customizado: str = "") -> str:
         """Retorna caminho valido do qbittorrent.exe ou string vazia."""

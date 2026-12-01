@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Optional
+from typing import Any
 
 from .adapters import (
     AniListAdapter,
@@ -18,6 +18,8 @@ from .infra.aplicador_atualizacao import ServicoAtualizacao
 from .infra.config_store import ConfiguracaoSistema, EnvJsonConfigStore
 from .infra.instalador_dependencias import InstaladorDependencias
 from .infra.qbittorrent_process_manager import QBittorrentProcessManager
+from .infra.season_cache_store import SeasonCacheStore
+from .infra.synopsis_cache_store import SynopsisCacheStore
 from .infra.system_launcher import SystemLauncher
 from .ports.adapter_factory_port import AdapterFactoryPort
 from .ports.config_store_port import ConfigStorePort
@@ -29,6 +31,8 @@ from .ports.metadata_port import MetadataPort
 from .ports.player_port import PlayerPort
 from .ports.post_processor_port import PostProcessorPort
 from .ports.repository_port import RepositoryPort
+from .ports.season_cache_port import SeasonCachePort
+from .ports.synopsis_cache_port import SynopsisCachePort
 from .ports.synopsis_translator_port import SynopsisTranslatorPort
 from .ports.system_launcher_port import SystemLauncherPort
 from .ports.tool_installer_port import ToolInstallerPort
@@ -73,7 +77,7 @@ class AdapterFactory(AdapterFactoryPort):
         downloader: DownloaderPort,
         post_processor: PostProcessorPort,
         player: PlayerPort,
-    ) -> tuple[Optional[DownloaderPort], Optional[PostProcessorPort], Optional[PlayerPort]]:
+    ) -> tuple[DownloaderPort | None, PostProcessorPort | None, PlayerPort | None]:
         """Recria apenas adaptadores concretos de producao preservando dubles de teste."""
         dl = self.criar_downloader(cfg) if isinstance(downloader, QBittorrentAdapter) else None
         pp = (
@@ -86,8 +90,8 @@ class AdapterFactory(AdapterFactoryPort):
 
 
 def criar_config_store(
-    diretorio_execucao: Optional[str] = None,
-    diretorio_projeto: Optional[str] = None,
+    diretorio_execucao: str | None = None,
+    diretorio_projeto: str | None = None,
 ) -> EnvJsonConfigStore:
     """Instancia o armazenamento de configuracao (.env + preferencias.json)."""
     return EnvJsonConfigStore(
@@ -111,9 +115,25 @@ def criar_sistema_launcher() -> SystemLauncherPort:
     return SystemLauncher()
 
 
+def criar_season_cache(
+    capas_dir: str | None = None,
+    cache_file_path: str | None = None,
+) -> SeasonCachePort:
+    """Instancia o cache persistente de catalogo sazonal em disco."""
+    return SeasonCacheStore(cache_file_path=cache_file_path, capas_dir=capas_dir)
+
+
+def criar_synopsis_cache(
+    capas_dir: str | None = None,
+    cache_file_path: str | None = None,
+) -> SynopsisCachePort:
+    """Instancia o cache persistente de sinopses traduzidas em disco."""
+    return SynopsisCacheStore(capas_dir=capas_dir, cache_file_path=cache_file_path)
+
+
 def criar_instalador_ferramentas(
-    detector: Optional[DetectorFerramentas] = None,
-    config_store: Optional[ConfigStorePort] = None,
+    detector: DetectorFerramentas | None = None,
+    config_store: ConfigStorePort | None = None,
 ) -> ToolInstallerPort:
     """Instancia o provisionador de executaveis sidecar."""
     det = detector
@@ -124,8 +144,8 @@ def criar_instalador_ferramentas(
 
 
 def criar_gerenciador_qbittorrent(
-    detector: Optional[DetectorFerramentas] = None,
-    config_store: Optional[ConfigStorePort] = None,
+    detector: DetectorFerramentas | None = None,
+    config_store: ConfigStorePort | None = None,
 ) -> ManagedQBittorrentPort:
     """Instancia o gerenciador de perfil isolado e auto-start do qBittorrent."""
     det = detector
@@ -136,8 +156,8 @@ def criar_gerenciador_qbittorrent(
 
 
 def criar_servico_atualizacao(
-    detector: Optional[DetectorFerramentas] = None,
-    config_store: Optional[ConfigStorePort] = None,
+    detector: DetectorFerramentas | None = None,
+    config_store: ConfigStorePort | None = None,
 ) -> UpdaterPort:
     """Instancia o servico seguro de verificacao e aplicacao de atualizacoes."""
     store = config_store or criar_config_store()
@@ -146,9 +166,9 @@ def criar_servico_atualizacao(
 
 
 def criar_orquestrador(
-    config_store: Optional[ConfigStorePort] = None,
-    adapter_factory: Optional[AdapterFactoryPort] = None,
-    managed_qbittorrent: Optional[ManagedQBittorrentPort] = None,
+    config_store: ConfigStorePort | None = None,
+    adapter_factory: AdapterFactoryPort | None = None,
+    managed_qbittorrent: ManagedQBittorrentPort | None = None,
 ) -> Any:
     """Compoe OrquestradorOmnime completo com adaptadores e repositorio de producao."""
     from .orquestrador import OrquestradorOmnime
@@ -171,13 +191,15 @@ def criar_orquestrador(
         adapter_factory=factory,
         synopsis_translator=factory.criar_synopsis_translator(cfg),
         managed_qbittorrent=gerenciador_qb,
+        season_cache=criar_season_cache(capas_dir=cfg.capas_dir),
+        synopsis_cache=criar_synopsis_cache(capas_dir=cfg.capas_dir),
     )
 
 
 def criar_controlador(
     view: Any,
-    caminho_env: Optional[str] = None,
-    config_store: Optional[ConfigStorePort] = None,
+    caminho_env: str | None = None,
+    config_store: ConfigStorePort | None = None,
 ) -> Any:
     """Compoe a aplicacao completa ligando View, ControladorApp e OrquestradorOmnime."""
     from .controlador import ControladorApp
@@ -192,4 +214,5 @@ def criar_controlador(
         config_store=store,
         system_launcher=criar_sistema_launcher(),
         updater=criar_servico_atualizacao(config_store=store),
+        instalador=criar_instalador_ferramentas(config_store=store),
     )

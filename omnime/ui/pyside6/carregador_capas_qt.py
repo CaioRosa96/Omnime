@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from collections import OrderedDict
-from typing import Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from PySide6.QtGui import QImage, QPixmap
 
@@ -17,7 +18,7 @@ class CarregadorCapasQt:
         self._limite_cache = max(1, int(limite_cache))
         self._cache_pixmap: OrderedDict[ChaveCapa, QPixmap] = OrderedDict()
 
-    def obter_pixmap_cache(self, caminho: str, tamanho: tuple[int, int]) -> Optional[QPixmap]:
+    def obter_pixmap_cache(self, caminho: str, tamanho: tuple[int, int]) -> QPixmap | None:
         """Retorna QPixmap ja armazenado promovendo-o no cache LRU (uso exclusivo na UI thread)."""
         chave = (caminho, tamanho)
         pixmap = self._cache_pixmap.get(chave)
@@ -32,14 +33,14 @@ class CarregadorCapasQt:
             self._cache_pixmap.popitem(last=False)
         self._cache_pixmap[chave] = pixmap
 
-    def converter_pil_para_pixmap(self, caminho: str, tamanho: tuple[int, int], img_pil: object) -> Optional[QPixmap]:
+    def converter_pil_para_pixmap(self, caminho: str, tamanho: tuple[int, int], img_pil: Any) -> QPixmap | None:
         """Converte Pillow RGBA em QPixmap na UI thread usando copia segura do buffer."""
         chave = (caminho, tamanho)
         existente = self.obter_pixmap_cache(caminho, tamanho)
         if existente is not None:
             return existente
         try:
-            rgba = getattr(img_pil, "convert")("RGBA")
+            rgba = img_pil.convert("RGBA")
             largura, altura = rgba.size
             dados = rgba.tobytes("raw", "RGBA")
             qimg = QImage(dados, largura, altura, largura * 4, QImage.Format.Format_RGBA8888).copy()
@@ -55,7 +56,7 @@ class CarregadorCapasQt:
         self,
         caminho: str,
         tamanho: tuple[int, int],
-        ao_concluir: Callable[[str, Optional[object]], None],
+        ao_concluir: Callable[[str, object | None], None],
     ) -> None:
         """Agenda decodificacao assincrona em pool sem criar QPixmap fora da thread principal."""
         self._base.solicitar_decodificacao(caminho, tamanho, ao_concluir)
@@ -77,7 +78,7 @@ class CarregadorCapasQt:
         self._cache_pixmap.clear()
 
 
-_CARREGADOR_QT_GLOBAL: Optional[CarregadorCapasQt] = None
+_CARREGADOR_QT_GLOBAL: CarregadorCapasQt | None = None
 
 
 def obter_carregador_capas_qt() -> CarregadorCapasQt:

@@ -1,7 +1,7 @@
 """Card individual de episodio em PySide6 exibido dentro da Watchlist."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtWidgets import (
     QFrame,
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...contratos_ui import EpisodeViewDTO, ReleaseCandidateDTO
+from ...presentation.contracts import EpisodeViewDTO, ReleaseCandidateDTO
 from ...presentation.episode_card_presenter import EpisodeCardVM, apresentar_card_episodio
 from ...presentation.theme_tokens import TEMAS
 from .gestor_substituicao_pt import GestorSubstituicaoPtQt
@@ -32,19 +32,17 @@ class CardEpisodioQt(QFrame):
     def __init__(
         self,
         parent=None,
-        dto: Optional[EpisodeViewDTO] = None,
-        on_play: Optional[Callable[[str, bool], None]] = None,
-        on_toggle_watched: Optional[Callable[[str, bool], None]] = None,
-        on_open_conclusion_modal: Optional[Callable[[EpisodeViewDTO], None]] = None,
-        on_force_translate: Optional[Callable[[str], None]] = None,
-        on_trigger_search: Optional[Callable[[str, bool], None]] = None,
-        on_reset_error: Optional[Callable[[str], None]] = None,
-        on_open_folder: Optional[Callable[[str], None]] = None,
-        on_search_pt: Optional[
-            Callable[[str, Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]], None]
-        ] = None,
-        on_confirm_pt: Optional[Callable[[str, ReleaseCandidateDTO], None]] = None,
-        on_cancel_pt: Optional[Callable[[str], None]] = None,
+        dto: EpisodeViewDTO | None = None,
+        on_play: Callable[[str, bool], None] | None = None,
+        on_toggle_watched: Callable[[str, bool], None] | None = None,
+        on_open_conclusion_modal: Callable[[EpisodeViewDTO], None] | None = None,
+        on_force_translate: Callable[[str], None] | None = None,
+        on_trigger_search: Callable[[str, bool], None] | None = None,
+        on_reset_error: Callable[[str], None] | None = None,
+        on_open_folder: Callable[[str], None] | None = None,
+        on_search_pt: Callable[[str, Callable[[ReleaseCandidateDTO | None, str | None], None]], None] | None = None,
+        on_confirm_pt: Callable[[str, ReleaseCandidateDTO], None] | None = None,
+        on_cancel_pt: Callable[[str], None] | None = None,
         modo_desenvolvedor: bool = False,
     ) -> None:
         super().__init__(parent)
@@ -59,7 +57,7 @@ class CardEpisodioQt(QFrame):
         self._on_open_folder = on_open_folder
         self._modo_dev = bool(modo_desenvolvedor)
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
-        self._vm_atual: Optional[EpisodeCardVM] = None
+        self._vm_atual: EpisodeCardVM | None = None
         self._construir_widgets(on_search_pt, on_confirm_pt, on_cancel_pt)
         self.atualizar_dados(self._dto)
 
@@ -70,11 +68,9 @@ class CardEpisodioQt(QFrame):
 
     def _construir_widgets(
         self,
-        on_search_pt: Optional[
-            Callable[[str, Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]], None]
-        ],
-        on_confirm_pt: Optional[Callable[[str, ReleaseCandidateDTO], None]],
-        on_cancel_pt: Optional[Callable[[str], None]],
+        on_search_pt: Callable[[str, Callable[[ReleaseCandidateDTO | None, str | None], None]], None] | None,
+        on_confirm_pt: Callable[[str, ReleaseCandidateDTO], None] | None,
+        on_cancel_pt: Callable[[str], None] | None,
     ) -> None:
         raiz = QVBoxLayout(self)
         raiz.setContentsMargins(10, 8, 10, 8)
@@ -178,7 +174,7 @@ class CardEpisodioQt(QFrame):
         )
 
     def atualizar_dados(
-        self, dto: EpisodeViewDTO, cores: Optional[Mapping[str, str | int]] = None
+        self, dto: EpisodeViewDTO, cores: Mapping[str, str | int] | None = None
     ) -> None:
         """Atualiza todos os widgets do card de episodio a partir de EpisodeViewDTO."""
         self._dto = dto

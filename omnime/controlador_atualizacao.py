@@ -1,18 +1,18 @@
 """Subcontrolador mediando verificacao e aplicacao segura de atualizacoes."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable, Optional
 
-from .contratos_ui import (
+from .ports.config_store_port import ConfigStorePort
+from .ports.updater_port import ResultadoVerificacaoAtualizacao, UpdaterPort
+from .presentation.contracts import (
     TOOL_TRADUTOR,
     AppConfigDTO,
     InterfaceGraficaPort,
     ToolActionResultDTO,
     UpdateInfoDTO,
 )
-from .ports.config_store_port import ConfigStorePort
-from .ports.updater_port import ResultadoVerificacaoAtualizacao, UpdaterPort
 from .versao import InfoVersao
 
 
@@ -60,7 +60,7 @@ class ControladorAtualizacao:
         self._get_settings = get_settings
         self._caminho_env = caminho_env
         self._versao_atual = versao_atual
-        self._ultimo_resultado_app: Optional[ResultadoVerificacaoAtualizacao] = None
+        self._ultimo_resultado_app: ResultadoVerificacaoAtualizacao | None = None
         self._checagem_boot_executada = False
 
     def verificar_automaticamente(self) -> None:
@@ -79,14 +79,14 @@ class ControladorAtualizacao:
     def verificar_atualizacoes(
         self,
         manual: bool = False,
-        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+        ao_concluir: Callable[[UpdateInfoDTO, UpdateInfoDTO | None], None] | None = None,
     ) -> None:
         """Consulta GitHub Releases em background para Omnime e (se manual) Tradutor."""
         def _tarefa() -> None:
             res_app = self._updater.verificar_atualizacao_omnime(self._versao_atual)
             self._ultimo_resultado_app = res_app
             dto_app = _para_dto(res_app)
-            dto_tdl: Optional[UpdateInfoDTO] = None
+            dto_tdl: UpdateInfoDTO | None = None
 
             if manual:
                 res_tdl = self._updater.verificar_atualizacao_tradutor()
@@ -119,8 +119,8 @@ class ControladorAtualizacao:
 
     def aplicar_atualizacao_omnime(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         """Baixa, valida SHA-256, agenda substituicao atomica e encerra o app para reiniciar."""
         def _prog(frac: float, msg: str) -> None:
@@ -176,8 +176,8 @@ class ControladorAtualizacao:
 
     def atualizar_tradutor_bin(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[ToolActionResultDTO], None] | None = None,
     ) -> None:
         """Baixa a release mais recente do TradutorDeLegendas para bin/ com verificacao SHA-256."""
         def _prog(frac: float, msg: str) -> None:
@@ -213,6 +213,10 @@ class ControladorAtualizacao:
                 self._view.dispatch(_emitir)
 
         self._executar_tarefa(_tarefa, "atualizar tradutor bin")
+
+    def ignorar_versao_atualizacao(self, versao: str) -> None:
+        """Cumpre AtualizacaoControllerPort silenciando avisos de uma versao."""
+        self.ignorar_versao(versao)
 
     def ignorar_versao(self, versao: str) -> None:
         """Persiste que o usuario optou por ignorar notificacoes automaticas de uma versao."""

@@ -1,11 +1,11 @@
 """Gerenciador inline PySide6 do fluxo de busca e substituicao por legenda PT."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ...contratos_ui import EpisodeViewDTO, ReleaseCandidateDTO
+from ...presentation.contracts import EpisodeViewDTO, ReleaseCandidateDTO
 from ...presentation.episode_card_presenter import EpisodeCardVM, apresentar_card_episodio
 from ...presentation.theme_tokens import TEMAS
 from .seguranca_qt import widget_qt_valido
@@ -26,12 +26,10 @@ class GestorSubstituicaoPtQt:
         parent: QWidget,
         btn_pt: QPushButton,
         lbl_fonte: QLabel,
-        layout_destino: Optional[QVBoxLayout] = None,
-        on_search_pt: Optional[
-            Callable[[str, Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]], None]
-        ] = None,
-        on_confirm_pt: Optional[Callable[[str, ReleaseCandidateDTO], None]] = None,
-        on_cancel_pt: Optional[Callable[[str], None]] = None,
+        layout_destino: QVBoxLayout | None = None,
+        on_search_pt: Callable[[str, Callable[[ReleaseCandidateDTO | None, str | None], None]], None] | None = None,
+        on_confirm_pt: Callable[[str, ReleaseCandidateDTO], None] | None = None,
+        on_cancel_pt: Callable[[str], None] | None = None,
     ) -> None:
         self._parent = parent
         self._btn_pt = btn_pt
@@ -39,16 +37,16 @@ class GestorSubstituicaoPtQt:
         self._on_search_pt = on_search_pt
         self._on_confirm_pt = on_confirm_pt
         self._on_cancel_pt = on_cancel_pt
-        self._dto: Optional[EpisodeViewDTO] = None
+        self._dto: EpisodeViewDTO | None = None
         self._estado_busca: str = "NEUTRO"
         self._texto_vermelho: str = "Nao Encontrado"
         self._acao_atual: str = "buscar_pt"
-        self._candidato_pendente: Optional[ReleaseCandidateDTO] = None
+        self._candidato_pendente: ReleaseCandidateDTO | None = None
         self._cores: Mapping[str, str | int] = TEMAS["escuro"]
         self._construir_faixa_confirmacao(layout_destino)
         self._btn_pt.clicked.connect(self._ao_clicar_btn_pt)
 
-    def _construir_faixa_confirmacao(self, layout_destino: Optional[QVBoxLayout]) -> None:
+    def _construir_faixa_confirmacao(self, layout_destino: QVBoxLayout | None) -> None:
         self.frame_confirmacao = QFrame(self._parent)
         self.frame_confirmacao.setProperty("variant", "card")
         box = QHBoxLayout(self.frame_confirmacao)
@@ -84,8 +82,8 @@ class GestorSubstituicaoPtQt:
     def atualizar(
         self,
         dto: EpisodeViewDTO,
-        cores: Optional[Mapping[str, str | int]] = None,
-        vm: Optional[EpisodeCardVM] = None,
+        cores: Mapping[str, str | int] | None = None,
+        vm: EpisodeCardVM | None = None,
     ) -> None:
         """Sincroniza badge de fonte e estado do botao PT reutilizando EpisodeCardVM."""
         mudou_ep = self._dto is not None and self._dto.episode_id != dto.episode_id
@@ -103,7 +101,7 @@ class GestorSubstituicaoPtQt:
         if self._dto is not None:
             self._aplicar_visual()
 
-    def _aplicar_visual(self, vm: Optional[EpisodeCardVM] = None) -> None:
+    def _aplicar_visual(self, vm: EpisodeCardVM | None = None) -> None:
         if self._dto is None:
             return
         if vm is None:
@@ -170,8 +168,8 @@ class GestorSubstituicaoPtQt:
     def _ao_concluir_busca_pt(
         self,
         episode_id: str,
-        candidato: Optional[ReleaseCandidateDTO],
-        erro: Optional[str],
+        candidato: ReleaseCandidateDTO | None,
+        erro: str | None,
     ) -> None:
         if not (widget_qt_valido(self._parent) and widget_qt_valido(self._btn_pt)):
             return

@@ -1,10 +1,11 @@
 """Armazenamento local em memoria e disco (temporada_cache.json) do catalogo sazonal."""
 from __future__ import annotations
 
-from dataclasses import replace
 import json
 import os
-from typing import Any, Mapping, Optional, Sequence
+from collections.abc import Mapping, Sequence
+from dataclasses import replace
+from typing import Any
 
 from ..domain.formatadores import obter_estacao_e_ano_atuais
 from ..domain.models import SeasonCatalogEntry
@@ -18,8 +19,8 @@ class SeasonCacheStore:
 
     def __init__(
         self,
-        cache_file_path: Optional[str] = None,
-        capas_dir: Optional[str] = None,
+        cache_file_path: str | None = None,
+        capas_dir: str | None = None,
     ) -> None:
         self._cache_file_path = cache_file_path
         self._capas_dir = capas_dir or obter_capas_dir_padrao()
@@ -31,8 +32,8 @@ class SeasonCacheStore:
         self._capas_dir = capas_dir
 
     def resolver_caminho_cache(
-        self, season: Optional[str] = None, year: Optional[int] = None
-    ) -> Optional[str]:
+        self, season: str | None = None, year: int | None = None
+    ) -> str | None:
         """Retorna o caminho completo do JSON de cache (geral ou especifico por temporada/ano)."""
         if self._cache_file_path and season is None and year is None:
             return self._cache_file_path
@@ -53,7 +54,7 @@ class SeasonCacheStore:
             return os.path.join(self._capas_dir, "temporada_cache.json")
         return None
 
-    def obter(self, anilist_id: int) -> Optional[SeasonCatalogEntry]:
+    def obter(self, anilist_id: int) -> SeasonCatalogEntry | None:
         """Recupera uma entrada em cache em memoria pelo ID AniList."""
         return self._itens.get(anilist_id)
 
@@ -80,8 +81,8 @@ class SeasonCacheStore:
     def salvar(
         self,
         itens: Sequence[SeasonCatalogEntry],
-        season: Optional[str] = None,
-        year: Optional[int] = None,
+        season: str | None = None,
+        year: int | None = None,
     ) -> None:
         """Grava a lista de entradas da temporada no cache especifico e no cache principal quando atual."""
         lista = list(itens)
@@ -133,8 +134,8 @@ class SeasonCacheStore:
     def carregar(
         self,
         ids_seguidos: set[int],
-        season: Optional[str] = None,
-        year: Optional[int] = None,
+        season: str | None = None,
+        year: int | None = None,
     ) -> list[SeasonCatalogEntry]:
         """Carrega rapidamente a grade salva em memoria/disco com flags de watchlist atualizadas."""
         if season and year is not None:
@@ -146,7 +147,7 @@ class SeasonCacheStore:
         if not caminho or not os.path.isfile(caminho):
             return []
         try:
-            with open(caminho, "r", encoding="utf-8") as arq:
+            with open(caminho, encoding="utf-8") as arq:
                 brutos = json.load(arq)
             if not isinstance(brutos, list):
                 return []
@@ -159,45 +160,13 @@ class SeasonCacheStore:
 
     def limpar_disco(self) -> dict[str, int]:
         """Remove caches de temporada JSON e arquivos de capa em disco sem recursao."""
-        cache_temporada_removido = 0
         caminhos_json: list[str] = []
         caminho_cache = self.resolver_caminho_cache()
         if caminho_cache:
             caminhos_json.extend((caminho_cache, f"{caminho_cache}.tmp"))
 
-        capas_removidas = 0
-        if isinstance(self._capas_dir, str) and os.path.isdir(self._capas_dir):
-            try:
-                for entrada in os.scandir(self._capas_dir):
-                    if not entrada.is_file():
-                        continue
-                    nome_low = entrada.name.lower()
-                    if nome_low.endswith(_EXTENSOES_CAPA):
-                        try:
-                            os.remove(entrada.path)
-                            capas_removidas += 1
-                        except OSError:
-                            pass
-                    elif nome_low.startswith("temporada_cache") and (
-                        nome_low.endswith(".json") or nome_low.endswith(".json.tmp")
-                    ):
-                        caminhos_json.append(entrada.path)
-            except OSError:
-                pass
-
-        vistos: set[str] = set()
-        for alvo in caminhos_json:
-            norm = os.path.normcase(os.path.abspath(alvo))
-            if norm in vistos:
-                continue
-            vistos.add(norm)
-            if os.path.isfile(alvo):
-                try:
-                    os.remove(alvo)
-                    if alvo.lower().endswith(".json"):
-                        cache_temporada_removido += 1
-                except OSError:
-                    pass
+        capas_removidas = self._limpar_capas_e_coletar_jsons(caminhos_json)
+        cache_temporada_removido = self._remover_arquivos_json(caminhos_json)
 
         self._itens.clear()
         self._temporadas.clear()
@@ -205,3 +174,43 @@ class SeasonCacheStore:
             "capas_removidas": capas_removidas,
             "cache_temporada_removido": cache_temporada_removido,
         }
+
+    def _limpar_capas_e_coletar_jsons(self, caminhos_json: list[str]) -> int:
+        if not isinstance(self._capas_dir, str) or not os.path.isdir(self._capas_dir):
+            return 0
+        capas_removidas = 0
+        try:
+            for entrada in os.scandir(self._capas_dir):
+                if not entrada.is_file():
+                    continue
+                nome_low = entrada.name.lower()
+                if nome_low.endswith(_EXTENSOES_CAPA):
+                    capas_removidas += int(self._tentar_remover(entrada.path))
+                elif nome_low.startswith("temporada_cache") and (
+                    nome_low.endswith(".json") or nome_low.endswith(".json.tmp")
+                ):
+                    caminhos_json.append(entrada.path)
+        except OSError:
+            pass
+        return capas_removidas
+
+    @classmethod
+    def _remover_arquivos_json(cls, caminhos_json: list[str]) -> int:
+        removidos = 0
+        vistos: set[str] = set()
+        for alvo in caminhos_json:
+            norm = os.path.normcase(os.path.abspath(alvo))
+            if norm in vistos or not os.path.isfile(alvo):
+                continue
+            vistos.add(norm)
+            if cls._tentar_remover(alvo) and alvo.lower().endswith(".json"):
+                removidos += 1
+        return removidos
+
+    @staticmethod
+    def _tentar_remover(caminho: str) -> bool:
+        try:
+            os.remove(caminho)
+            return True
+        except OSError:
+            return False

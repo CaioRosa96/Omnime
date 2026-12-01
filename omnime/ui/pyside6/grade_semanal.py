@@ -1,9 +1,9 @@
 """Painel PySide6 da Grade Semanal com dias, filtro local, estacao/ano e cache LRU."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import AnimeSeasonCardDTO
+from ...presentation.contracts import AnimeSeasonCardDTO
 from ...presentation.profile_options import normalizar_codigo_estacao, obter_temporada_atual
 from ...presentation.season_grid_state import (
     OPCOES_DIA_SEMANA,
@@ -39,10 +39,10 @@ class PainelGradeSemanalQt(QWidget):
     def __init__(
         self,
         parent=None,
-        on_anime_action: Optional[Callable[[AnimeSeasonCardDTO], None]] = None,
-        agendar_ui: Optional[Callable[[Callable[[], None]], None]] = None,
-        on_sync_season: Optional[Callable[[str, int, bool], None]] = None,
-        on_request_translate: Optional[Callable[[list[tuple[int, str]], bool], None]] = None,
+        on_anime_action: Callable[[AnimeSeasonCardDTO], None] | None = None,
+        agendar_ui: Callable[[Callable[[], None]], None] | None = None,
+        on_sync_season: Callable[[str, int, bool], None] | None = None,
+        on_request_translate: Callable[[list[tuple[int, str]], bool], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self._on_anime_action = on_anime_action
@@ -59,7 +59,7 @@ class PainelGradeSemanalQt(QWidget):
 
         est_atual, ano_atual = obter_temporada_atual()
         self._temporada_ativa: tuple[str, int] = (est_atual.upper(), ano_atual)
-        self._temporada_ajustada_para: Optional[tuple[str, int]] = None
+        self._temporada_ajustada_para: tuple[str, int] | None = None
 
         self._cards_por_id: dict[int, CardAnimeQt] = {}
         self._cards_visiveis: dict[int, CardAnimeQt] = {}

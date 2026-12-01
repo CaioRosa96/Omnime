@@ -1,7 +1,7 @@
 """Modal PySide6 de Ferramentas Dev: diagnostico sem segredos e limpeza segura de cache."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QDialog,
@@ -12,10 +12,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     CacheCleanupResultDTO,
-    ControladorViewPort,
+    DiagnosticoControllerPort,
     DiagnosticoSistemaDTO,
+    resolver_subcontrolador_isp,
 )
 from ...presentation.diagnostic_formatter import formatar_relatorio_diagnostico
 from .seguranca_qt import widget_qt_valido
@@ -28,16 +29,18 @@ class ModalFerramentasDevQt(QDialog):
     def __init__(
         self,
         parent=None,
-        controller: Optional[ControladorViewPort] = None,
-        on_clear_visual_cache: Optional[Callable[[], None]] = None,
-        get_visual_cache_stats: Optional[Callable[[], dict[str, int]]] = None,
+        controller: DiagnosticoControllerPort | None = None,
+        on_clear_visual_cache: Callable[[], None] | None = None,
+        get_visual_cache_stats: Callable[[], dict[str, int]] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Ferramentas de Desenvolvedor")
         self.setModal(True)
         self.resize(700, 560)
         self.setMinimumSize(560, 420)
-        self._controller = controller
+        self._controller: DiagnosticoControllerPort | None = resolver_subcontrolador_isp(
+            controller, "diagnostico", DiagnosticoControllerPort
+        )
         self._on_clear_visual_cache = on_clear_visual_cache
         self._get_visual_cache_stats = get_visual_cache_stats
         self._confirmando_limpeza = False

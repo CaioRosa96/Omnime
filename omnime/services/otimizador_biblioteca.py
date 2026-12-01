@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-from typing import Optional
 
 from ..domain.formatadores import formatar_tamanho_bytes
 from ..domain.models import ResultadoOtimizacaoBiblioteca
@@ -21,7 +20,7 @@ class OtimizadorBibliotecaService:
         self,
         repo: RepositoryPort,
         library_dir: str,
-        temp_downloads_dir: Optional[str] = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._library_dir = library_dir
@@ -31,7 +30,7 @@ class OtimizadorBibliotecaService:
         """Atualiza o diretorio base da biblioteca."""
         self._library_dir = novo_dir
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 

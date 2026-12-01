@@ -1,9 +1,9 @@
 """Servico especializado em recuperacao e retraducao forcada de legendas."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Callable, Optional
+from collections.abc import Callable
+from dataclasses import replace
 
 from ..domain.enums import EpisodeStatus
 from ..domain.models import TrackedEpisode
@@ -47,7 +47,7 @@ class RetradutorLegendasService:
     def forcar_traducao_episodio(self, ep: TrackedEpisode) -> TrackedEpisode:
         """Forca nova traducao de legenda renomeando o arquivo antigo e removendo-o apos sucesso."""
         caminho_antigo = ep.processed_file_path
-        caminho_renomeado: Optional[str] = None
+        caminho_renomeado: str | None = None
         if caminho_antigo and os.path.isfile(caminho_antigo) and self._pode_renomear_arquivo_biblioteca(ep, caminho_antigo):
             candidato = gerar_caminho_legenda_errada(caminho_antigo)
             try:
@@ -89,8 +89,8 @@ class RetradutorLegendasService:
         return pode
 
     def _resolver_fonte_retraducao(
-        self, ep: TrackedEpisode, caminho_renomeado: Optional[str], caminho_antigo: Optional[str]
-    ) -> tuple[Optional[str], bool]:
+        self, ep: TrackedEpisode, caminho_renomeado: str | None, caminho_antigo: str | None
+    ) -> tuple[str | None, bool]:
         if ep.raw_file_path and os.path.isfile(ep.raw_file_path):
             return ep.raw_file_path, False
         if ep.torrent_hash:
@@ -108,7 +108,7 @@ class RetradutorLegendasService:
         return None, False
 
     @staticmethod
-    def _restaurar_arquivo_renomeado(caminho_renomeado: Optional[str], caminho_antigo: Optional[str]) -> bool:
+    def _restaurar_arquivo_renomeado(caminho_renomeado: str | None, caminho_antigo: str | None) -> bool:
         if caminho_renomeado and os.path.isfile(caminho_renomeado) and caminho_antigo and not os.path.exists(caminho_antigo):
             try:
                 os.replace(caminho_renomeado, caminho_antigo)
@@ -119,7 +119,7 @@ class RetradutorLegendasService:
         return False
 
     def _concluir_substituicao_retraducao(
-        self, resultado: TrackedEpisode, caminho_renomeado: Optional[str]
+        self, resultado: TrackedEpisode, caminho_renomeado: str | None
     ) -> TrackedEpisode:
         caminho_final = str(resultado.processed_file_path)
         if (

@@ -6,7 +6,6 @@ import os
 import re
 import shutil
 import threading
-from typing import Optional
 
 from ..domain.formatadores import parse_iso_utc as parse_iso_utc
 
@@ -27,11 +26,11 @@ def esta_dentro_de(caminho: str, diretorio_base: str) -> bool:
 
 
 def pode_modificar_arquivo_biblioteca(
-    processed_path: Optional[str],
-    raw_path: Optional[str],
+    processed_path: str | None,
+    raw_path: str | None,
     library_dir: str,
-    temp_downloads_dir: Optional[str] = None,
-) -> tuple[bool, Optional[str]]:
+    temp_downloads_dir: str | None = None,
+) -> tuple[bool, str | None]:
     """Valida se o arquivo processado pode ser excluido/renomeado sem violar seed ou sair da biblioteca.
 
     Retorna (pode_modificar: bool, motivo_bloqueio: Optional[str]).
@@ -49,7 +48,7 @@ def pode_modificar_arquivo_biblioteca(
     return True, None
 
 
-def arquivos_compartilham_inode(caminho_a: Optional[str], caminho_b: Optional[str]) -> bool:
+def arquivos_compartilham_inode(caminho_a: str | None, caminho_b: str | None) -> bool:
     """Indica se dois caminhos apontam para o mesmo arquivo fisico/inode em disco."""
     if not caminho_a or not caminho_b:
         return False
@@ -65,7 +64,7 @@ def _validar_arquivo_final(caminho: str) -> None:
 
 
 def _tentar_criar_hardlink_atomico(origem_abs: str, destino_final: str) -> bool:
-    tmp_link: Optional[str] = None
+    tmp_link: str | None = None
     try:
         if not os.path.exists(destino_final):
             os.link(origem_abs, destino_final)
@@ -138,7 +137,7 @@ def sanitizar_nome_pasta(titulo: str) -> str:
 
 
 def obter_pasta_temp_downloads_legada(
-    library_dir: str, titulo_anime: Optional[str] = None
+    library_dir: str, titulo_anime: str | None = None
 ) -> str:
     """Retorna o caminho legado (<library_dir>/_temp_downloads) para leitura/migracao."""
     base = os.path.join(os.path.abspath(library_dir), NOME_PASTA_TEMP_DOWNLOADS)
@@ -149,8 +148,8 @@ def obter_pasta_temp_downloads_legada(
 
 def obter_pasta_temp_downloads(
     library_dir: str,
-    titulo_anime: Optional[str] = None,
-    temp_downloads_dir: Optional[str] = None,
+    titulo_anime: str | None = None,
+    temp_downloads_dir: str | None = None,
 ) -> str:
     """Retorna o caminho da pasta temporaria de downloads (irma da Biblioteca ou customizada)."""
     custom = str(temp_downloads_dir or "").strip()
@@ -170,7 +169,7 @@ def obter_pasta_temp_downloads(
 
 
 def listar_raizes_temp_downloads(
-    library_dir: str, temp_downloads_dir: Optional[str] = None
+    library_dir: str, temp_downloads_dir: str | None = None
 ) -> tuple[str, ...]:
     """Retorna as raizes temp validas (ativa + legada dentro da Biblioteca) sem duplicatas."""
     candidatos = (
@@ -188,9 +187,9 @@ def listar_raizes_temp_downloads(
 
 
 def esta_em_pasta_temp_downloads(
-    caminho: Optional[str],
+    caminho: str | None,
     library_dir: str,
-    temp_downloads_dir: Optional[str] = None,
+    temp_downloads_dir: str | None = None,
 ) -> bool:
     """Indica se um caminho reside em alguma pasta temporaria (irma, customizada ou legada)."""
     if not caminho:

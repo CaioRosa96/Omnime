@@ -1,15 +1,16 @@
 """Carregador assincrono e cache LRU de imagens de capa em background (Zero-GUI)."""
 from __future__ import annotations
 
-from collections import OrderedDict
-from concurrent.futures import ThreadPoolExecutor
 import os
 import threading
-from typing import Callable, Optional
+from collections import OrderedDict
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+
 from PIL import Image
 
 ChaveCapa = tuple[str, tuple[int, int]]
-CallbackCapa = Callable[[str, Optional[Image.Image]], None]
+CallbackCapa = Callable[[str, Image.Image | None], None]
 _RESAMPLING_LANCZOS = getattr(getattr(Image, "Resampling", Image), "LANCZOS", 1)
 
 
@@ -22,7 +23,7 @@ class CarregadorCapas:
         self._lock = threading.Lock()
         self._cache_pil: OrderedDict[ChaveCapa, Image.Image] = OrderedDict()
         self._em_andamento: dict[ChaveCapa, list[CallbackCapa]] = {}
-        self._pool: Optional[ThreadPoolExecutor] = None
+        self._pool: ThreadPoolExecutor | None = None
         self._encerrado = False
 
     def _obter_pool(self) -> ThreadPoolExecutor:
@@ -33,7 +34,7 @@ class CarregadorCapas:
             )
         return self._pool
 
-    def obter_pil_cache(self, caminho: str, tamanho_fisico: tuple[int, int]) -> Optional[Image.Image]:
+    def obter_pil_cache(self, caminho: str, tamanho_fisico: tuple[int, int]) -> Image.Image | None:
         """Consulta de forma thread-safe o cache LRU de imagens PIL ja redimensionadas."""
         chave = (caminho, tamanho_fisico)
         with self._lock:
@@ -51,7 +52,7 @@ class CarregadorCapas:
             self._cache_pil[chave] = img
 
     @staticmethod
-    def decodificar_imagem(caminho: str, tamanho_fisico: tuple[int, int]) -> Optional[Image.Image]:
+    def decodificar_imagem(caminho: str, tamanho_fisico: tuple[int, int]) -> Image.Image | None:
         """Le, converte para RGBA e redimensiona a imagem no tamanho fisico alvo."""
         if not caminho or not os.path.isfile(caminho):
             return None
@@ -141,7 +142,7 @@ class CarregadorCapas:
 
 
 _CARREGADOR_LOCK = threading.Lock()
-_CARREGADOR_GLOBAL: Optional[CarregadorCapas] = None
+_CARREGADOR_GLOBAL: CarregadorCapas | None = None
 
 
 def obter_carregador_capas() -> CarregadorCapas:

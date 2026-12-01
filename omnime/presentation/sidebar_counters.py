@@ -1,8 +1,8 @@
 """Contadores e projeção de estado visual da Sidebar (Zero-GUI)."""
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Mapping, Optional, Sequence
 
 from .contracts import SystemStatusDTO, TrackedAnimeDTO
 from .episode_card_presenter import ESTADOS_UI_EM_ANDAMENTO, ESTADOS_UI_PIPELINE_ATIVO
@@ -78,7 +78,7 @@ def formatar_rotulo_aba_sidebar(rotulo_base: str, quantidade: int) -> str:
 
 
 def apresentar_status_sidebar(
-    status: SystemStatusDTO, paleta: Optional[Mapping[str, str | int]] = None
+    status: SystemStatusDTO, paleta: Mapping[str, str | int] | None = None
 ) -> SidebarStatusVM:
     """Projeta SystemStatusDTO nos rotulos e cores dos servicos monitorados."""
     cores = paleta if paleta is not None else TEMAS["escuro"]

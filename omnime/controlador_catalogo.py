@@ -1,13 +1,16 @@
 """Subcontrolador responsavel pela grade de animes da temporada, Watchlist e download de capas."""
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import datetime
-import threading
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import Any
 
-from .contratos_ui import (
+from .domain.models import SeasonCatalogEntry
+from .orquestrador import OrquestradorOmnime
+from .presentation.contracts import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
     BatchReconciliationResultDTO,
@@ -15,14 +18,12 @@ from .contratos_ui import (
     SearchProfileDTO,
     WatchedCleanupResultDTO,
 )
-from .domain.models import SeasonCatalogEntry
-from .mapeadores_ui import (
+from .presentation.mappers import (
     converter_item_temporada_para_dto,
     converter_perfil_dto_para_dominio,
     mapear_resultado_limpeza_assistidos_para_dto,
     mapear_resultado_reconciliacao_para_dto,
 )
-from .orquestrador import OrquestradorOmnime
 
 
 class ControladorCatalogo:
@@ -38,10 +39,12 @@ class ControladorCatalogo:
         log_ui: Callable[[str], None],
         refresh_system_status: Callable[[], None],
         assincrono: bool = True,
-        esta_encerrando: Optional[Callable[[], bool]] = None,
-        pool_sinopses: Optional[ThreadPoolExecutor] = None,
-        get_settings: Optional[Callable[[], AppConfigDTO]] = None,
-        garantir_qbittorrent_boot: Optional[Callable[[], None]] = None,
+        esta_encerrando: Callable[[], bool] | None = None,
+        pool_sinopses: ThreadPoolExecutor | None = None,
+        get_settings: Callable[[], AppConfigDTO] | None = None,
+        garantir_qbittorrent_boot: Callable[[], None] | None = None,
+        abrir_pasta_obra_cb: Callable[[int], None] | None = None,
+        dispatch_ui: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
         self._orquestrador = orquestrador
         self._view = view
@@ -49,6 +52,8 @@ class ControladorCatalogo:
         self._pool_sinopses = pool_sinopses
         self._get_settings = get_settings
         self._garantir_qbittorrent_boot = garantir_qbittorrent_boot
+        self._abrir_pasta_obra_cb = abrir_pasta_obra_cb
+        self._dispatch_ui = dispatch_ui or self._view.dispatch
         self._executar_tarefa = executar_tarefa
         self._renderizar_watchlist_ui = renderizar_watchlist_ui
         self._log_ui = log_ui
@@ -82,7 +87,7 @@ class ControladorCatalogo:
     def agendar_download_capas(
         self,
         itens: Sequence[SeasonCatalogEntry | Mapping[str, Any]],
-        dia_prioritario: Optional[int] = None,
+        dia_prioritario: int | None = None,
     ) -> None:
         """Enfileira o download assincrono de capas priorizando titulos seguidos e do dia, sem duplicar."""
         dia_hoje = datetime.now().weekday() if dia_prioritario is None else dia_prioritario
@@ -152,7 +157,7 @@ class ControladorCatalogo:
         self.sync_season()
 
     def sync_season(
-        self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
+        self, season: str | None = None, year: int | None = None, forcar_rede: bool = True
     ) -> None:
         """Consulta a grade da temporada no AniList (ou cache) em background descartando respostas antigas."""
         with self._sync_seq_lock:
@@ -222,7 +227,7 @@ class ControladorCatalogo:
         self._executar_tarefa(_tarefa, "remover da watchlist")
 
     def buscar_animes_por_texto(
-        self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+        self, query: str, ao_concluir: Callable[[list[AnimeSeasonCardDTO]], None] | None = None
     ) -> None:
         """Busca animes por texto livre no AniList em qualquer epoca (temporada, concluidos, classicos)."""
         def _tarefa() -> None:
@@ -230,8 +235,9 @@ class ControladorCatalogo:
             itens = self._orquestrador.buscar_animes_por_texto(query)
             cards = [self._para_card_dto(i) for i in itens]
             self.agendar_download_capas(itens)
-            if ao_concluir:
-                ao_concluir(cards)
+            if callable(ao_concluir):
+                cb = ao_concluir
+                self._dispatch_ui(lambda: cb(cards))
 
         self._executar_tarefa(_tarefa, f"buscar animes {query}")
 
@@ -249,41 +255,47 @@ class ControladorCatalogo:
         for aid_raw, texto_orig in itens:
             aid = int(aid_raw)
             texto = (texto_orig or "").strip()
-            if not texto:
-                continue
-            with self._sinopses_lock:
-                if aid in self._sinopses_em_traducao:
-                    continue
-                self._sinopses_em_traducao.add(aid)
+            if texto:
+                self._enfileirar_traducao_sinopse(aid, texto, executor)
 
-            def _traduzir(anime_id: int = aid, original: str = texto) -> None:
-                try:
-                    if self._esta_encerrando():
-                        return
-                    traduzida = self._orquestrador.traduzir_sinopse(anime_id, original)
-                    if traduzida:
-                        self.atualizar_flag_card(anime_id, synopsis_pt=traduzida)
-                        self._view.update_synopsis(anime_id, traduzida)
-                finally:
-                    with self._sinopses_lock:
-                        self._sinopses_em_traducao.discard(anime_id)
+    def _enfileirar_traducao_sinopse(
+        self, aid: int, texto: str, executor: ThreadPoolExecutor
+    ) -> None:
+        with self._sinopses_lock:
+            if aid in self._sinopses_em_traducao:
+                return
+            self._sinopses_em_traducao.add(aid)
 
-            if not self._assincrono:
-                _traduzir()
-            elif self._esta_encerrando():
-                with self._sinopses_lock:
-                    self._sinopses_em_traducao.discard(aid)
-            else:
-                try:
-                    executor.submit(_traduzir)
-                except RuntimeError:
-                    with self._sinopses_lock:
-                        self._sinopses_em_traducao.discard(aid)
+        if not self._assincrono:
+            self._executar_traducao_sinopse(aid, texto)
+            return
+        if self._esta_encerrando():
+            self._liberar_traducao_sinopse(aid)
+            return
+        try:
+            executor.submit(self._executar_traducao_sinopse, aid, texto)
+        except RuntimeError:
+            self._liberar_traducao_sinopse(aid)
+
+    def _executar_traducao_sinopse(self, anime_id: int, original: str) -> None:
+        try:
+            if self._esta_encerrando():
+                return
+            traduzida = self._orquestrador.traduzir_sinopse(anime_id, original)
+            if traduzida:
+                self.atualizar_flag_card(anime_id, synopsis_pt=traduzida)
+                self._view.update_synopsis(anime_id, traduzida)
+        finally:
+            self._liberar_traducao_sinopse(anime_id)
+
+    def _liberar_traducao_sinopse(self, anime_id: int) -> None:
+        with self._sinopses_lock:
+            self._sinopses_em_traducao.discard(anime_id)
 
     def limpar_assistidos_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[WatchedCleanupResultDTO], None]] = None,
+        ao_concluir: Callable[[WatchedCleanupResultDTO], None] | None = None,
     ) -> None:
         """Remove videos assistidos da obra em background e atualiza a Watchlist."""
         def _tarefa() -> None:
@@ -292,14 +304,15 @@ class ControladorCatalogo:
             dto = mapear_resultado_limpeza_assistidos_para_dto(res)
             self._renderizar_watchlist_ui()
             if callable(ao_concluir):
-                ao_concluir(dto)
+                cb = ao_concluir
+                self._dispatch_ui(lambda: cb(dto))
 
         self._executar_tarefa(_tarefa, f"limpar assistidos {anilist_id}")
 
     def reconciliar_batch_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+        ao_concluir: Callable[[BatchReconciliationResultDTO], None] | None = None,
     ) -> None:
         """Reconcilia arquivos de Batch locais ja baixados para a obra sem tocar em seeding."""
         def _tarefa() -> None:
@@ -308,6 +321,12 @@ class ControladorCatalogo:
             dto = mapear_resultado_reconciliacao_para_dto(res)
             self._renderizar_watchlist_ui()
             if callable(ao_concluir):
-                ao_concluir(dto)
+                cb = ao_concluir
+                self._dispatch_ui(lambda: cb(dto))
 
         self._executar_tarefa(_tarefa, f"reconciliar batch {anilist_id}")
+
+    def abrir_pasta_obra(self, anilist_id: int) -> None:
+        """Abre a pasta da obra dentro da Biblioteca delegando ao handler configurado."""
+        if callable(self._abrir_pasta_obra_cb):
+            self._abrir_pasta_obra_cb(anilist_id)

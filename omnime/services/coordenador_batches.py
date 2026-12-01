@@ -1,10 +1,10 @@
 """Coordenador de selecao, reuso, fan-out e prioridade seletiva de torrents Batch."""
 from __future__ import annotations
 
-from collections import Counter
-from dataclasses import replace
 import os
-from typing import Callable, Optional, Sequence
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from ..domain.enums import EpisodeStatus
 from ..domain.models import ReleaseCandidate, SearchProfile, TrackedEpisode, TrackedMedia, resolver_preferir_batch
@@ -29,7 +29,7 @@ class CoordenadorBatchesService:
     """Centraliza reuso de hashes compartilhados, enfileiramento de batch e prioridades seletivas."""
 
     @staticmethod
-    def obter_temporada_obra(repo: RepositoryPort, obra: Optional[TrackedMedia]) -> Optional[int]:
+    def obter_temporada_obra(repo: RepositoryPort, obra: TrackedMedia | None) -> int | None:
         """Extrai o numero da temporada de uma obra acompanhada usando seus titulos e aliases."""
         if obra is None:
             return None
@@ -105,7 +105,7 @@ class CoordenadorBatchesService:
         downloader: DownloaderPort,
         anilist_id: int,
         episode_number: float,
-    ) -> Optional[str]:
+    ) -> str | None:
         """Localiza torrent_hash de batch ja ativo ou concluido na obra que cubra episode_number."""
         obra = repo.obter_obra(anilist_id)
         if obra is None:
@@ -181,7 +181,7 @@ class CoordenadorBatchesService:
         episodios_pendentes: Sequence[TrackedEpisode],
         lancamentos_rss: Sequence[ReleaseCandidate],
         buscar_termo_cacheado: Callable[[str], list[ReleaseCandidate]],
-        temp_downloads_dir: Optional[str] = None,
+        temp_downloads_dir: str | None = None,
     ) -> tuple[list[TrackedEpisode], list[TrackedEpisode]]:
         """Tenta selecionar e enfileirar um Batch para os episodios pendentes.
 

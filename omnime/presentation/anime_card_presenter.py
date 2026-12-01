@@ -1,9 +1,9 @@
 """Presenter puro (Zero-GUI) de cards de anime da Grade Semanal."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Mapping, Optional
 
 from ..domain.formatadores import DIAS_SEMANA_ABREV
 from .contracts import AnimeSeasonCardDTO
@@ -23,21 +23,21 @@ class AnimeCardVM:
     badge_txt: str
     acao_texto: str
     is_tracked: bool
-    dev_id_texto: Optional[str]
+    dev_id_texto: str | None
     sinopse_completa: str = ""
     sinopse_truncada: bool = False
     sinopse_traduzida: bool = False
     estudio_texto: str = ""
     horario_texto: str = ""
     exibe_hoje: bool = False
-    badge_acompanhando: Optional[str] = None
+    badge_acompanhando: str | None = None
 
 
 def apresentar_card_anime(
     dto: AnimeSeasonCardDTO,
-    paleta: Optional[Mapping[str, str | int]] = None,
+    paleta: Mapping[str, str | int] | None = None,
     modo_dev: bool = False,
-    dia_atual_idx: Optional[int] = None,
+    dia_atual_idx: int | None = None,
 ) -> AnimeCardVM:
     """Projeta AnimeSeasonCardDTO e paleta ativa em AnimeCardVM deterministico."""
     cores = paleta if paleta is not None else TEMAS["escuro"]

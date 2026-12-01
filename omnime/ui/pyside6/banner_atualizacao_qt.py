@@ -1,7 +1,7 @@
 """Faixa discreta inline de notificacao de nova versao disponivel do Omnime."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QFrame,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import UpdateInfoDTO
+from ...presentation.contracts import UpdateInfoDTO
 from ...presentation.update_presenter import apresentar_banner_atualizacao
 from .seguranca_qt import widget_qt_valido
 
@@ -23,12 +23,10 @@ class BannerAtualizacaoQt(QFrame):
 
     def __init__(
         self,
-        parent: Optional[QWidget] = None,
-        on_apply_update: Optional[
-            Callable[[Callable[[float, str], None], Callable[[bool, str], None]], None]
-        ] = None,
-        on_open_release: Optional[Callable[[str], None]] = None,
-        on_ignore_version: Optional[Callable[[str], None]] = None,
+        parent: QWidget | None = None,
+        on_apply_update: Callable[[Callable[[float, str], None], Callable[[bool, str], None]], None] | None = None,
+        on_open_release: Callable[[str], None] | None = None,
+        on_ignore_version: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "card")

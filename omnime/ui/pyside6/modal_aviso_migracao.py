@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...contratos_ui import LibraryMigrationResultDTO
+from ...presentation.contracts import LibraryMigrationResultDTO
 
 
 def _formatar_mb_gb(qtd_bytes: int) -> str:

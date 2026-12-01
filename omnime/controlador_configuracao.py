@@ -1,11 +1,17 @@
 """Subcontrolador de persistencia de configuracoes, migracao e navegacao no sistema."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Callable, Optional, Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
-from .contratos_ui import (
+from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas, resolver_python_venv
+from .logger import definir_nivel_log as aplicar_nivel_logger
+from .orquestrador import OrquestradorOmnime
+from .ports.config_store_port import ConfigStorePort
+from .ports.system_launcher_port import SystemLauncherPort
+from .ports.tool_installer_port import ToolInstallerPort
+from .presentation.contracts import (
     TOOL_MPCHC,
     TOOL_QBITTORRENT,
     TOOL_TRADUTOR,
@@ -15,19 +21,10 @@ from .contratos_ui import (
     LibraryOptimizationResultDTO,
     SystemStatusDTO,
 )
-from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas, resolver_python_venv
-from .infra.instalador_dependencias import InstaladorDependencias
-from .infra.mpchc_registro import garantir_webserver_registro_mpchc
-from .infra.system_launcher import SystemLauncher
-from .logger import definir_nivel_log as aplicar_nivel_logger, escolher_diretorio_logs
-from .mapeadores_ui import (
+from .presentation.mappers import (
     mapear_resultado_migracao_para_dto,
     mapear_resultado_otimizacao_para_dto,
 )
-from .orquestrador import OrquestradorOmnime
-from .ports.config_store_port import ConfigStorePort
-from .ports.system_launcher_port import SystemLauncherPort
-from .ports.tool_installer_port import ToolInstallerPort
 from .services.caminhos_pipeline import (
     esta_em_pasta_temp_downloads,
     obter_pasta_temp_downloads,
@@ -45,11 +42,11 @@ class ControladorConfiguracao:
         view: InterfaceGraficaPort,
         executar_tarefa: Callable[[Callable[[], None], str], None],
         log_ui: Callable[[str], None],
-        config_store: Optional[ConfigStorePort] = None,
-        system_launcher: Optional[SystemLauncherPort] = None,
-        ao_ativar_traducao_sinopses: Optional[Callable[[], None]] = None,
-        detector: Optional[DetectorFerramentas] = None,
-        instalador: Optional[ToolInstallerPort] = None,
+        config_store: ConfigStorePort | None = None,
+        system_launcher: SystemLauncherPort | None = None,
+        ao_ativar_traducao_sinopses: Callable[[], None] | None = None,
+        detector: DetectorFerramentas | None = None,
+        instalador: ToolInstallerPort | None = None,
     ) -> None:
         self._caminho_env = caminho_env
         self._orquestrador = orquestrador
@@ -57,10 +54,14 @@ class ControladorConfiguracao:
         self._executar_tarefa = executar_tarefa
         self._log_ui = log_ui
         self._config_store: ConfigStorePort = config_store or orquestrador.config_store
-        self._launcher: SystemLauncherPort = system_launcher or SystemLauncher()
+        if system_launcher is None:
+            raise ValueError("system_launcher e obrigatorio para ControladorConfiguracao.")
+        if instalador is None:
+            raise ValueError("instalador e obrigatorio para ControladorConfiguracao.")
+        self._launcher: SystemLauncherPort = system_launcher
         self._ao_ativar_traducao_sinopses = ao_ativar_traducao_sinopses
         self._detector = detector or DetectorFerramentas(self._config_store.obter_diretorio_execucao())
-        self._instalador: ToolInstallerPort = instalador or InstaladorDependencias(self._detector)
+        self._instalador: ToolInstallerPort = instalador
 
     def abrir_diretorio_sistema(self, pasta: str, descricao: str) -> None:
         """Abre uma pasta no explorador padrao do sistema operacional."""
@@ -74,7 +75,7 @@ class ControladorConfiguracao:
         ep = self._orquestrador.obter_episodio(episode_id)
         lib_dir = self._orquestrador.library_dir
         temp_dir = self._orquestrador.temp_downloads_dir
-        pasta_alvo: Optional[str] = None
+        pasta_alvo: str | None = None
         if (
             ep is not None
             and ep.processed_file_path
@@ -95,32 +96,12 @@ class ControladorConfiguracao:
         """Abre a pasta da obra dentro da Biblioteca sem nunca apontar para _temp_downloads."""
         lib_dir = self._orquestrador.library_dir
         obra = self._orquestrador.obter_obra(anilist_id)
-        pasta_alvo: Optional[str] = None
+        pasta_alvo: str | None = None
         if obra is not None and lib_dir:
             cand = os.path.join(lib_dir, sanitizar_nome_pasta(obra.canonical_title))
             if os.path.isdir(cand):
                 pasta_alvo = cand
         self.abrir_diretorio_sistema(pasta_alvo or lib_dir, "Pasta da obra")
-
-    def open_logs_folder(self) -> None:
-        """Abre a pasta de logs de auditoria no explorador do sistema."""
-        self.abrir_diretorio_sistema(
-            escolher_diretorio_logs(self._config_store.obter_log_dir()),
-            "Pasta de logs",
-        )
-
-    def abrir_pasta_banco(self) -> None:
-        """Abre a pasta onde o banco SQLite esta armazenado."""
-        self.abrir_diretorio_sistema(os.path.dirname(self._config_store.obter_db_path()), "Pasta do banco")
-
-    def abrir_pasta_cache(self) -> None:
-        """Abre a pasta de cache de capas e temporada."""
-        self.abrir_diretorio_sistema(self._config_store.obter_capas_dir(), "Pasta de cache")
-
-    def definir_nivel_log(self, nivel: str) -> None:
-        """Altera o nivel de logging em tempo real entre INFO e DEBUG."""
-        aplicado = aplicar_nivel_logger(nivel)
-        self._log_ui(f"[DEV] Nivel de log: {aplicado}")
 
     def salvar_tema(self, tema: str) -> None:
         """Persiste o tema visual escolhido fora da camada de UI."""
@@ -131,7 +112,7 @@ class ControladorConfiguracao:
         url: str,
         usuario: str,
         senha: str,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         """Testa conectividade WebUI do qBittorrent em background sem salvar ou logar senha."""
         def _tarefa() -> None:
@@ -147,7 +128,7 @@ class ControladorConfiguracao:
 
     def preparar_qbittorrent_gerenciado(
         self,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
         forcar_inicio: bool = True,
     ) -> None:
         """Provisiona perfil isolado e inicia o qBittorrent gerenciado em background."""
@@ -180,97 +161,109 @@ class ControladorConfiguracao:
 
     def preparar_todos_servicos(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         """Detecta, baixa e configura Tradutor, MPC-HC e qBittorrent em 1 clique."""
         def _progresso(frac: float, msg: str) -> None:
             if callable(ao_progredir):
                 cb_prog = ao_progredir
-
-                def _emitir_prog() -> None:
-                    cb_prog(frac, msg)
-
-                self._view.dispatch(_emitir_prog)
+                self._view.dispatch(lambda: cb_prog(frac, msg))
 
         def _tarefa() -> None:
             erros: list[str] = []
-
-            _progresso(0.1, "Verificando Tradutor de Legendas...")
-            if not self._orquestrador.post_processor.esta_disponivel():
-                det_tdl = self._detector.detectar_tradutor()
-                caminho_tdl = det_tdl.caminho if det_tdl.encontrado else ""
-                py_tdl = det_tdl.python_path if det_tdl.encontrado else None
-                if not caminho_tdl:
-                    try:
-                        caminho_tdl = self._instalador.baixar_tradutor(
-                            ao_progredir=lambda f, m: _progresso(0.1 + 0.25 * f, m)
-                        )
-                        py_tdl = resolver_python_venv(caminho_tdl) if caminho_tdl.lower().endswith(".py") else None
-                    except Exception as exc:
-                        erros.append(f"Tradutor: {exc}")
-                if caminho_tdl:
-                    self.registrar_caminho_ferramenta(TOOL_TRADUTOR, caminho_tdl, python_path=py_tdl)
-
-            _progresso(0.4, "Verificando Player MPC-HC...")
-            if not self._orquestrador.player.esta_disponivel():
-                det_mpc = self._detector.detectar_mpchc()
-                caminho_mpc = det_mpc.caminho if det_mpc.encontrado else ""
-                if caminho_mpc and det_mpc.origem == ORIGEM_SISTEMA:
-                    garantir_webserver_registro_mpchc()
-                if not caminho_mpc:
-                    try:
-                        caminho_mpc = self._instalador.baixar_mpchc_portatil(
-                            ao_progredir=lambda f, m: _progresso(0.4 + 0.25 * f, m)
-                        )
-                    except Exception as exc:
-                        erros.append(f"MPC-HC: {exc}")
-                if caminho_mpc:
-                    self.registrar_caminho_ferramenta(TOOL_MPCHC, caminho_mpc)
-
-            _progresso(0.7, "Preparando qBittorrent...")
-            cfg = self._config_store.carregar()
-            if getattr(cfg, "qb_modo", "gerenciado") == "gerenciado":
-                det_qb = self._detector.detectar_qbittorrent()
-                caminho_qb = cfg.qb_exe_path or (det_qb.caminho if det_qb.encontrado else "")
-                if not caminho_qb:
-                    _progresso(0.78, "Instalando qBittorrent via Winget (confirme UAC se solicitado)...")
-                    if self._instalador.instalar_via_winget(self._instalador.WINGET_ID_QBITTORRENT):
-                        det_qb2 = self._detector.detectar_qbittorrent()
-                        caminho_qb = det_qb2.caminho if det_qb2.encontrado else ""
-                if caminho_qb:
-                    self.registrar_caminho_ferramenta(TOOL_QBITTORRENT, caminho_qb)
-                _progresso(0.88, "Iniciando perfil isolado do qBittorrent...")
-                diag_qb = self._orquestrador.garantir_qbittorrent_pronto(
-                    forcar_inicio=True, caminho_env=self._caminho_env
-                )
-                if not diag_qb.ok:
-                    erros.append(f"qBittorrent: {diag_qb.mensagem}")
-
-            _progresso(1.0, "Finalizando verificação...")
-            st = self._orquestrador.obter_status_sistema()
-            self.refresh_system_status()
-            tudo_ok = bool(
-                st.get("qbittorrent_online")
-                and st.get("mpchc_disponivel")
-                and st.get("tradutor_disponivel")
-            )
-            if tudo_ok:
-                msg_final = "Tudo pronto! Downloads, player e legendas estão configurados."
-            elif erros:
-                msg_final = "Configuração parcial: " + " | ".join(erros)
-            else:
-                msg_final = "Alguns serviços ainda exigem atenção em Config -> Integrações."
-            self._log_ui(f"[INFO] Preparação automática concluída (ok={tudo_ok}).")
+            self._preparar_tradutor(_progresso, erros)
+            self._preparar_mpchc(_progresso, erros)
+            self._preparar_qbittorrent(_progresso, erros)
+            tudo_ok, msg_final = self._finalizar_preparacao_servicos(_progresso, erros)
             if callable(ao_concluir):
                 cb_fim = ao_concluir
-
-                def _emitir_fim() -> None:
-                    cb_fim(tudo_ok, msg_final)
-
-                self._view.dispatch(_emitir_fim)
+                self._view.dispatch(lambda: cb_fim(tudo_ok, msg_final))
 
         self._executar_tarefa(_tarefa, "preparar todos os servicos")
+
+    def _preparar_tradutor(
+        self, progresso: Callable[[float, str], None], erros: list[str]
+    ) -> None:
+        progresso(0.1, "Verificando Tradutor de Legendas...")
+        if self._orquestrador.post_processor.esta_disponivel():
+            return
+        det_tdl = self._detector.detectar_tradutor()
+        caminho_tdl = det_tdl.caminho if det_tdl.encontrado else ""
+        py_tdl = det_tdl.python_path if det_tdl.encontrado else None
+        if not caminho_tdl:
+            try:
+                caminho_tdl = self._instalador.baixar_tradutor(
+                    ao_progredir=lambda f, m: progresso(0.1 + 0.25 * f, m)
+                )
+                py_tdl = resolver_python_venv(caminho_tdl) if caminho_tdl.lower().endswith(".py") else None
+            except Exception as exc:
+                erros.append(f"Tradutor: {exc}")
+        if caminho_tdl:
+            self.registrar_caminho_ferramenta(TOOL_TRADUTOR, caminho_tdl, python_path=py_tdl)
+
+    def _preparar_mpchc(
+        self, progresso: Callable[[float, str], None], erros: list[str]
+    ) -> None:
+        progresso(0.4, "Verificando Player MPC-HC...")
+        if self._orquestrador.player.esta_disponivel():
+            return
+        det_mpc = self._detector.detectar_mpchc()
+        caminho_mpc = det_mpc.caminho if det_mpc.encontrado else ""
+        if caminho_mpc and det_mpc.origem == ORIGEM_SISTEMA:
+            self._instalador.configurar_webserver_mpchc_sistema()
+        if not caminho_mpc:
+            try:
+                caminho_mpc = self._instalador.baixar_mpchc_portatil(
+                    ao_progredir=lambda f, m: progresso(0.4 + 0.25 * f, m)
+                )
+            except Exception as exc:
+                erros.append(f"MPC-HC: {exc}")
+        if caminho_mpc:
+            self.registrar_caminho_ferramenta(TOOL_MPCHC, caminho_mpc)
+
+    def _preparar_qbittorrent(
+        self, progresso: Callable[[float, str], None], erros: list[str]
+    ) -> None:
+        progresso(0.7, "Preparando qBittorrent...")
+        cfg = self._config_store.carregar()
+        if getattr(cfg, "qb_modo", "gerenciado") != "gerenciado":
+            return
+        det_qb = self._detector.detectar_qbittorrent()
+        caminho_qb = cfg.qb_exe_path or (det_qb.caminho if det_qb.encontrado else "")
+        if not caminho_qb:
+            progresso(0.78, "Instalando qBittorrent via Winget (confirme UAC se solicitado)...")
+            if self._instalador.instalar_via_winget(self._instalador.WINGET_ID_QBITTORRENT):
+                det_qb2 = self._detector.detectar_qbittorrent()
+                caminho_qb = det_qb2.caminho if det_qb2.encontrado else ""
+        if caminho_qb:
+            self.registrar_caminho_ferramenta(TOOL_QBITTORRENT, caminho_qb)
+        progresso(0.88, "Iniciando perfil isolado do qBittorrent...")
+        diag_qb = self._orquestrador.garantir_qbittorrent_pronto(
+            forcar_inicio=True, caminho_env=self._caminho_env
+        )
+        if not diag_qb.ok:
+            erros.append(f"qBittorrent: {diag_qb.mensagem}")
+
+    def _finalizar_preparacao_servicos(
+        self, progresso: Callable[[float, str], None], erros: list[str]
+    ) -> tuple[bool, str]:
+        progresso(1.0, "Finalizando verificação...")
+        st = self._orquestrador.obter_status_sistema()
+        self.refresh_system_status()
+        tudo_ok = bool(
+            st.get("qbittorrent_online")
+            and st.get("mpchc_disponivel")
+            and st.get("tradutor_disponivel")
+        )
+        if tudo_ok:
+            msg_final = "Tudo pronto! Downloads, player e legendas estão configurados."
+        elif erros:
+            msg_final = "Configuração parcial: " + " | ".join(erros)
+        else:
+            msg_final = "Alguns serviços ainda exigem atenção em Config -> Integrações."
+        self._log_ui(f"[INFO] Preparação automática concluída (ok={tudo_ok}).")
+        return tudo_ok, msg_final
 
     def garantir_qbittorrent_boot(self) -> None:
         """Tenta iniciar silenciosamente o qBittorrent no boot caso modo gerenciado e instalado."""
@@ -283,7 +276,7 @@ class ControladorConfiguracao:
         )
 
     def registrar_caminho_ferramenta(
-        self, tipo: str, caminho: str, python_path: Optional[str] = None
+        self, tipo: str, caminho: str, python_path: str | None = None
     ) -> None:
         """Persiste apenas o caminho da ferramenta detectada/baixada sem migrar biblioteca."""
         caminho_limpo = caminho.strip()
@@ -443,7 +436,7 @@ class ControladorConfiguracao:
         self._executar_tarefa(self.refresh_system_status, "revalidar integracoes")
 
     def otimizar_hardlinks_biblioteca(
-        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryOptimizationResultDTO], None] | None = None
     ) -> None:
         """Executa deduplicacao de hardlinks NTFS em background e entrega o resultado na UI."""
         def _tarefa() -> None:
@@ -456,7 +449,7 @@ class ControladorConfiguracao:
         self._executar_tarefa(_tarefa, "otimizar hardlinks da biblioteca")
 
     def migrar_temp_downloads_legado(
-        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryMigrationResultDTO], None] | None = None
     ) -> None:
         """Move _temp_downloads legado de dentro da Biblioteca em background e notifica a UI."""
         def _tarefa() -> None:

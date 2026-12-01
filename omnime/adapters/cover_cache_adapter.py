@@ -1,10 +1,9 @@
 """Adaptador de cache em disco de imagens de capa usando Pillow com gravacao atomica."""
 from __future__ import annotations
 
-from io import BytesIO
 import os
 import threading
-from typing import Optional
+from io import BytesIO
 
 from PIL import Image
 
@@ -22,12 +21,12 @@ class CoverCacheAdapter(CoverCachePort):
     def capas_dir(self) -> str:
         return self._capas_dir
 
-    def obter_caminho_capa(self, anilist_id: int) -> Optional[str]:
+    def obter_caminho_capa(self, anilist_id: int) -> str | None:
         """Retorna o caminho local se a capa ja estiver em cache no disco."""
         destino = os.path.join(self._capas_dir, f"{anilist_id}.jpg")
         return destino if os.path.isfile(destino) else None
 
-    def armazenar_capa(self, anilist_id: int, conteudo_bytes: bytes) -> Optional[str]:
+    def armazenar_capa(self, anilist_id: int, conteudo_bytes: bytes) -> str | None:
         """Converte, redimensiona (220x310) e grava a capa de forma atomica."""
         os.makedirs(self._capas_dir, exist_ok=True)
         destino = os.path.join(self._capas_dir, f"{anilist_id}.jpg")

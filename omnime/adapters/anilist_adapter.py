@@ -1,11 +1,11 @@
 """Adaptador de metadados e calendario de animes via AniList GraphQL."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import os
 import threading
 import time
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -39,9 +39,9 @@ class AniListAdapter(MetadataPort):
 
     def __init__(
         self,
-        api_url: Optional[str] = None,
-        capas_dir: Optional[str] = None,
-        cover_cache: Optional[CoverCachePort] = None,
+        api_url: str | None = None,
+        capas_dir: str | None = None,
+        cover_cache: CoverCachePort | None = None,
         timeout: float = 12.0,
         max_retries: int = 3,
     ) -> None:
@@ -104,8 +104,8 @@ class AniListAdapter(MetadataPort):
 
     def buscar_temporada(
         self,
-        season: Optional[str] = None,
-        year: Optional[int] = None,
+        season: str | None = None,
+        year: int | None = None,
     ) -> list[SeasonCatalogEntry]:
         """Consulta os animes em exibicao da temporada com paginacao e converte horarios."""
         estacao_def, ano_def = _inferir_estacao_e_ano()
@@ -158,7 +158,7 @@ class AniListAdapter(MetadataPort):
                     break
         weekday_idx, hora_local, next_utc = -1, "--:--", None
         if isinstance(airing_ts, (int, float)):
-            dt_utc = datetime.fromtimestamp(airing_ts, tz=timezone.utc)
+            dt_utc = datetime.fromtimestamp(airing_ts, tz=UTC)
             dt_local = dt_utc.astimezone()
             weekday_idx, hora_local = dt_local.weekday(), dt_local.strftime("%H:%M")
             if isinstance(prox.get("airingAt"), (int, float)):
@@ -184,7 +184,7 @@ class AniListAdapter(MetadataPort):
             airing_schedule=nodes_sched,
         )
 
-    def obter_detalhes_obra(self, external_id: int | str) -> Optional[MediaIdentity]:
+    def obter_detalhes_obra(self, external_id: int | str) -> MediaIdentity | None:
         """Retorna MediaIdentity imutavel de uma obra consultada pelo ID AniList."""
         try:
             aid = int(external_id)
@@ -204,7 +204,7 @@ class AniListAdapter(MetadataPort):
             aliases=_extrair_aliases(title, media.get("synonyms")),
         )
 
-    def obter_calendario_obra(self, external_id: int | str) -> Optional[dict[str, Any]]:
+    def obter_calendario_obra(self, external_id: int | str) -> dict[str, Any] | None:
         """Consulta total de episodios, status e calendario atualizado de uma obra pelo ID."""
         try:
             aid = int(external_id)
@@ -216,7 +216,7 @@ class AniListAdapter(MetadataPort):
         prox = media.get("nextAiringEpisode") or {}
         airing_ts = prox.get("airingAt")
         next_utc = (
-            datetime.fromtimestamp(airing_ts, tz=timezone.utc).isoformat()
+            datetime.fromtimestamp(airing_ts, tz=UTC).isoformat()
             if isinstance(airing_ts, (int, float))
             else None
         )
@@ -246,7 +246,7 @@ class AniListAdapter(MetadataPort):
                     nomes.add(val.strip())
         return sorted(nomes, key=len, reverse=True)
 
-    def baixar_capa(self, anilist_id: int, cover_url: Optional[str]) -> Optional[str]:
+    def baixar_capa(self, anilist_id: int, cover_url: str | None) -> str | None:
         """Baixa a capa remota da obra e delega o armazenamento atomico ao CoverCachePort."""
         if not cover_url:
             return None

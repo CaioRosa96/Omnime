@@ -1,10 +1,10 @@
 """Servico de busca e substituicao segura de episodios por versoes com legenda oficial em PT."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
 import re
-from typing import Any, Optional
+from dataclasses import replace
+from typing import Any
 
 from ..domain.enums import EpisodeStatus, FonteLegenda
 from ..domain.models import ReleaseCandidate, SearchProfile, TrackedEpisode
@@ -31,7 +31,7 @@ class SubstituicaoPtService:
         indexer: IndexerPort,
         downloader: DownloaderPort,
         library_dir: str,
-        temp_downloads_dir: Optional[str] = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._indexer = indexer
@@ -43,7 +43,7 @@ class SubstituicaoPtService:
     def definir_library_dir(self, novo_dir: str) -> None:
         self._library_dir = os.path.abspath(novo_dir)
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         self._temp_downloads_dir = novo_dir
 
     def definir_downloader(self, downloader: DownloaderPort) -> None:
@@ -52,7 +52,7 @@ class SubstituicaoPtService:
     def definir_indexer(self, indexer: IndexerPort) -> None:
         self._indexer = indexer
 
-    def buscar_release_pt(self, episode_id: str) -> tuple[Optional[ReleaseCandidate], Optional[str]]:
+    def buscar_release_pt(self, episode_id: str) -> tuple[ReleaseCandidate | None, str | None]:
         """Busca releases com legendas em portugues compativeis com o episodio."""
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:
@@ -91,7 +91,7 @@ class SubstituicaoPtService:
         app_logger.info("[SUBSTITUICAO_PT] Nenhum release PT localizado para %s. Restaurando.", episode_id)
         return None, "Nenhum release com legenda em portugues foi encontrado para este episodio."
 
-    def iniciar_substituicao(self, episode_id: str, release: ReleaseCandidate) -> Optional[TrackedEpisode]:
+    def iniciar_substituicao(self, episode_id: str, release: ReleaseCandidate) -> TrackedEpisode | None:
         """Enfileira o download do novo release mantendo o arquivo antigo intacto em disco."""
         ep = self._repo.obter_episodio(episode_id)
         if ep is None:
@@ -135,7 +135,7 @@ class SubstituicaoPtService:
             for outro in todos
         )
 
-    def cancelar_substituicao(self, episode_id: str) -> Optional[TrackedEpisode]:
+    def cancelar_substituicao(self, episode_id: str) -> TrackedEpisode | None:
         """Cancela o download da versao PT protegendo torrents compartilhados em Batch."""
         info = self._substituicoes_ativas.pop(episode_id, None)
         if info and info.get("info_hash"):
@@ -161,7 +161,7 @@ class SubstituicaoPtService:
         app_logger.info("[SUBSTITUICAO_PT] Substituicao cancelada. Episodio %s disponivel novamente.", episode_id)
         return ep_restaurado
 
-    def finalizar_substituicao(self, episode_id: str, novo_video_path: str) -> Optional[TrackedEpisode]:
+    def finalizar_substituicao(self, episode_id: str, novo_video_path: str) -> TrackedEpisode | None:
         """Valida o novo arquivo, move para a biblioteca e somente entao deleta o arquivo antigo."""
         if not novo_video_path or not os.path.isfile(novo_video_path) or os.path.getsize(novo_video_path) <= 0:
             app_logger.error("[SUBSTITUICAO_PT] Arquivo novo invalido para %s: %s", episode_id, novo_video_path)

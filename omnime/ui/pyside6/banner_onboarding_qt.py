@@ -1,7 +1,7 @@
 """Faixa PySide6 de Onboarding 1-Clique e recuperacao rapida de player ausente."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QFrame,
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import TOOL_MODE_PORTATIL, TOOL_MPCHC, SystemStatusDTO, ToolActionResultDTO
+from ...presentation.contracts import TOOL_MODE_PORTATIL, TOOL_MPCHC, SystemStatusDTO, ToolActionResultDTO
 from ...presentation.onboarding_presenter import apresentar_banner_onboarding
 from .seguranca_qt import widget_qt_valido
 from .tema_qss import aplicar_propriedade
@@ -24,15 +24,11 @@ class BannerOnboardingQt(QFrame):
 
     def __init__(
         self,
-        parent: Optional[QWidget] = None,
-        on_prepare_all: Optional[
-            Callable[[Callable[[float, str], None], Callable[[bool, str], None]], None]
-        ] = None,
-        on_open_integrations: Optional[Callable[[], None]] = None,
-        on_dismiss: Optional[Callable[[], None]] = None,
-        on_install_mpchc: Optional[
-            Callable[[str, str, Callable[[float, str], None], Callable[[ToolActionResultDTO], None]], None]
-        ] = None,
+        parent: QWidget | None = None,
+        on_prepare_all: Callable[[Callable[[float, str], None], Callable[[bool, str], None]], None] | None = None,
+        on_open_integrations: Callable[[], None] | None = None,
+        on_dismiss: Callable[[], None] | None = None,
+        on_install_mpchc: Callable[[str, str, Callable[[float, str], None], Callable[[ToolActionResultDTO], None]], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "card")
@@ -42,7 +38,7 @@ class BannerOnboardingQt(QFrame):
         self._on_install_mpchc = on_install_mpchc
         self._ocupado = False
         self._dispensado = False
-        self._ultimo_status: Optional[SystemStatusDTO] = None
+        self._ultimo_status: SystemStatusDTO | None = None
         self._chips: dict[str, QLabel] = {}
         self._construir_widgets()
         self.setVisible(False)

@@ -1,10 +1,10 @@
 """Modal PySide6 de busca global no catalogo AniList com busca automatica ao digitar."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Callable, Optional
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import AnimeSeasonCardDTO
+from ...presentation.contracts import AnimeSeasonCardDTO
 from .card_anime import CardAnimeQt
 from .seguranca_qt import widget_qt_valido
 
@@ -31,13 +31,11 @@ class ModalBuscaGlobalQt(QDialog):
         self,
         parent=None,
         query_inicial: str = "",
-        on_search: Optional[
-            Callable[[str, Callable[[list[AnimeSeasonCardDTO]], None]], None]
-        ] = None,
-        on_select_anime: Optional[Callable[[AnimeSeasonCardDTO], None]] = None,
-        agendar_ui: Optional[Callable[[Callable[[], None]], None]] = None,
+        on_search: Callable[[str, Callable[[list[AnimeSeasonCardDTO]], None]], None] | None = None,
+        on_select_anime: Callable[[AnimeSeasonCardDTO], None] | None = None,
+        agendar_ui: Callable[[Callable[[], None]], None] | None = None,
         modo_desenvolvedor: bool = False,
-        on_request_translate: Optional[Callable[[list[tuple[int, str]], bool], None]] = None,
+        on_request_translate: Callable[[list[tuple[int, str]], bool], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Busca Global AniList")

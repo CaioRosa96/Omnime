@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import secrets
-from typing import Mapping, Optional, Sequence
+from collections.abc import Mapping, Sequence
 
 
 def obter_caminho_ini_perfil(profile_dir: str) -> str:
@@ -17,7 +17,7 @@ def ler_linhas_ini_qt(caminho_ini: str) -> list[str]:
         return []
     for enc in ("utf-8-sig", "utf-8", "latin-1"):
         try:
-            with open(caminho_ini, "r", encoding=enc) as arq:
+            with open(caminho_ini, encoding=enc) as arq:
                 texto = arq.read()
             if "\x00" in texto:
                 continue
@@ -29,7 +29,7 @@ def ler_linhas_ini_qt(caminho_ini: str) -> list[str]:
     return []
 
 
-def ler_valor_chave_ini(linhas: Sequence[str], secao: str, chave: str) -> Optional[str]:
+def ler_valor_chave_ini(linhas: Sequence[str], secao: str, chave: str) -> str | None:
     """Retorna o valor bruto de uma chave dentro de uma secao INI preservando casing."""
     secao_alvo = f"[{secao.strip().lower()}]"
     chave_alvo = chave.strip().lower()
@@ -53,6 +53,40 @@ def _formatar_valor_ini_qt(valor: str) -> str:
     return valor
 
 
+def _emitir_chaves_faltantes(
+    sec_low: str,
+    mapa_secoes: Mapping[str, Mapping[str, str]],
+    mapa_ausentes: Mapping[str, Mapping[str, str]],
+    gravadas_por_secao: dict[str, set[str]],
+    saida: list[str],
+) -> None:
+    gravadas = gravadas_por_secao.setdefault(sec_low, set())
+    for origem in (mapa_secoes.get(sec_low, {}), mapa_ausentes.get(sec_low, {})):
+        for ch, val in origem.items():
+            if ch.lower() not in gravadas:
+                saida.append(f"{ch}={_formatar_valor_ini_qt(val)}")
+                gravadas.add(ch.lower())
+
+
+def _reescrever_linha_chave_secao(
+    linha: str,
+    limpa: str,
+    secao_atual: str,
+    mapa_secoes: Mapping[str, Mapping[str, str]],
+    mapa_ausentes: Mapping[str, Mapping[str, str]],
+    gravadas: set[str],
+) -> str:
+    chave_low = limpa.split("=", 1)[0].strip().lower()
+    alvo_map = {k.lower(): (k, v) for k, v in mapa_secoes.get(secao_atual, {}).items()}
+    if chave_low in alvo_map:
+        ch_orig, novo_val = alvo_map[chave_low]
+        gravadas.add(chave_low)
+        return f"{ch_orig}={_formatar_valor_ini_qt(novo_val)}"
+    if any(k.lower() == chave_low for k in mapa_ausentes.get(secao_atual, {})):
+        gravadas.add(chave_low)
+    return linha
+
+
 def _atualizar_linhas_por_secao(
     linhas_existentes: Sequence[str],
     atualizacoes_por_secao: Mapping[str, Mapping[str, str]],
@@ -64,59 +98,37 @@ def _atualizar_linhas_por_secao(
 
     secoes_vistas: set[str] = set()
     gravadas_por_secao: dict[str, set[str]] = {sec: set() for sec in todas_secoes}
-    secao_atual: Optional[str] = None
+    secao_atual: str | None = None
     saida: list[str] = []
-
-    def _emitir_faltantes(sec_low: str) -> None:
-        gravadas = gravadas_por_secao.setdefault(sec_low, set())
-        for ch, val in mapa_secoes.get(sec_low, {}).items():
-            if ch.lower() not in gravadas:
-                saida.append(f"{ch}={_formatar_valor_ini_qt(val)}")
-                gravadas.add(ch.lower())
-        for ch, val in mapa_ausentes.get(sec_low, {}).items():
-            if ch.lower() not in gravadas:
-                saida.append(f"{ch}={_formatar_valor_ini_qt(val)}")
-                gravadas.add(ch.lower())
 
     for linha in linhas_existentes:
         limpa = linha.strip()
         if limpa.startswith("[") and limpa.endswith("]"):
-            if secao_atual is not None and secao_atual in todas_secoes:
-                _emitir_faltantes(secao_atual)
+            if secao_atual in todas_secoes:
+                _emitir_chaves_faltantes(secao_atual, mapa_secoes, mapa_ausentes, gravadas_por_secao, saida)
             secao_atual = limpa[1:-1].strip().lower()
             secoes_vistas.add(secao_atual)
             saida.append(linha)
             continue
 
-        if (
-            secao_atual is not None
-            and secao_atual in todas_secoes
-            and "=" in limpa
-            and not limpa.startswith((";", "#"))
-        ):
-            chave_atual = limpa.split("=", 1)[0].strip()
-            chave_low = chave_atual.lower()
+        if secao_atual in todas_secoes and "=" in limpa and not limpa.startswith((";", "#")):
+            assert secao_atual is not None
             gravadas = gravadas_por_secao.setdefault(secao_atual, set())
-            alvo_map = {k.lower(): (k, v) for k, v in mapa_secoes.get(secao_atual, {}).items()}
-            if chave_low in alvo_map:
-                ch_orig, novo_val = alvo_map[chave_low]
-                saida.append(f"{ch_orig}={_formatar_valor_ini_qt(novo_val)}")
-                gravadas.add(chave_low)
-                continue
-            aus_map = {k.lower(): k for k in mapa_ausentes.get(secao_atual, {})}
-            if chave_low in aus_map:
-                gravadas.add(chave_low)
+            saida.append(
+                _reescrever_linha_chave_secao(linha, limpa, secao_atual, mapa_secoes, mapa_ausentes, gravadas)
+            )
+            continue
         saida.append(linha)
 
-    if secao_atual is not None and secao_atual in todas_secoes:
-        _emitir_faltantes(secao_atual)
+    if secao_atual in todas_secoes:
+        _emitir_chaves_faltantes(secao_atual, mapa_secoes, mapa_ausentes, gravadas_por_secao, saida)
 
     nomes_originais = {sec.lower(): sec for sec in (*atualizacoes_por_secao, *somente_se_ausente)}
     for sec_low in sorted(todas_secoes - secoes_vistas):
         if saida and saida[-1].strip():
             saida.append("")
         saida.append(f"[{nomes_originais[sec_low]}]")
-        _emitir_faltantes(sec_low)
+        _emitir_chaves_faltantes(sec_low, mapa_secoes, mapa_ausentes, gravadas_por_secao, saida)
 
     return saida
 
@@ -126,7 +138,7 @@ def garantir_configuracao_ini_qbittorrent(
     porta_webui: int,
     usuario: str,
     hash_pbkdf2: str,
-    porta_bt: Optional[int] = None,
+    porta_bt: int | None = None,
 ) -> str:
     """Atualiza o qBittorrent.ini do perfil isolado de forma idempotente e atomica."""
     caminho_ini = obter_caminho_ini_perfil(profile_dir)

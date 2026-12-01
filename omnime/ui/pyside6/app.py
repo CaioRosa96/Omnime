@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import sys
-from typing import Any, Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
+from typing import Any
 
-from PySide6.QtCore import QObject, QTimer, Qt, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QFont
 from PySide6.QtWidgets import (
     QApplication,
@@ -15,14 +16,22 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     AnimeSeasonCardDTO,
+    AtualizacaoControllerPort,
+    CatalogoControllerPort,
+    CicloVidaControllerPort,
+    ConfiguracaoControllerPort,
     ControladorViewPort,
+    DiagnosticoControllerPort,
     EpisodeViewDTO,
+    EpisodiosControllerPort,
+    FerramentasControllerPort,
     LibraryMigrationResultDTO,
     SystemStatusDTO,
     TrackedAnimeDTO,
     UpdateInfoDTO,
+    resolver_subcontrolador_isp,
 )
 from ...presentation.geometria import calcular_geometria_janela_principal
 from ...presentation.onboarding_presenter import formatar_status_rodape_completo
@@ -49,7 +58,7 @@ class _PonteSinaisQt(QObject):
 
     despachar = Signal(object)
 
-    def __init__(self, parent: Optional[QObject] = None) -> None:
+    def __init__(self, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.despachar.connect(self._executar_callback, Qt.ConnectionType.AutoConnection)
 
@@ -61,14 +70,21 @@ class _PonteSinaisQt(QObject):
 class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
     """Janela desktop nativa em PySide6 cumprindo o contrato InterfaceGraficaPort."""
 
-    def __init__(self, tema_inicial: Optional[str] = "escuro") -> None:
+    def __init__(self, tema_inicial: str | None = "escuro") -> None:
         app_qt = QApplication.instance()
         if not isinstance(app_qt, QApplication):
             app_qt = QApplication(sys.argv[:1] or ["Omnime"])
         self._app_qt: QApplication = app_qt
 
         super().__init__()
-        self.controller: Optional[ControladorViewPort] = None
+        self.controller: ControladorViewPort | None = None
+        self._catalogo_ctrl: CatalogoControllerPort | None = None
+        self._episodios_ctrl: EpisodiosControllerPort | None = None
+        self._config_ctrl: ConfiguracaoControllerPort | None = None
+        self._ferramentas_ctrl: FerramentasControllerPort | None = None
+        self._diagnostico_ctrl: DiagnosticoControllerPort | None = None
+        self._ciclo_vida_ctrl: CicloVidaControllerPort | None = None
+        self._atualizacao_ctrl: AtualizacaoControllerPort | None = None
         self.tema_ativo = resolver_chave_tema(tema_inicial or "escuro")
         self._cores_tema: Mapping[str, str | int] = TEMAS[self.tema_ativo]
         self._dev_mode = False
@@ -78,7 +94,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self._watchlist_render_pendente = False
         self._watchlist_dados_cache: list[TrackedAnimeDTO] = []
         self._total_grade_cache = 0
-        self._ultimo_status_sistema: Optional[SystemStatusDTO] = None
+        self._ultimo_status_sistema: SystemStatusDTO | None = None
         self._onboarding_dispensado = False
         self._modais = GerenciadorModaisQt(self)
         self._ponte = _PonteSinaisQt(self)
@@ -224,54 +240,111 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             },
         )
 
+    @property
+    def catalogo_controller(self) -> CatalogoControllerPort | None:
+        return self._catalogo_ctrl
+
+    @property
+    def episodios_controller(self) -> EpisodiosControllerPort | None:
+        return self._episodios_ctrl
+
+    @property
+    def config_controller(self) -> ConfiguracaoControllerPort | None:
+        return self._config_ctrl
+
+    @property
+    def ferramentas_controller(self) -> FerramentasControllerPort | None:
+        return self._ferramentas_ctrl
+
+    @property
+    def diagnostico_controller(self) -> DiagnosticoControllerPort | None:
+        return self._diagnostico_ctrl
+
+    @property
+    def ciclo_vida_controller(self) -> CicloVidaControllerPort | None:
+        return self._ciclo_vida_ctrl
+
+    @property
+    def atualizacao_controller(self) -> AtualizacaoControllerPort | None:
+        return self._atualizacao_ctrl
+
     def set_controller(self, controller: ControladorViewPort) -> None:
         self.controller = controller
-        if controller is not None:
+        self._catalogo_ctrl = resolver_subcontrolador_isp(
+            controller, "catalogo", CatalogoControllerPort
+        )
+        self._episodios_ctrl = resolver_subcontrolador_isp(
+            controller, "episodios", EpisodiosControllerPort
+        )
+        self._config_ctrl = resolver_subcontrolador_isp(
+            controller, "configuracao", ConfiguracaoControllerPort
+        )
+        self._ferramentas_ctrl = resolver_subcontrolador_isp(
+            controller, "ferramentas", FerramentasControllerPort
+        )
+        self._diagnostico_ctrl = resolver_subcontrolador_isp(
+            controller, "diagnostico", DiagnosticoControllerPort
+        )
+        self._ciclo_vida_ctrl = resolver_subcontrolador_isp(
+            controller, "ciclo_vida", CicloVidaControllerPort
+        )
+        self._atualizacao_ctrl = resolver_subcontrolador_isp(
+            controller, "atualizacao", AtualizacaoControllerPort
+        )
+        if self._config_ctrl is not None:
             try:
-                self.painel_watchlist.definir_animes_recolhidos(controller.obter_animes_recolhidos())
+                self.painel_watchlist.definir_animes_recolhidos(
+                    self._config_ctrl.obter_animes_recolhidos()
+                )
             except Exception:
                 pass
             try:
-                self._onboarding_dispensado = bool(controller.get_current_settings().onboarding_dispensado)
+                self._onboarding_dispensado = bool(
+                    self._config_ctrl.get_current_settings().onboarding_dispensado
+                )
             except Exception:
                 pass
 
     def _ao_preparar_todos_servicos(self, ao_progredir: Any, ao_concluir: Any) -> None:
-        if self.controller is not None:
-            self.controller.preparar_todos_servicos(ao_progredir, ao_concluir)
+        if self._config_ctrl is not None:
+            self._config_ctrl.preparar_todos_servicos(ao_progredir, ao_concluir)
 
     def _ao_dispensar_onboarding(self) -> None:
         self._onboarding_dispensado = True
-        if self.controller is not None:
-            self.controller.dispensar_onboarding()
+        if self._config_ctrl is not None:
+            self._config_ctrl.dispensar_onboarding()
 
     def _ao_instalar_mpchc_rapido(
         self, tipo: str, modo: str, ao_progredir: Any, ao_concluir: Any
     ) -> None:
-        if self.controller is not None:
+        if self._ferramentas_ctrl is not None:
             def _ao_fim(res: Any) -> None:
-                if getattr(res, "sucesso", False) and getattr(res, "caminho", "") and self.controller is not None:
-                    self.controller.registrar_caminho_ferramenta(tipo, res.caminho)
+                if (
+                    getattr(res, "sucesso", False)
+                    and getattr(res, "caminho", "")
+                    and self._config_ctrl is not None
+                ):
+                    self._config_ctrl.registrar_caminho_ferramenta(tipo, res.caminho)
                 if callable(ao_concluir):
                     ao_concluir(res)
 
-            self.controller.obter_ferramenta(tipo, modo, ao_progredir, _ao_fim)
+            self._ferramentas_ctrl.obter_ferramenta(tipo, modo, ao_progredir, _ao_fim)
 
     def show_player_missing_prompt(self) -> None:
         """Exibe aviso inline não-bloqueante para instalar o MPC-HC em 1 clique."""
         self.dispatch(self.banner_onboarding.exibir_alerta_player_ausente)
 
     def _ao_aplicar_atualizacao_omnime(self, ao_progredir: Any, ao_concluir: Any) -> None:
-        if self.controller is not None:
-            self.controller.aplicar_atualizacao_omnime(ao_progredir, ao_concluir)
+        if self._atualizacao_ctrl is not None:
+            self._atualizacao_ctrl.aplicar_atualizacao_omnime(ao_progredir, ao_concluir)
 
     def _ao_abrir_url_atualizacao(self, url: str) -> None:
-        if self.controller is not None:
-            self.controller.abrir_url_externa(url)
+        if self._config_ctrl is not None:
+            self._config_ctrl.abrir_url_externa(url)
 
     def _ao_ignorar_atualizacao(self, versao: str) -> None:
-        if self.controller is not None:
-            self.controller.ignorar_versao_atualizacao(versao)
+        if self._atualizacao_ctrl is not None:
+            self._atualizacao_ctrl.ignorar_versao_atualizacao(versao)
 
     def show_update_available(self, info: UpdateInfoDTO) -> None:
         """Exibe faixa discreta notificando nova versao disponivel de forma thread-safe."""
@@ -314,8 +387,8 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             return
         self._encerrando_janela = True
         try:
-            if self.controller is not None:
-                self.controller.on_closing()
+            if self._ciclo_vida_ctrl is not None:
+                self._ciclo_vida_ctrl.on_closing()
             else:
                 self.close()
         finally:
@@ -335,8 +408,8 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self.footer.aplicar_tema(cores)
         self.painel_grade.aplicar_tema(cores)
         self.painel_watchlist.aplicar_tema(cores)
-        if persistir and self.controller is not None:
-            self.controller.salvar_tema(chave)
+        if persistir and self._config_ctrl is not None:
+            self._config_ctrl.salvar_tema(chave)
         return chave
 
     def render_season_schedule(self, cards: list[AnimeSeasonCardDTO]) -> None:
@@ -411,7 +484,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self.dispatch(lambda: self.footer.escrever_log(msg))
 
     def update_progress(
-        self, current: int, total: int, status_msg: Optional[str] = None
+        self, current: int, total: int, status_msg: str | None = None
     ) -> None:
         self.dispatch(lambda: self.footer.set_progresso(current, total, status_msg))
 

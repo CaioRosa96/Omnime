@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import os
-from typing import Callable, Optional
+from collections.abc import Callable
 
-from .contratos_ui import (
+from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas
+from .ports.tool_installer_port import ToolInstallerPort
+from .presentation.contracts import (
     TOOL_MODE_PORTATIL,
     TOOL_MODE_WINGET,
     TOOL_MPCHC,
@@ -12,10 +14,6 @@ from .contratos_ui import (
     TOOL_TRADUTOR,
     ResultadoAcaoFerramenta,
 )
-from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas
-from .infra.instalador_dependencias import InstaladorDependencias
-from .infra.mpchc_registro import garantir_webserver_registro_mpchc
-from .ports.tool_installer_port import ToolInstallerPort
 
 
 class ControladorFerramentas:
@@ -31,13 +29,46 @@ class ControladorFerramentas:
         self,
         executar_tarefa: Callable[[Callable[[], None], str], None],
         detector: DetectorFerramentas,
-        instalador: Optional[ToolInstallerPort] = None,
-        log: Optional[Callable[[str], None]] = None,
+        instalador: ToolInstallerPort | None = None,
+        log: Callable[[str], None] | None = None,
+        dispatch: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
+        if instalador is None:
+            raise ValueError("instalador e obrigatorio para ControladorFerramentas.")
         self._executar_tarefa = executar_tarefa
         self._detector = detector
-        self._instalador: ToolInstallerPort = instalador or InstaladorDependencias(detector)
+        self._instalador: ToolInstallerPort = instalador
         self._log = log or (lambda msg: None)
+        self._dispatch = dispatch or (lambda fn: fn())
+
+    def detectar_ferramenta(
+        self, tipo: str, ao_concluir: Callable[[ResultadoAcaoFerramenta], None] | None = None
+    ) -> None:
+        """Executa auto-deteccao de ferramenta externa despachando o retorno na thread da UI."""
+        def _cb(res: ResultadoAcaoFerramenta) -> None:
+            if callable(ao_concluir):
+                cb = ao_concluir
+                self._dispatch(lambda: cb(res))
+
+        self.detectar(tipo, _cb)
+
+    def obter_ferramenta(
+        self,
+        tipo: str,
+        modo: str,
+        ao_progredir: Callable[[float, str], None],
+        ao_concluir: Callable[[ResultadoAcaoFerramenta], None],
+    ) -> None:
+        """Executa download ou instalacao de ferramenta despachando callbacks na thread da UI."""
+        def _prog(fracao: float, msg: str) -> None:
+            if callable(ao_progredir):
+                self._dispatch(lambda: ao_progredir(fracao, msg))
+
+        def _fim(res: ResultadoAcaoFerramenta) -> None:
+            if callable(ao_concluir):
+                self._dispatch(lambda: ao_concluir(res))
+
+        self.obter(tipo, modo, _prog, _fim)
 
     def detectar(
         self, tipo: str, ao_concluir: Callable[[ResultadoAcaoFerramenta], None]
@@ -56,7 +87,7 @@ class ControladorFerramentas:
 
             if det.encontrado:
                 if tipo == self.TIPO_MPCHC and det.origem == ORIGEM_SISTEMA:
-                    garantir_webserver_registro_mpchc()
+                    self._instalador.configurar_webserver_mpchc_sistema()
                 self._log(f"[INFO] {tipo} detectado ({det.origem}): {det.caminho}")
                 ao_concluir(
                     ResultadoAcaoFerramenta(

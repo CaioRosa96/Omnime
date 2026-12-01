@@ -1,8 +1,6 @@
 """Secao PySide6 e controlador de acoes sidecar para MPC-HC e TradutorLegendas."""
 from __future__ import annotations
 
-from typing import Optional
-
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -15,14 +13,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     TOOL_MODE_PORTATIL,
     TOOL_MODE_WINGET,
     TOOL_MPCHC,
     TOOL_TRADUTOR,
+    AtualizacaoControllerPort,
+    ConfiguracaoControllerPort,
     ControladorViewPort,
+    FerramentasControllerPort,
     SystemStatusDTO,
     ToolActionResultDTO,
+    resolver_subcontrolador_isp,
 )
 from ...versao import InfoVersao
 from .secao_expansivel_qt import SecaoExpansivelQt
@@ -38,15 +40,33 @@ class GestorAcoesSidecarQt:
     def __init__(
         self,
         parent: QWidget,
-        controller: Optional[ControladorViewPort],
+        controller: ControladorViewPort | None,
         entry_mpchc: QLineEdit,
         entry_tradutor: QLineEdit,
         entry_tradutor_python: QLineEdit,
         lbl_status: QLabel,
         progress_bar: QProgressBar,
+        *,
+        ferramentas_controller: FerramentasControllerPort | None = None,
+        config_controller: ConfiguracaoControllerPort | None = None,
+        atualizacao_controller: AtualizacaoControllerPort | None = None,
     ) -> None:
         self._parent = parent
-        self._controller = controller
+        self._ferramentas_ctrl: FerramentasControllerPort | None = (
+            ferramentas_controller
+            if ferramentas_controller is not None
+            else resolver_subcontrolador_isp(controller, "ferramentas", FerramentasControllerPort)
+        )
+        self._config_ctrl: ConfiguracaoControllerPort | None = (
+            config_controller
+            if config_controller is not None
+            else resolver_subcontrolador_isp(controller, "configuracao", ConfiguracaoControllerPort)
+        )
+        self._atualizacao_ctrl: AtualizacaoControllerPort | None = (
+            atualizacao_controller
+            if atualizacao_controller is not None
+            else resolver_subcontrolador_isp(controller, "atualizacao", AtualizacaoControllerPort)
+        )
         self._entry_mpchc = entry_mpchc
         self._entry_tradutor = entry_tradutor
         self._entry_tradutor_python = entry_tradutor_python
@@ -74,19 +94,19 @@ class GestorAcoesSidecarQt:
             self._persistir_caminho(tipo, caminho)
 
     def detectar(self, tipo: str) -> None:
-        if self._controller is None:
+        if self._ferramentas_ctrl is None:
             return
         self._definir_ocupado(True)
         self._lbl_status.setText("Detectando ferramenta externa no sistema...")
-        self._controller.detectar_ferramenta(tipo, lambda res: self._ao_concluir(tipo, res))
+        self._ferramentas_ctrl.detectar_ferramenta(tipo, lambda res: self._ao_concluir(tipo, res))
 
     def obter(self, tipo: str, modo: str) -> None:
-        if self._controller is None:
+        if self._ferramentas_ctrl is None:
             return
         self._definir_ocupado(True)
         self._progress.setVisible(True)
         self._progress.setValue(0)
-        self._controller.obter_ferramenta(
+        self._ferramentas_ctrl.obter_ferramenta(
             tipo,
             modo,
             self._ao_progredir,
@@ -94,11 +114,11 @@ class GestorAcoesSidecarQt:
         )
 
     def abrir_site(self, url: str) -> None:
-        if self._controller is not None:
-            self._controller.abrir_url_externa(url)
+        if self._config_ctrl is not None:
+            self._config_ctrl.abrir_url_externa(url)
 
     def atualizar_tradutor(self) -> None:
-        if self._controller is None:
+        if self._atualizacao_ctrl is None:
             return
         self._definir_ocupado(True)
         self._progress.setVisible(True)
@@ -108,7 +128,7 @@ class GestorAcoesSidecarQt:
         def _fim(res: ToolActionResultDTO) -> None:
             self._ao_concluir(TOOL_TRADUTOR, res)
 
-        self._controller.atualizar_tradutor_bin(self._ao_progredir, _fim)
+        self._atualizacao_ctrl.atualizar_tradutor_bin(self._ao_progredir, _fim)
 
     def _ao_progredir(self, fracao: float, msg: str) -> None:
         if not (
@@ -135,7 +155,7 @@ class GestorAcoesSidecarQt:
             self._persistir_caminho(tipo, res.caminho, python_path=res.python_path)
 
     def _persistir_caminho(
-        self, tipo: str, caminho: str, python_path: Optional[str] = None
+        self, tipo: str, caminho: str, python_path: str | None = None
     ) -> None:
         """Atualiza o entry correspondente e persiste apenas o caminho da ferramenta."""
         if tipo == TOOL_MPCHC:
@@ -144,20 +164,57 @@ class GestorAcoesSidecarQt:
             self._entry_tradutor.setText(caminho)
             if python_path is not None:
                 self._entry_tradutor_python.setText(python_path)
-        if self._controller is not None:
-            self._controller.registrar_caminho_ferramenta(
+        if self._config_ctrl is not None:
+            self._config_ctrl.registrar_caminho_ferramenta(
                 tipo, caminho, python_path=python_path
             )
+
+
+def _anexar_bloco_python_tradutor(
+    secao_avancada: SecaoExpansivelQt,
+    entry_tradutor: QLineEdit,
+    entry_tradutor_python: QLineEdit,
+) -> None:
+    """Adiciona campo opcional do interpretador Python quando o tradutor aponta para script .py."""
+    bloco_py = QWidget(secao_avancada.conteudo)
+    box_py = QVBoxLayout(bloco_py)
+    box_py.setContentsMargins(0, 0, 0, 0)
+    box_py.setSpacing(4)
+    lbl_py = QLabel("Interpretador Python do Tradutor (opcional):", bloco_py)
+    lbl_py.setProperty("role", "secundario")
+    box_py.addWidget(lbl_py)
+    box_py.addWidget(entry_tradutor_python)
+    secao_avancada.layout_conteudo.addWidget(bloco_py)
+
+    ultimo_tradutor = entry_tradutor.text().strip()
+
+    def _alternar_bloco_python(_texto: str = "") -> None:
+        nonlocal ultimo_tradutor
+        atual = entry_tradutor.text().strip()
+        if atual != ultimo_tradutor:
+            ultimo_tradutor = atual
+            entry_tradutor_python.setText("")
+        eh_script_py = atual.lower().endswith(".py")
+        bloco_py.setVisible(eh_script_py)
+        lbl_py.setVisible(eh_script_py)
+        entry_tradutor_python.setVisible(eh_script_py)
+
+    entry_tradutor.textChanged.connect(_alternar_bloco_python)
+    _alternar_bloco_python()
 
 
 def construir_secao_sidecar_qt(
     parent: QWidget,
     layout_destino: QVBoxLayout,
-    controller: Optional[ControladorViewPort],
+    controller: ControladorViewPort | None,
     entry_mpchc: QLineEdit,
     entry_tradutor: QLineEdit,
     entry_tradutor_python: QLineEdit,
-    status_sistema: Optional[SystemStatusDTO] = None,
+    status_sistema: SystemStatusDTO | None = None,
+    *,
+    ferramentas_controller: FerramentasControllerPort | None = None,
+    config_controller: ConfiguracaoControllerPort | None = None,
+    atualizacao_controller: AtualizacaoControllerPort | None = None,
 ) -> GestorAcoesSidecarQt:
     """Monta os blocos MPC-HC e Tradutor de Legendas na aba Integracoes."""
     card_status = QFrame(parent)
@@ -179,11 +236,20 @@ def construir_secao_sidecar_qt(
     progress.setVisible(False)
 
     gestor = GestorAcoesSidecarQt(
-        parent, controller, entry_mpchc, entry_tradutor, entry_tradutor_python, lbl_status, progress
+        parent,
+        controller,
+        entry_mpchc,
+        entry_tradutor,
+        entry_tradutor_python,
+        lbl_status,
+        progress,
+        ferramentas_controller=ferramentas_controller,
+        config_controller=config_controller,
+        atualizacao_controller=atualizacao_controller,
     )
     botoes: list[QPushButton] = []
 
-    disponibilidades: dict[str, Optional[bool]] = {
+    disponibilidades: dict[str, bool | None] = {
         TOOL_MPCHC: status_sistema.mpchc_disponivel if status_sistema is not None else None,
         TOOL_TRADUTOR: status_sistema.tradutor_disponivel if status_sistema is not None else None,
     }
@@ -264,30 +330,7 @@ def construir_secao_sidecar_qt(
         av_box.addLayout(linha_path)
 
         if tipo == TOOL_TRADUTOR:
-            bloco_py = QWidget(secao_avancada.conteudo)
-            box_py = QVBoxLayout(bloco_py)
-            box_py.setContentsMargins(0, 0, 0, 0)
-            box_py.setSpacing(4)
-            lbl_py = QLabel("Interpretador Python do Tradutor (opcional):", bloco_py)
-            lbl_py.setProperty("role", "secundario")
-            box_py.addWidget(lbl_py)
-            box_py.addWidget(entry_tradutor_python)
-            av_box.addWidget(bloco_py)
-
-            ultimo_tradutor = [entry_tradutor.text().strip()]
-
-            def _alternar_bloco_python(_texto: str = "") -> None:
-                atual = entry_tradutor.text().strip()
-                if atual != ultimo_tradutor[0]:
-                    ultimo_tradutor[0] = atual
-                    entry_tradutor_python.setText("")
-                eh_script_py = atual.lower().endswith(".py")
-                bloco_py.setVisible(eh_script_py)
-                lbl_py.setVisible(eh_script_py)
-                entry_tradutor_python.setVisible(eh_script_py)
-
-            entry_tradutor.textChanged.connect(_alternar_bloco_python)
-            _alternar_bloco_python()
+            _anexar_bloco_python_tradutor(secao_avancada, entry_tradutor, entry_tradutor_python)
 
         acoes = QHBoxLayout()
         btn_det = QPushButton("Auto-Detectar", secao_avancada.conteudo)

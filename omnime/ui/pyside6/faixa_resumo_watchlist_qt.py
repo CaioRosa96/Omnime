@@ -1,7 +1,7 @@
 """Faixas de resumo recolhido, limpeza de assistidos e confirmacao inline de remocao."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -131,11 +131,11 @@ class FaixaResumoWatchlistQt(QWidget):
     def atualizar_resumo(
         self,
         texto_resumo: str,
-        botao_continuar_texto: Optional[str],
+        botao_continuar_texto: str | None,
         tem_continuar: bool,
         recolhido: bool,
         assistidos_com_video: int,
-        botao_limpar_texto: Optional[str],
+        botao_limpar_texto: str | None,
         progresso_ratio: float = 0.0,
     ) -> None:
         """Sincroniza metricas recolhidas e botoes de acao rapida e limpeza."""

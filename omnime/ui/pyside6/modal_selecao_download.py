@@ -1,7 +1,7 @@
 """Modal PySide6 para escolha do modo de download e perfil inicial ao acompanhar anime."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QButtonGroup,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...contratos_ui import SearchProfileDTO
+from ...presentation.contracts import SearchProfileDTO
 from ...presentation.profile_options import (
     CODECS_SELECAO_DOWNLOAD,
     RESOLUCOES_SELECAO_DOWNLOAD,
@@ -35,9 +35,9 @@ class ModalSelecaoDownloadQt(QDialog):
         self,
         parent=None,
         anime_title: str = "",
-        total_episodes: Optional[int] = None,
-        perfil_inicial: Optional[SearchProfileDTO] = None,
-        on_confirm: Optional[Callable[[SearchProfileDTO], None]] = None,
+        total_episodes: int | None = None,
+        perfil_inicial: SearchProfileDTO | None = None,
+        on_confirm: Callable[[SearchProfileDTO], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Configurar Acompanhamento")

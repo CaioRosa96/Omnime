@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from typing import Optional, Sequence
+from collections.abc import Sequence
 
 from omnime.bootstrap import criar_config_store, criar_controlador, criar_orquestrador
 from omnime.logger import setup_logger
@@ -57,7 +57,7 @@ def _executar_verificacao_sistema() -> int:
         orquestrador.encerrar()
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Inicializa logs, seleciona modo de execucao e inicia a interface MVC."""
     logger = setup_logger()
     args = _criar_parser().parse_args(list(argv) if argv is not None else None)

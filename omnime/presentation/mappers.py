@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Mapping, Optional, Sequence
+from collections.abc import Mapping, Sequence
+from typing import Any
 
 from ..domain.enums import EpisodeStatus, RecapPolicy
 from ..domain.formatadores import DIAS_SEMANA_ABREV, parse_iso_utc
@@ -146,7 +147,7 @@ def converter_release_dto_para_dominio(
     )
 
 
-def formatar_horario_exibicao_local(iso_utc: Optional[str]) -> str:
+def formatar_horario_exibicao_local(iso_utc: str | None) -> str:
     """Formata um timestamp ISO-8601 UTC para o fuso local no formato 'Seg 05/11 11:30'."""
     dt = parse_iso_utc(iso_utc)
     if dt is None:
@@ -160,8 +161,8 @@ def converter_episodio_para_dto(
     download_progress: float = 0.0,
     em_batch: bool = False,
     file_size_bytes: int = 0,
-    anime_disk_usage_bytes: Optional[int] = None,
-    anime_watched_disk_usage_bytes: Optional[int] = None,
+    anime_disk_usage_bytes: int | None = None,
+    anime_watched_disk_usage_bytes: int | None = None,
 ) -> EpisodeViewDTO:
     """Converte um TrackedEpisode de dominio no DTO exibido pelo card de episodio."""
     progresso = 1.0 if ep.status in _STATUS_CONCLUIDO_DL else max(0.0, min(1.0, float(download_progress)))
@@ -208,7 +209,7 @@ def converter_episodio_para_dto(
 
 def converter_item_temporada_para_dto(
     item: SeasonCatalogEntry | Mapping[str, Any],
-    synopsis_pt: Optional[str] = None,
+    synopsis_pt: str | None = None,
 ) -> AnimeSeasonCardDTO:
     """Converte uma entrada de catalogo da temporada no DTO da Grade Semanal."""
     entry = item if isinstance(item, SeasonCatalogEntry) else SeasonCatalogEntry.from_dict(item)
@@ -268,11 +269,11 @@ def mapear_obra_para_dto(
 
 def montar_watchlist_dtos(
     obras: Sequence[TrackedMedia | Mapping[str, Any]],
-    episodios_por_obra: Optional[Mapping[int, Sequence[TrackedEpisode]]] = None,
-    progresso_por_episodio: Optional[Mapping[str, float]] = None,
-    bytes_por_obra: Optional[Mapping[int, int]] = None,
-    bytes_assistidos_por_obra: Optional[Mapping[int, int]] = None,
-    bytes_por_episodio: Optional[Mapping[str, int]] = None,
+    episodios_por_obra: Mapping[int, Sequence[TrackedEpisode]] | None = None,
+    progresso_por_episodio: Mapping[str, float] | None = None,
+    bytes_por_obra: Mapping[int, int] | None = None,
+    bytes_assistidos_por_obra: Mapping[int, int] | None = None,
+    bytes_por_episodio: Mapping[str, int] | None = None,
 ) -> list[TrackedAnimeDTO]:
     """Mapeia obras acompanhadas e seus episodios para DTOs (funcao pura em memoria)."""
     resultado: list[TrackedAnimeDTO] = []

@@ -4,7 +4,8 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 import requests
 
@@ -53,7 +54,7 @@ def ler_manifesto_tradutor(pasta_tradutor: str) -> dict[str, str]:
     if not os.path.isfile(caminho):
         return {}
     try:
-        with open(caminho, "r", encoding="utf-8") as arq:
+        with open(caminho, encoding="utf-8") as arq:
             dados = json.load(arq)
     except (OSError, ValueError):
         return {}
@@ -126,7 +127,7 @@ class VerificadorAtualizacaoGithub:
 
     def __init__(
         self,
-        baixador: Optional[BaixadorReleasesGithub] = None,
+        baixador: BaixadorReleasesGithub | None = None,
         url_api_omnime: str = InfoVersao.URL_API_RELEASES,
         url_releases_omnime: str = InfoVersao.URL_RELEASES,
         url_api_tradutor: str = InfoVersao.URL_API_TRADUTOR_RELEASES,

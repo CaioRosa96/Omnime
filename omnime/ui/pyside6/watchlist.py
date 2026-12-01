@@ -1,7 +1,7 @@
 """Painel PySide6 da Watchlist com filtro, ordenacao, recolhimento e 3 abas."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     BatchReconciliationResultDTO,
     EpisodeViewDTO,
     ReleaseCandidateDTO,
@@ -46,29 +46,23 @@ class PainelWatchlistQt(QWidget):
     def __init__(
         self,
         parent=None,
-        on_edit_profile: Optional[Callable[[TrackedAnimeDTO], None]] = None,
-        on_remove_anime: Optional[Callable[[TrackedAnimeDTO], None]] = None,
-        on_play: Optional[Callable[[str, bool], None]] = None,
-        on_toggle_watched: Optional[Callable[[str, bool], None]] = None,
-        on_open_conclusion_modal: Optional[Callable[[EpisodeViewDTO], None]] = None,
-        on_force_translate: Optional[Callable[[str], None]] = None,
-        on_trigger_search: Optional[Callable[[str, bool], None]] = None,
-        on_reset_error: Optional[Callable[[str], None]] = None,
-        on_open_folder: Optional[Callable[[str], None]] = None,
-        on_search_pt: Optional[
-            Callable[[str, Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]], None]
-        ] = None,
-        on_confirm_pt: Optional[Callable[[str, ReleaseCandidateDTO], None]] = None,
-        on_cancel_pt: Optional[Callable[[str], None]] = None,
-        on_reconcile_batch: Optional[
-            Callable[[int, Callable[[BatchReconciliationResultDTO], None]], None]
-        ] = None,
-        on_change_collapsed_ids: Optional[Callable[[set[int]], None]] = None,
-        on_open_anime_folder: Optional[Callable[[int], None]] = None,
-        on_clean_watched: Optional[
-            Callable[[int, Callable[[WatchedCleanupResultDTO], None]], None]
-        ] = None,
-        on_open_grade: Optional[Callable[[], None]] = None,
+        on_edit_profile: Callable[[TrackedAnimeDTO], None] | None = None,
+        on_remove_anime: Callable[[TrackedAnimeDTO], None] | None = None,
+        on_play: Callable[[str, bool], None] | None = None,
+        on_toggle_watched: Callable[[str, bool], None] | None = None,
+        on_open_conclusion_modal: Callable[[EpisodeViewDTO], None] | None = None,
+        on_force_translate: Callable[[str], None] | None = None,
+        on_trigger_search: Callable[[str, bool], None] | None = None,
+        on_reset_error: Callable[[str], None] | None = None,
+        on_open_folder: Callable[[str], None] | None = None,
+        on_search_pt: Callable[[str, Callable[[ReleaseCandidateDTO | None, str | None], None]], None] | None = None,
+        on_confirm_pt: Callable[[str, ReleaseCandidateDTO], None] | None = None,
+        on_cancel_pt: Callable[[str], None] | None = None,
+        on_reconcile_batch: Callable[[int, Callable[[BatchReconciliationResultDTO], None]], None] | None = None,
+        on_change_collapsed_ids: Callable[[set[int]], None] | None = None,
+        on_open_anime_folder: Callable[[int], None] | None = None,
+        on_clean_watched: Callable[[int, Callable[[WatchedCleanupResultDTO], None]], None] | None = None,
+        on_open_grade: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self._on_edit_profile = on_edit_profile
@@ -98,7 +92,7 @@ class PainelWatchlistQt(QWidget):
         self._recolhidos_anilist_ids: set[int] = set()
         self._paleta_atual: Mapping[str, str | int] = TEMAS["escuro"]
         self._containers: dict[str, ContainerModoWatchlistQt] = {}
-        self._chave_por_modo: dict[str, Optional[tuple[object, ...]]] = {m: None for m in _MODOS_WATCHLIST}
+        self._chave_por_modo: dict[str, tuple[object, ...] | None] = {m: None for m in _MODOS_WATCHLIST}
 
         self._timer_filtro = QTimer(self)
         self._timer_filtro.setSingleShot(True)

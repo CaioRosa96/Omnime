@@ -35,6 +35,7 @@ from .protocols import (
     EpisodiosControllerPort,
     FerramentasControllerPort,
     InterfaceGraficaPort,
+    resolver_subcontrolador_isp,
 )
 
 __all__ = [
@@ -69,4 +70,5 @@ __all__ = [
     "TrackedAnimeDTO",
     "UpdateInfoDTO",
     "WatchedCleanupResultDTO",
+    "resolver_subcontrolador_isp",
 ]

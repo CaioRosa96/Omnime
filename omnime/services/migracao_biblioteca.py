@@ -1,10 +1,9 @@
 """Servico de verificacao de espaco em disco e migracao da pasta da Biblioteca."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
 import shutil
-from typing import Optional
+from dataclasses import replace
 
 from ..domain.formatadores import formatar_tamanho_bytes
 from ..domain.models import ResultadoMigracaoBiblioteca, TrackedEpisode
@@ -32,7 +31,7 @@ def obter_espaco_livre_destino(caminho_destino: str) -> int:
     return int(shutil.disk_usage(atual).free)
 
 
-def _remover_pastas_vazias(raiz: str, ignorar: Optional[str] = None) -> None:
+def _remover_pastas_vazias(raiz: str, ignorar: str | None = None) -> None:
     if not os.path.isdir(raiz):
         return
     for atual, _, _ in os.walk(raiz, topdown=False):
@@ -45,7 +44,7 @@ def _remover_pastas_vazias(raiz: str, ignorar: Optional[str] = None) -> None:
             pass
 
 
-def _obter_dispositivo_ancestral(caminho: str) -> Optional[int]:
+def _obter_dispositivo_ancestral(caminho: str) -> int | None:
     atual = os.path.abspath(caminho)
     while atual and not os.path.exists(atual):
         pai = os.path.dirname(atual)
@@ -114,18 +113,18 @@ class MigradorBibliotecaService:
     def __init__(
         self,
         repo: RepositoryPort,
-        downloader: Optional[DownloaderPort] = None,
-        temp_downloads_dir: Optional[str] = None,
+        downloader: DownloaderPort | None = None,
+        temp_downloads_dir: str | None = None,
     ) -> None:
         self._repo = repo
         self._downloader = downloader
         self._temp_downloads_dir = temp_downloads_dir
 
-    def definir_downloader(self, downloader: Optional[DownloaderPort]) -> None:
+    def definir_downloader(self, downloader: DownloaderPort | None) -> None:
         """Atualiza a referencia do adaptador de downloads apos alteracao de configuracoes."""
         self._downloader = downloader
 
-    def definir_temp_downloads_dir(self, novo_dir: Optional[str]) -> None:
+    def definir_temp_downloads_dir(self, novo_dir: str | None) -> None:
         """Atualiza o diretorio customizado de downloads temporarios."""
         self._temp_downloads_dir = novo_dir
 
@@ -141,8 +140,8 @@ class MigradorBibliotecaService:
         novo_abs: str,
         episodios: list[TrackedEpisode],
         titulos_por_id: dict[int, str],
-        antigo_temp_opt: Optional[str] = None,
-        novo_temp_opt: Optional[str] = None,
+        antigo_temp_opt: str | None = None,
+        novo_temp_opt: str | None = None,
     ) -> list[tuple[str, str, int]]:
         plano: list[tuple[str, str, int]] = []
         vistos: set[str] = set()
@@ -152,8 +151,6 @@ class MigradorBibliotecaService:
             for c in (ep.processed_file_path, ep.raw_file_path)
             if c
         }
-        mesmo_dir = os.path.normcase(antigo_abs) == os.path.normcase(novo_abs)
-        novo_dentro_antigo = _esta_dentro_de(novo_abs, antigo_abs) and not mesmo_dir
         temp_antigo = os.path.abspath(
             obter_pasta_temp_downloads(antigo_abs, temp_downloads_dir=antigo_temp_opt)
         )
@@ -162,55 +159,98 @@ class MigradorBibliotecaService:
         )
         legada_antiga = os.path.abspath(obter_pasta_temp_downloads_legada(antigo_abs))
 
-        if os.path.isdir(antigo_abs) and not mesmo_dir:
-            for raiz, _, arquivos in os.walk(antigo_abs):
-                if novo_dentro_antigo and _esta_dentro_de(raiz, novo_abs):
+        self._coletar_movimentacoes_biblioteca(
+            antigo_abs, novo_abs, temp_novo, legada_antiga, eps_por_arq, titulos_por_id, vistos, plano
+        )
+        self._coletar_movimentacoes_temp(temp_antigo, temp_novo, vistos, plano)
+        self._coletar_movimentacoes_processados_externos(episodios, novo_abs, titulos_por_id, vistos, plano)
+        return plano
+
+    @staticmethod
+    def _coletar_movimentacoes_biblioteca(
+        antigo_abs: str,
+        novo_abs: str,
+        temp_novo: str,
+        legada_antiga: str,
+        eps_por_arq: dict[str, TrackedEpisode],
+        titulos_por_id: dict[int, str],
+        vistos: set[str],
+        plano: list[tuple[str, str, int]],
+    ) -> None:
+        mesmo_dir = os.path.normcase(antigo_abs) == os.path.normcase(novo_abs)
+        if mesmo_dir or not os.path.isdir(antigo_abs):
+            return
+        novo_dentro_antigo = _esta_dentro_de(novo_abs, antigo_abs)
+        for raiz, _, arquivos in os.walk(antigo_abs):
+            if (novo_dentro_antigo and _esta_dentro_de(raiz, novo_abs)) or _esta_dentro_de(raiz, temp_novo):
+                continue
+            rel_dir = os.path.relpath(raiz, antigo_abs)
+            dentro_legada = _esta_dentro_de(raiz, legada_antiga) and (
+                os.path.normcase(legada_antiga) != os.path.normcase(temp_novo)
+            )
+            for nome in arquivos:
+                origem = os.path.abspath(os.path.join(raiz, nome))
+                chave = os.path.normcase(origem)
+                if chave in vistos:
                     continue
-                if _esta_dentro_de(raiz, temp_novo):
-                    continue
-                rel_dir = os.path.relpath(raiz, antigo_abs)
-                dentro_legada = _esta_dentro_de(raiz, legada_antiga) and (
-                    os.path.normcase(legada_antiga) != os.path.normcase(temp_novo)
+                destino = MigradorBibliotecaService._resolver_destino_arquivo_biblioteca(
+                    raiz, nome, rel_dir, dentro_legada, legada_antiga, temp_novo, novo_abs, chave, eps_por_arq, titulos_por_id
                 )
-                for nome in arquivos:
-                    origem = os.path.abspath(os.path.join(raiz, nome))
-                    chave = os.path.normcase(origem)
-                    if chave in vistos:
-                        continue
-                    if dentro_legada:
-                        rel_temp = os.path.relpath(raiz, legada_antiga)
-                        destino = (
-                            os.path.join(temp_novo, nome)
-                            if rel_temp == "."
-                            else os.path.join(temp_novo, rel_temp, nome)
-                        )
-                    elif rel_dir == ".":
-                        ep_ref = eps_por_arq.get(chave)
-                        pasta = titulos_por_id.get(ep_ref.anilist_id) if ep_ref else None
-                        destino = os.path.join(novo_abs, pasta, nome) if pasta else os.path.join(novo_abs, nome)
-                    else:
-                        destino = os.path.join(novo_abs, rel_dir, nome)
-                    vistos.add(chave)
-                    plano.append((origem, os.path.abspath(destino), os.path.getsize(origem)))
+                vistos.add(chave)
+                plano.append((origem, os.path.abspath(destino), os.path.getsize(origem)))
 
-        if os.path.isdir(temp_antigo) and os.path.normcase(temp_antigo) != os.path.normcase(temp_novo):
-            for raiz, _, arquivos in os.walk(temp_antigo):
-                if _esta_dentro_de(raiz, temp_novo):
+    @staticmethod
+    def _resolver_destino_arquivo_biblioteca(
+        raiz: str,
+        nome: str,
+        rel_dir: str,
+        dentro_legada: bool,
+        legada_antiga: str,
+        temp_novo: str,
+        novo_abs: str,
+        chave: str,
+        eps_por_arq: dict[str, TrackedEpisode],
+        titulos_por_id: dict[int, str],
+    ) -> str:
+        if dentro_legada:
+            rel_temp = os.path.relpath(raiz, legada_antiga)
+            return os.path.join(temp_novo, nome) if rel_temp == "." else os.path.join(temp_novo, rel_temp, nome)
+        if rel_dir == ".":
+            ep_ref = eps_por_arq.get(chave)
+            pasta = titulos_por_id.get(ep_ref.anilist_id) if ep_ref else None
+            return os.path.join(novo_abs, pasta, nome) if pasta else os.path.join(novo_abs, nome)
+        return os.path.join(novo_abs, rel_dir, nome)
+
+    @staticmethod
+    def _coletar_movimentacoes_temp(
+        temp_antigo: str,
+        temp_novo: str,
+        vistos: set[str],
+        plano: list[tuple[str, str, int]],
+    ) -> None:
+        if not os.path.isdir(temp_antigo) or os.path.normcase(temp_antigo) == os.path.normcase(temp_novo):
+            return
+        for raiz, _, arquivos in os.walk(temp_antigo):
+            if _esta_dentro_de(raiz, temp_novo):
+                continue
+            rel_temp = os.path.relpath(raiz, temp_antigo)
+            for nome in arquivos:
+                origem = os.path.abspath(os.path.join(raiz, nome))
+                chave = os.path.normcase(origem)
+                if chave in vistos:
                     continue
-                rel_temp = os.path.relpath(raiz, temp_antigo)
-                for nome in arquivos:
-                    origem = os.path.abspath(os.path.join(raiz, nome))
-                    chave = os.path.normcase(origem)
-                    if chave in vistos:
-                        continue
-                    destino = (
-                        os.path.join(temp_novo, nome)
-                        if rel_temp == "."
-                        else os.path.join(temp_novo, rel_temp, nome)
-                    )
-                    vistos.add(chave)
-                    plano.append((origem, os.path.abspath(destino), os.path.getsize(origem)))
+                destino = os.path.join(temp_novo, nome) if rel_temp == "." else os.path.join(temp_novo, rel_temp, nome)
+                vistos.add(chave)
+                plano.append((origem, os.path.abspath(destino), os.path.getsize(origem)))
 
+    @staticmethod
+    def _coletar_movimentacoes_processados_externos(
+        episodios: list[TrackedEpisode],
+        novo_abs: str,
+        titulos_por_id: dict[int, str],
+        vistos: set[str],
+        plano: list[tuple[str, str, int]],
+    ) -> None:
         for ep in episodios:
             proc = ep.processed_file_path
             if not proc or not os.path.isfile(proc):
@@ -223,15 +263,16 @@ class MigradorBibliotecaService:
                 continue
             pasta = titulos_por_id.get(ep.anilist_id) or sanitizar_nome_pasta(f"Anime {ep.anilist_id}")
             vistos.add(chave)
-            plano.append((proc_abs, os.path.abspath(os.path.join(novo_abs, pasta, os.path.basename(proc_abs))), os.path.getsize(proc_abs)))
-        return plano
+            plano.append(
+                (proc_abs, os.path.abspath(os.path.join(novo_abs, pasta, os.path.basename(proc_abs))), os.path.getsize(proc_abs))
+            )
 
     def possui_arquivos_para_migrar(
         self,
         antigo_dir: str,
         novo_dir: str,
-        antigo_temp_dir: Optional[str] = None,
-        novo_temp_dir: Optional[str] = None,
+        antigo_temp_dir: str | None = None,
+        novo_temp_dir: str | None = None,
     ) -> bool:
         """Indica se existem arquivos na pasta antiga ou processados fora do novo destino."""
         temp_ant = self._temp_downloads_dir if antigo_temp_dir is None else antigo_temp_dir
@@ -251,8 +292,8 @@ class MigradorBibliotecaService:
         self,
         antigo_dir: str,
         novo_dir: str,
-        antigo_temp_dir: Optional[str] = None,
-        novo_temp_dir: Optional[str] = None,
+        antigo_temp_dir: str | None = None,
+        novo_temp_dir: str | None = None,
     ) -> ResultadoMigracaoBiblioteca:
         """Verifica espaco livre no destino, move arquivos preservando pastas por anime e atualiza banco."""
         antigo_abs, novo_abs = os.path.abspath(antigo_dir), os.path.abspath(novo_dir)
@@ -307,7 +348,7 @@ class MigradorBibliotecaService:
         )
 
     def migrar_temp_downloads_legado(
-        self, library_dir: str, temp_downloads_dir: Optional[str] = None
+        self, library_dir: str, temp_downloads_dir: str | None = None
     ) -> ResultadoMigracaoBiblioteca:
         """Move _temp_downloads legado de dentro da Biblioteca para a pasta irma ou customizada."""
         lib_abs = os.path.abspath(library_dir)
@@ -395,8 +436,8 @@ class MigradorBibliotecaService:
         antigo_abs: str,
         novo_abs: str,
         titulos_por_id: dict[int, str],
-        temp_ant_opt: Optional[str] = None,
-        temp_nov_opt: Optional[str] = None,
+        temp_ant_opt: str | None = None,
+        temp_nov_opt: str | None = None,
     ) -> set[str]:
         delegados: set[str] = set()
         dl = self._downloader

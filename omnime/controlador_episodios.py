@@ -1,19 +1,19 @@
 """Subcontrolador de acoes sobre episodios: reproducao no MPC-HC, busca, traducao e conclusao."""
 from __future__ import annotations
 
-from dataclasses import replace
 import threading
-from typing import Callable, Optional
+from collections.abc import Callable
+from dataclasses import replace
 
-from .contratos_ui import AppConfigDTO, EpisodeViewDTO, InterfaceGraficaPort, ReleaseCandidateDTO
 from .domain.models import ReleaseCandidate, TrackedEpisode
-from .mapeadores_ui import (
+from .orquestrador import OrquestradorOmnime
+from .ports.config_store_port import ConfigStorePort
+from .presentation.contracts import AppConfigDTO, EpisodeViewDTO, InterfaceGraficaPort, ReleaseCandidateDTO
+from .presentation.mappers import (
     converter_episodio_para_dto,
     converter_release_dominio_para_dto,
     converter_release_dto_para_dominio,
 )
-from .orquestrador import OrquestradorOmnime
-from .ports.config_store_port import ConfigStorePort
 
 
 class ControladorEpisodios:
@@ -28,8 +28,10 @@ class ControladorEpisodios:
         get_settings: Callable[[], AppConfigDTO],
         caminho_env: str,
         assincrono: bool = True,
-        esta_encerrando: Optional[Callable[[], bool]] = None,
-        config_store: Optional[ConfigStorePort] = None,
+        esta_encerrando: Callable[[], bool] | None = None,
+        config_store: ConfigStorePort | None = None,
+        open_episode_folder_cb: Callable[[str], None] | None = None,
+        dispatch_ui: Callable[[Callable[[], None]], None] | None = None,
     ) -> None:
         self._orquestrador = orquestrador
         self._view = view
@@ -40,7 +42,14 @@ class ControladorEpisodios:
         self._assincrono = assincrono
         self._esta_encerrando = esta_encerrando or (lambda: False)
         self._config_store: ConfigStorePort = config_store or orquestrador.config_store
+        self._open_episode_folder_cb = open_episode_folder_cb
+        self._dispatch_ui = dispatch_ui or self._view.dispatch
         self._parar_monitor_evento = threading.Event()
+
+    def open_episode_folder(self, episode_id: str) -> None:
+        """Abre a pasta do episodio na Biblioteca delegando ao handler configurado."""
+        if callable(self._open_episode_folder_cb):
+            self._open_episode_folder_cb(episode_id)
 
     def encerrar(self) -> None:
         """Sinaliza imediatamente o encerramento do monitoramento do player em background."""
@@ -104,7 +113,7 @@ class ControladorEpisodios:
                 and not self._parar_monitor_evento.is_set()
                 and self._orquestrador.esta_reproduzindo_episodio(episode_id)
             ):
-                if self._parar_monitor_evento.wait(2.0):
+                if self._parar_monitor_evento.wait(2.0) or self._esta_encerrando():
                     break
                 ep_atual = self._orquestrador.monitorar_sessao_player_ativa()
                 if ep_atual is not None:
@@ -165,7 +174,7 @@ class ControladorEpisodios:
     def buscar_versao_pt(
         self,
         episode_id: str,
-        ao_concluir: Optional[Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]] = None,
+        ao_concluir: Callable[[ReleaseCandidateDTO | None, str | None], None] | None = None,
     ) -> None:
         """Dispara busca de versao com legendas em portugues para substituir versao TDL."""
         def _tarefa() -> None:
@@ -174,13 +183,14 @@ class ControladorEpisodios:
             ep = self._orquestrador.obter_episodio(episode_id)
             if ep is not None:
                 self._view.update_episode_card(self._para_dto(ep))
-            if ao_concluir:
+            if callable(ao_concluir):
                 candidato_dto = (
                     converter_release_dominio_para_dto(candidato)
                     if candidato is not None
                     else None
                 )
-                ao_concluir(candidato_dto, erro)
+                cb = ao_concluir
+                self._dispatch_ui(lambda: cb(candidato_dto, erro))
 
         self._executar_tarefa(_tarefa, f"buscar versao PT {episode_id}")
 

@@ -1,7 +1,8 @@
 """Formatador puro (Zero-GUI) para relatorios de diagnostico tecnico do sistema."""
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional, Union
+from collections.abc import Mapping
+from typing import Any, Union
 
 from ..domain.formatadores import formatar_tamanho_bytes
 from .contracts import DiagnosticoSistemaDTO
@@ -37,7 +38,7 @@ def _para_mapa_diagnostico(dados: Union[DiagnosticoSistemaDTO, Mapping[str, Any]
 
 def formatar_relatorio_diagnostico(
     dados: Union[DiagnosticoSistemaDTO, Mapping[str, Any]],
-    stats_cache: Optional[Mapping[str, int]] = None,
+    stats_cache: Mapping[str, int] | None = None,
 ) -> str:
     """Converte o diagnostico de sistema em relatorio textual legivel e livre de segredos."""
     mapa = _para_mapa_diagnostico(dados)

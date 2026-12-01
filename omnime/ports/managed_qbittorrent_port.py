@@ -1,8 +1,9 @@
 """Porta abstrata para provisionamento e ciclo de vida do qBittorrent isolado."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 
 @dataclass(frozen=True, slots=True)

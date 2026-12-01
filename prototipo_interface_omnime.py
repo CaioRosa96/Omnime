@@ -1,13 +1,13 @@
 """Prototipo desktop standalone do Omnime usando MockControladorApp."""
 from __future__ import annotations
 
-from dataclasses import replace
 import threading
 import time
-from typing import Any, Callable, Optional, Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import replace
 
 from omnime import __version__
-from omnime.contratos_ui import (
+from omnime.presentation.contracts import (
     TOOL_MPCHC,
     TOOL_QBITTORRENT,
     AnimeSeasonCardDTO,
@@ -101,7 +101,7 @@ class MockControladorApp:
         self.refresh_system_status()
 
     def sync_season(
-        self, season: Optional[str] = None, year: Optional[int] = None, forcar_rede: bool = True
+        self, season: str | None = None, year: int | None = None, forcar_rede: bool = True
     ) -> None:
         self._view.log(
             f"[MOCK] Sincronizando temporada {season or 'atual'} {year or ''} (rede={forcar_rede})..."
@@ -180,7 +180,7 @@ class MockControladorApp:
         threading.Thread(target=_simular_reproducao, daemon=True).start()
 
     def _atualizar_episodio_local(self, episode_id: str, **alteracoes) -> None:
-        ep_atualizado: Optional[EpisodeViewDTO] = None
+        ep_atualizado: EpisodeViewDTO | None = None
         for idx, anime in enumerate(self._watchlist):
             if any(ep.episode_id == episode_id for ep in anime.episodes):
                 novos_eps = []
@@ -248,7 +248,7 @@ class MockControladorApp:
         url: str,
         usuario: str,
         senha: str,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         _ = (usuario, senha)
         ok = bool(str(url or "").strip())
@@ -261,7 +261,7 @@ class MockControladorApp:
             self._view.dispatch(lambda: ao_concluir(ok, msg))
 
     def preparar_qbittorrent_gerenciado(
-        self, ao_concluir: Optional[Callable[[bool, str], None]] = None
+        self, ao_concluir: Callable[[bool, str], None] | None = None
     ) -> None:
         self._view.log("[MOCK] Perfil isolado do qBittorrent preparado e conectado (simulado).")
         if callable(ao_concluir):
@@ -269,8 +269,8 @@ class MockControladorApp:
 
     def preparar_todos_servicos(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         if callable(ao_progredir):
             self._view.dispatch(lambda: ao_progredir(1.0, "Todos os serviços configurados (simulado)."))
@@ -282,7 +282,7 @@ class MockControladorApp:
         self._view.log("[MOCK] Faixa de boas-vindas ocultada.")
 
     def detectar_ferramenta(
-        self, tipo: str, ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None
+        self, tipo: str, ao_concluir: Callable[[ToolActionResultDTO], None] | None = None
     ) -> None:
         if tipo == TOOL_MPCHC:
             caminho = self._config.mpchc_exe_path
@@ -299,7 +299,7 @@ class MockControladorApp:
         self._view.log(f"[MOCK] Tema salvo: {tema}")
 
     def registrar_caminho_ferramenta(
-        self, tipo: str, caminho: str, python_path: Optional[str] = None
+        self, tipo: str, caminho: str, python_path: str | None = None
     ) -> None:
         if tipo == TOOL_MPCHC:
             self._config = replace(self._config, mpchc_exe_path=caminho)
@@ -316,14 +316,14 @@ class MockControladorApp:
         self._view.log(f"[MOCK] URL externa: {url}")
 
     def otimizar_hardlinks_biblioteca(
-        self, ao_concluir: Optional[Callable[[LibraryOptimizationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryOptimizationResultDTO], None] | None = None
     ) -> None:
         dto = LibraryOptimizationResultDTO(mensagem="Otimizacao concluida (simulada).")
         if callable(ao_concluir):
             ao_concluir(dto)
 
     def migrar_temp_downloads_legado(
-        self, ao_concluir: Optional[Callable[[LibraryMigrationResultDTO], None]] = None
+        self, ao_concluir: Callable[[LibraryMigrationResultDTO], None] | None = None
     ) -> None:
         dto = LibraryMigrationResultDTO(
             True,
@@ -352,7 +352,7 @@ class MockControladorApp:
         self._view.log(f"[MOCK][DEV] Nivel de log alterado para {str(nivel).upper()}.")
 
     def obter_diagnostico_sistema(
-        self, ao_concluir: Optional[Callable[[DiagnosticoSistemaDTO], None]] = None
+        self, ao_concluir: Callable[[DiagnosticoSistemaDTO], None] | None = None
     ) -> None:
         self._view.log("[MOCK][DEV] Coletando diagnostico simulado do sistema...")
         if callable(ao_concluir):
@@ -390,7 +390,7 @@ class MockControladorApp:
             )
 
     def limpar_cache_temporada_e_capas(
-        self, ao_concluir: Optional[Callable[[CacheCleanupResultDTO], None]] = None
+        self, ao_concluir: Callable[[CacheCleanupResultDTO], None] | None = None
     ) -> None:
         self._view.log("[MOCK][DEV] Cache limpo (simulado).")
         if callable(ao_concluir):
@@ -399,7 +399,7 @@ class MockControladorApp:
     def buscar_versao_pt(
         self,
         episode_id: str,
-        ao_concluir: Optional[Callable[[Optional[ReleaseCandidateDTO], Optional[str]], None]] = None,
+        ao_concluir: Callable[[ReleaseCandidateDTO | None, str | None], None] | None = None,
     ) -> None:
         self._view.log(f"[MOCK] Buscando versao PT para {episode_id}...")
         if callable(ao_concluir):
@@ -412,7 +412,7 @@ class MockControladorApp:
         self._view.log(f"[MOCK] Cancelada substituicao PT para {episode_id}.")
 
     def buscar_animes_por_texto(
-        self, query: str, ao_concluir: Optional[Callable[[list[AnimeSeasonCardDTO]], None]] = None
+        self, query: str, ao_concluir: Callable[[list[AnimeSeasonCardDTO]], None] | None = None
     ) -> None:
         self._view.log(f"[MOCK] Busca textual por '{query}'...")
         if callable(ao_concluir):
@@ -421,7 +421,7 @@ class MockControladorApp:
     def reconciliar_batch_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[BatchReconciliationResultDTO], None]] = None,
+        ao_concluir: Callable[[BatchReconciliationResultDTO], None] | None = None,
     ) -> None:
         self._view.log(f"[MOCK] Reconciliando pacote Batch local para anime {anilist_id}...")
         if callable(ao_concluir):
@@ -440,7 +440,7 @@ class MockControladorApp:
     def limpar_assistidos_obra(
         self,
         anilist_id: int,
-        ao_concluir: Optional[Callable[[WatchedCleanupResultDTO], None]] = None,
+        ao_concluir: Callable[[WatchedCleanupResultDTO], None] | None = None,
     ) -> None:
         self._view.log(f"[MOCK] Limpando videos assistidos da obra {anilist_id}...")
         if callable(ao_concluir):
@@ -484,7 +484,7 @@ class MockControladorApp:
     def verificar_atualizacoes(
         self,
         manual: bool = False,
-        ao_concluir: Optional[Callable[[UpdateInfoDTO, Optional[UpdateInfoDTO]], None]] = None,
+        ao_concluir: Callable[[UpdateInfoDTO, UpdateInfoDTO | None], None] | None = None,
     ) -> None:
         app_info = UpdateInfoDTO(
             alvo="omnime",
@@ -502,8 +502,8 @@ class MockControladorApp:
 
     def aplicar_atualizacao_omnime(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[bool, str], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[bool, str], None] | None = None,
     ) -> None:
         if callable(ao_progredir):
             ao_progredir(1.0, "Concluido (simulado)")
@@ -512,8 +512,8 @@ class MockControladorApp:
 
     def atualizar_tradutor_bin(
         self,
-        ao_progredir: Optional[Callable[[float, str], None]] = None,
-        ao_concluir: Optional[Callable[[ToolActionResultDTO], None]] = None,
+        ao_progredir: Callable[[float, str], None] | None = None,
+        ao_concluir: Callable[[ToolActionResultDTO], None] | None = None,
     ) -> None:
         if callable(ao_progredir):
             ao_progredir(1.0, "Concluido (simulado)")

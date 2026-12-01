@@ -1,7 +1,7 @@
 """Modal PySide6 para edicao de perfil de busca e preferencias de um anime."""
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from ...contratos_ui import SearchProfileDTO
+from ...presentation.contracts import SearchProfileDTO
 from ...presentation.profile_options import (
     CODECS_PERFIL,
     IDIOMAS_LEGENDA,
@@ -36,8 +36,8 @@ class ModalPerfilAnimeQt(QDialog):
         parent=None,
         anilist_id: int = 0,
         title: str = "",
-        profile: Optional[SearchProfileDTO] = None,
-        on_save: Optional[Callable[[int, SearchProfileDTO], None]] = None,
+        profile: SearchProfileDTO | None = None,
+        on_save: Callable[[int, SearchProfileDTO], None] | None = None,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"Perfil de Busca - {title}" if title else "Perfil de Busca")

@@ -1,12 +1,12 @@
 """Container PySide6 por modo da Watchlist com reuso in-place de blocos e cards."""
 from __future__ import annotations
 
-from typing import Callable, Mapping, Optional
+from collections.abc import Callable, Mapping
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout, QWidget
 
-from ...contratos_ui import EpisodeViewDTO, TrackedAnimeDTO
+from ...presentation.contracts import EpisodeViewDTO, TrackedAnimeDTO
 from ...presentation.theme_tokens import TEMAS
 from ...presentation.watchlist_state import EstadoVazioWatchlistVM, WatchlistBlocoPlano
 from .bloco_anime_watchlist import BlocoAnimeWatchlistQt
@@ -19,7 +19,7 @@ class ContainerModoWatchlistQt:
     def __init__(
         self,
         parent_stack: QWidget,
-        on_open_grade: Optional[Callable[[], None]] = None,
+        on_open_grade: Callable[[], None] | None = None,
     ) -> None:
         self._on_open_grade = on_open_grade
         self.scroll = QScrollArea(parent_stack)
@@ -81,7 +81,7 @@ class ContainerModoWatchlistQt:
         paleta: Mapping[str, str | int],
         criar_bloco: Callable[[QWidget, TrackedAnimeDTO], BlocoAnimeWatchlistQt],
         criar_card: Callable[[QWidget, EpisodeViewDTO], CardEpisodioQt],
-        estado_vazio: Optional[EstadoVazioWatchlistVM] = None,
+        estado_vazio: EstadoVazioWatchlistVM | None = None,
     ) -> None:
         """Sincroniza blocos e cards in-place preservando feedback, scroll e instancias vivas."""
         barra_v = self.scroll.verticalScrollBar()
@@ -170,11 +170,11 @@ class ContainerModoWatchlistQt:
                 bloco.setParent(None)
                 bloco.deleteLater()
 
-    def obter_bloco(self, anilist_id: int) -> Optional[BlocoAnimeWatchlistQt]:
+    def obter_bloco(self, anilist_id: int) -> BlocoAnimeWatchlistQt | None:
         """Retorna o bloco em cache para a obra informada, se existir."""
         return self._blocos_por_id.get(anilist_id)
 
-    def obter_card(self, episode_id: str) -> Optional[CardEpisodioQt]:
+    def obter_card(self, episode_id: str) -> CardEpisodioQt | None:
         """Retorna o card em cache para o episodio informado, se existir."""
         return self._cards_por_id.get(episode_id)
 

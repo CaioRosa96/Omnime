@@ -1,9 +1,9 @@
 """Presenter puro (Zero-GUI) de cards de episodio na Watchlist."""
 from __future__ import annotations
 
-from dataclasses import dataclass
 import re
-from typing import Mapping, Optional
+from collections.abc import Mapping
+from dataclasses import dataclass
 
 from ..domain.formatadores import LIMIAR_ASSISTIDO_RATIO
 from .contracts import EpisodeViewDTO
@@ -34,7 +34,7 @@ class EpisodeCardVM:
     progresso_valor: float
     progresso_texto: str
     progresso_cor: str
-    erro_texto: Optional[str]
+    erro_texto: str | None
     controles_habilitados: bool
     primario_texto: str
     primario_habilitado: bool
@@ -45,7 +45,7 @@ class EpisodeCardVM:
     recomecar_acao: str
     watched_texto: str
     mostrar_retraduzir: bool
-    dev_meta_texto: Optional[str]
+    dev_meta_texto: str | None
     mostrar_reset_erro: bool
     reset_erro_habilitado: bool
     mostrar_badge_pt: bool
@@ -89,7 +89,7 @@ def obter_rotulo_botao_reproducao(dto: EpisodeViewDTO) -> str:
     return "Assistir"
 
 
-def formatar_mensagem_erro_ui(mensagem: Optional[str], limite: int = 220) -> Optional[str]:
+def formatar_mensagem_erro_ui(mensagem: str | None, limite: int = 220) -> str | None:
     """Resume mensagens multi-linha ou tracebacks longos para exibicao segura no card."""
     bruto = str(mensagem or "").strip()
     if not bruto:
@@ -169,7 +169,7 @@ def _calcular_estado_pt(
 
 def apresentar_card_episodio(
     dto: EpisodeViewDTO,
-    paleta: Optional[Mapping[str, str | int]] = None,
+    paleta: Mapping[str, str | int] | None = None,
     modo_dev: bool = False,
     estado_busca_pt: str = "NEUTRO",
     texto_vermelho_pt: str = "Nao Encontrado",

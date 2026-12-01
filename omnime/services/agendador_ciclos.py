@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import threading
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 
 class AgendadorCiclos:
@@ -12,7 +13,7 @@ class AgendadorCiclos:
         self._callback = callback_ciclo
         self._ativo = False
         self._stop_event = threading.Event()
-        self._thread: Optional[threading.Thread] = None
+        self._thread: threading.Thread | None = None
 
     @property
     def ativo(self) -> bool:

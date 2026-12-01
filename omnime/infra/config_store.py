@@ -1,12 +1,13 @@
 """Armazenamento desacoplado de configuracoes (.env + preferencias.json) sem mutar os.environ."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 import json
 import os
 import sys
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
 from types import MappingProxyType
-from typing import Any, Mapping, Optional, Sequence
+from typing import Any
 
 from ..detector_ferramentas import DetectorFerramentas, resolver_python_venv
 from ..ports.config_store_port import ConfigStorePort
@@ -35,7 +36,7 @@ def ler_arquivo_env(diretorio_base: str) -> dict[str, str]:
     if not os.path.isfile(caminho_env):
         return dados
     try:
-        with open(caminho_env, "r", encoding="utf-8") as f:
+        with open(caminho_env, encoding="utf-8") as f:
             for linha in f:
                 limpa = linha.strip()
                 if not limpa or limpa.startswith("#") or "=" not in limpa:
@@ -59,7 +60,7 @@ class ConfiguracaoSistema:
     log_dir: str
     capas_dir: str
     tradutor_exe_path: str
-    tradutor_python_path: Optional[str]
+    tradutor_python_path: str | None
     mpchc_exe_path: str
     qb_url: str
     qb_username: str
@@ -67,7 +68,7 @@ class ConfiguracaoSistema:
     qb_category: str
     anilist_api_url: str
     nyaa_rss_url: str
-    animeschedule_api_key: Optional[str]
+    animeschedule_api_key: str | None
     auto_delete_watched_video: bool = False
     dev_mode: bool = False
     temp_downloads_dir: str = ""
@@ -94,8 +95,8 @@ class EnvJsonConfigStore(ConfigStorePort):
 
     def __init__(
         self,
-        diretorio_execucao: Optional[str] = None,
-        diretorio_projeto: Optional[str] = None,
+        diretorio_execucao: str | None = None,
+        diretorio_projeto: str | None = None,
     ) -> None:
         base = diretorio_execucao or obter_diretorio_execucao()
         self._dir_execucao = base
@@ -148,7 +149,7 @@ class EnvJsonConfigStore(ConfigStorePort):
     def obter_log_dir(self) -> str:
         return obter_log_dir_padrao(self._dir_projeto, env=self._montar_mapa_efetivo())
 
-    def _resolver_tradutor(self, mapa: Mapping[str, str]) -> tuple[str, Optional[str]]:
+    def _resolver_tradutor(self, mapa: Mapping[str, str]) -> tuple[str, str | None]:
         exe = mapa.get("TRADUTOR_EXE_PATH", "").strip()
         py_venv = mapa.get("TRADUTOR_PYTHON_PATH", "").strip() or None
         if not exe or not os.path.isfile(exe):
@@ -287,7 +288,7 @@ class EnvJsonConfigStore(ConfigStorePort):
 
         linhas_existentes: list[str] = []
         if os.path.isfile(caminho_env):
-            with open(caminho_env, "r", encoding="utf-8") as arq:
+            with open(caminho_env, encoding="utf-8") as arq:
                 linhas_existentes = arq.read().splitlines()
 
         chaves_gravadas, novas_linhas = set(), []

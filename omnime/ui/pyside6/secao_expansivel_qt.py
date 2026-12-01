@@ -1,8 +1,6 @@
 """Componente reutilizavel de secao expansivel (Progressive Disclosure) para PySide6."""
 from __future__ import annotations
 
-from typing import Optional
-
 from PySide6.QtWidgets import QLabel, QPushButton, QVBoxLayout, QWidget
 
 
@@ -13,7 +11,7 @@ class SecaoExpansivelQt(QWidget):
         self,
         parent: QWidget,
         titulo_fechado: str,
-        titulo_aberto: Optional[str] = None,
+        titulo_aberto: str | None = None,
         resumo_inicial: str = "",
         expandida: bool = False,
     ) -> None:

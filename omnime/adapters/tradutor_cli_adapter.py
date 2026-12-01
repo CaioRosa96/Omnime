@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 import time
-from typing import Optional
+
 from ..detector_ferramentas import resolver_python_venv
 from ..domain.enums import CodigoSaidaCli
 from ..domain.models import PostProcessRequest, PostProcessResult
@@ -19,7 +19,7 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
     def __init__(
         self,
         executable_path: str,
-        python_venv_path: Optional[str] = None,
+        python_venv_path: str | None = None,
     ) -> None:
         self._executable_path = executable_path
         eh_py = bool(executable_path and executable_path.strip().lower().endswith(".py"))
@@ -178,7 +178,7 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
         )
 
     @staticmethod
-    def _resumir_erro_stderr(stderr_limpo: str, limite: int = 300) -> Optional[str]:
+    def _resumir_erro_stderr(stderr_limpo: str, limite: int = 300) -> str | None:
         """Resume stderr bruto (ex. tracebacks Python) preservando mensagens curtas."""
         bruto = (stderr_limpo or "").strip()
         if not bruto:
@@ -245,7 +245,7 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
         return cmd
 
     @staticmethod
-    def _extrair_json_stdout(stdout: str) -> Optional[dict]:
+    def _extrair_json_stdout(stdout: str) -> dict | None:
         """Localiza a linha JSON de resultado na saida padrao de forma tolerante."""
         if not stdout:
             return None

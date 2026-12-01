@@ -1,11 +1,11 @@
 """Coordenador de modais PySide6 mantendo instancia unica e ligacao com o controlador."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QDialog, QMessageBox, QWidget
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
     EpisodeViewDTO,
@@ -34,15 +34,15 @@ class GerenciadorModaisQt:
 
     def __init__(self, janela: "InterfaceGraficaQt") -> None:
         self._janela = janela
-        self._modal_busca: Optional[ModalBuscaGlobalQt] = None
-        self._modal_temas: Optional[ModalTemasQt] = None
-        self._modal_config: Optional[ModalConfiguracoesQt] = None
-        self._modal_dev: Optional[ModalFerramentasDevQt] = None
-        self._modal_aviso: Optional[ModalAvisoMigracaoQt] = None
-        self._modal_ativo: Optional[QDialog] = None
+        self._modal_busca: ModalBuscaGlobalQt | None = None
+        self._modal_temas: ModalTemasQt | None = None
+        self._modal_config: ModalConfiguracoesQt | None = None
+        self._modal_dev: ModalFerramentasDevQt | None = None
+        self._modal_aviso: ModalAvisoMigracaoQt | None = None
+        self._modal_ativo: QDialog | None = None
 
     @staticmethod
-    def _fechar_dialogo(dialogo: Optional[QDialog]) -> None:
+    def _fechar_dialogo(dialogo: QDialog | None) -> None:
         if widget_qt_valido(dialogo) and dialogo is not None:
             try:
                 if dialogo.isVisible():
@@ -50,7 +50,7 @@ class GerenciadorModaisQt:
             except RuntimeError:
                 pass
 
-    def _resolver_pai_modal(self, parent_override: Optional[QWidget]) -> QWidget:
+    def _resolver_pai_modal(self, parent_override: QWidget | None) -> QWidget:
         if (
             parent_override is not None
             and widget_qt_valido(parent_override)
@@ -98,7 +98,7 @@ class GerenciadorModaisQt:
     def abrir_selecao_download(
         self,
         anime: AnimeSeasonCardDTO,
-        parent_override: Optional[QWidget] = None,
+        parent_override: QWidget | None = None,
     ) -> None:
         """Abre configuracao inicial de acompanhamento ou edicao de perfil se ja rastreado."""
         pai = self._resolver_pai_modal(parent_override)
@@ -118,11 +118,11 @@ class GerenciadorModaisQt:
             return
 
         self._fechar_dialogo(self._modal_ativo)
-        ctrl = self._janela.controller
+        catalogo_ctrl = self._janela.catalogo_controller
 
         def _ao_confirmar(perfil: SearchProfileDTO) -> None:
-            if ctrl is not None:
-                ctrl.add_to_watchlist(anime.anilist_id, perfil)
+            if catalogo_ctrl is not None:
+                catalogo_ctrl.add_to_watchlist(anime.anilist_id, perfil)
             if widget_qt_valido(self._modal_busca) and self._modal_busca is not None:
                 self._modal_busca.atualizar_status_acompanhamento(anime.anilist_id, True)
 
@@ -138,11 +138,11 @@ class GerenciadorModaisQt:
     def abrir_perfil_anime(
         self,
         anime: TrackedAnimeDTO,
-        parent_override: Optional[QWidget] = None,
+        parent_override: QWidget | None = None,
     ) -> None:
         """Abre modal para edicao do perfil de busca da obra selecionada."""
         self._fechar_dialogo(self._modal_ativo)
-        ctrl = self._janela.controller
+        catalogo_ctrl = self._janela.catalogo_controller
         pai = self._resolver_pai_modal(parent_override)
         modal = ModalPerfilAnimeQt(
             pai,
@@ -150,7 +150,9 @@ class GerenciadorModaisQt:
             title=anime.canonical_title,
             profile=anime.profile or SearchProfileDTO(),
             on_save=lambda aid, perfil: (
-                ctrl.update_search_profile(aid, perfil) if ctrl is not None else None
+                catalogo_ctrl.update_search_profile(aid, perfil)
+                if catalogo_ctrl is not None
+                else None
             ),
         )
         self._modal_ativo = modal
@@ -159,8 +161,13 @@ class GerenciadorModaisQt:
     def abrir_confirmacao_conclusao(self, episode: EpisodeViewDTO) -> None:
         """Abre confirmacao de conclusao com opcao de exclusao segura do arquivo."""
         self._fechar_dialogo(self._modal_ativo)
-        ctrl = self._janela.controller
-        sempre_padrao = ctrl.get_current_settings().auto_delete_watched_video if ctrl is not None else False
+        config_ctrl = self._janela.config_controller
+        episodios_ctrl = self._janela.episodios_controller
+        sempre_padrao = (
+            config_ctrl.get_current_settings().auto_delete_watched_video
+            if config_ctrl is not None
+            else False
+        )
         titulo_ep = f"{formatar_numero_episodio(episode.episode_number)} - {episode.title}"
         modal = ModalConfirmacaoConclusaoQt(
             self._janela,
@@ -168,8 +175,10 @@ class GerenciadorModaisQt:
             possui_arquivo_video=bool(episode.processed_file_path),
             sempre_excluir_padrao=sempre_padrao,
             on_confirm=lambda exc, sem: (
-                ctrl.concluir_episodio(episode.episode_id, excluir_video=exc, sempre_excluir=sem)
-                if ctrl is not None
+                episodios_ctrl.concluir_episodio(
+                    episode.episode_id, excluir_video=exc, sempre_excluir=sem
+                )
+                if episodios_ctrl is not None
                 else None
             ),
         )
@@ -179,17 +188,19 @@ class GerenciadorModaisQt:
     def abrir_busca_global(self, termo: str) -> None:
         """Abre modal de busca global AniList com o termo digitado no cabecalho."""
         self._fechar_dialogo(self._modal_busca)
-        ctrl = self._janela.controller
+        catalogo_ctrl = self._janela.catalogo_controller
         modal = ModalBuscaGlobalQt(
             self._janela,
             query_inicial=termo,
-            on_search=ctrl.buscar_animes_por_texto if ctrl is not None else None,
+            on_search=catalogo_ctrl.buscar_animes_por_texto if catalogo_ctrl is not None else None,
             on_select_anime=lambda dto: self.abrir_selecao_download(
                 dto, parent_override=self._modal_busca
             ),
             agendar_ui=self._janela.dispatch,
             modo_desenvolvedor=self._janela.dev_mode,
-            on_request_translate=ctrl.solicitar_traducao_sinopses if ctrl is not None else None,
+            on_request_translate=(
+                catalogo_ctrl.solicitar_traducao_sinopses if catalogo_ctrl is not None else None
+            ),
         )
         self._modal_busca = modal
         modal.show()
@@ -208,19 +219,21 @@ class GerenciadorModaisQt:
     def abrir_configuracoes(self, aba_inicial: int = 0) -> None:
         """Abre configuracoes do sistema e ferramentas sidecar."""
         self._fechar_dialogo(self._modal_config)
-        ctrl = self._janela.controller
+        config_ctrl = self._janela.config_controller
         cfg = (
-            ctrl.get_current_settings()
-            if ctrl is not None
+            config_ctrl.get_current_settings()
+            if config_ctrl is not None
             else AppConfigDTO("", "", "", "http://127.0.0.1:8080", "admin", "")
         )
         modal = ModalConfiguracoesQt(
             self._janela,
             config_atual=cfg,
-            on_save=ctrl.save_settings if ctrl is not None else None,
-            controller=ctrl,
+            on_save=config_ctrl.save_settings if config_ctrl is not None else None,
             aba_inicial=aba_inicial,
             status_sistema=self._janela._ultimo_status_sistema,
+            config_controller=config_ctrl,
+            ferramentas_controller=self._janela.ferramentas_controller,
+            atualizacao_controller=self._janela.atualizacao_controller,
         )
         self._modal_config = modal
         modal.show()
@@ -231,7 +244,7 @@ class GerenciadorModaisQt:
         carregador = obter_carregador_capas_qt()
         modal = ModalFerramentasDevQt(
             self._janela,
-            controller=self._janela.controller,
+            controller=self._janela.diagnostico_controller,
             on_clear_visual_cache=carregador.limpar_caches,
             get_visual_cache_stats=carregador.obter_estatisticas_cache,
         )

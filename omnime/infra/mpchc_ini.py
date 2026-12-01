@@ -10,7 +10,7 @@ def ler_linhas_ini_mpchc(caminho_ini: str) -> list[str]:
         return []
     for enc in ("utf-8-sig", "utf-16", "utf-16-le", "latin-1"):
         try:
-            with open(caminho_ini, "r", encoding=enc) as f:
+            with open(caminho_ini, encoding=enc) as f:
                 texto = f.read()
             if "\x00" in texto:
                 continue

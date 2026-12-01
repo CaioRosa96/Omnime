@@ -3,10 +3,10 @@ from __future__ import annotations
 
 import os
 import platform
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 from .. import __version__
-from ..infra.config_store import EnvJsonConfigStore
 from ..logger import escolher_diretorio_logs, obter_nivel_log
 from ..ports.config_store_port import ConfigStorePort
 from ..ports.repository_port import RepositoryPort
@@ -21,12 +21,14 @@ class DiagnosticoSistemaService:
     def coletar(
         repo: RepositoryPort,
         status_sistema: Mapping[str, Any],
-        library_dir: Optional[str] = None,
-        capas_dir_override: Optional[str] = None,
-        config_store: Optional[ConfigStorePort] = None,
+        library_dir: str | None = None,
+        capas_dir_override: str | None = None,
+        config_store: ConfigStorePort | None = None,
     ) -> dict[str, Any]:
         """Coleta o snapshot de diagnostico garantindo ausencia de senhas e chaves."""
-        store = config_store or EnvJsonConfigStore()
+        if config_store is None:
+            raise ValueError("config_store e obrigatorio para coletar diagnostico do sistema.")
+        store = config_store
         cfg = store.carregar()
         pasta_capas = (
             capas_dir_override.strip()
@@ -106,9 +108,9 @@ class DiagnosticoSistemaService:
 def coletar_diagnostico_sistema(
     repo: RepositoryPort,
     status_sistema: Mapping[str, Any],
-    library_dir: Optional[str] = None,
-    capas_dir_override: Optional[str] = None,
-    config_store: Optional[ConfigStorePort] = None,
+    library_dir: str | None = None,
+    capas_dir_override: str | None = None,
+    config_store: ConfigStorePort | None = None,
 ) -> dict[str, Any]:
     """Atalho funcional para coletar diagnostico do sistema via DiagnosticoSistemaService."""
     return DiagnosticoSistemaService.coletar(

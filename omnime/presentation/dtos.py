@@ -1,10 +1,11 @@
 """Constantes, enums e DTOs imutaveis agnosticos a toolkit para Presentation e View."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Any, Mapping, Optional
+from typing import Any
 
 from ..domain.formatadores import calcular_playback_ratio
 from ..domain.models import normalizar_campos_perfil
@@ -44,8 +45,8 @@ class SearchProfileDTO:
     modo_download: str = "PADRAO"
     on_demand_janela: int = 3
     faixa_inicio: int = 1
-    faixa_fim: Optional[int] = None
-    preferir_batch: Optional[bool] = None
+    faixa_fim: int | None = None
+    preferir_batch: bool | None = None
 
     def __post_init__(self) -> None:
         norm = normalizar_campos_perfil(
@@ -68,17 +69,17 @@ class AnimeSeasonCardDTO:
 
     anilist_id: int
     canonical_title: str
-    subtitle_romaji: Optional[str]
-    studio: Optional[str]
+    subtitle_romaji: str | None
+    studio: str | None
     weekday_index: int
     airing_time_local: str
-    next_episode_number: Optional[int]
-    total_episodes: Optional[int]
-    cover_local_path: Optional[str]
+    next_episode_number: int | None
+    total_episodes: int | None
+    cover_local_path: str | None
     is_tracked: bool = False
     is_delayed: bool = False
     synopsis_short: str = ""
-    synopsis_pt: Optional[str] = None
+    synopsis_pt: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,17 +90,17 @@ class ReleaseCandidateDTO:
     parsed_title: str
     episode_number: float
     is_recap: bool
-    group: Optional[str]
-    resolution: Optional[str]
-    codec: Optional[str]
+    group: str | None
+    resolution: str | None
+    codec: str | None
     magnet_url: str
     torrent_hash: str
     pub_date_utc: str
     size_bytes: int = 0
     is_batch: bool = False
-    episode_start: Optional[float] = None
-    episode_end: Optional[float] = None
-    season_number: Optional[int] = None
+    episode_start: float | None = None
+    episode_end: float | None = None
+    season_number: int | None = None
     has_multi_sub: bool = False
     has_pt_sub: bool = False
     is_english_dub_only: bool = False
@@ -119,19 +120,19 @@ class EpisodeViewDTO:
     playback_position_ms: int = 0
     duration_ms: int = 0
     is_watched: bool = False
-    processed_file_path: Optional[str] = None
-    error_message: Optional[str] = None
-    raw_file_path: Optional[str] = None
+    processed_file_path: str | None = None
+    error_message: str | None = None
+    raw_file_path: str | None = None
     fonte_legenda: str = "PENDENTE"
     em_substituicao: bool = False
     pode_buscar_pt: bool = False
     retry_count: int = 0
-    torrent_hash: Optional[str] = None
+    torrent_hash: str | None = None
     airing_at_utc: str = ""
     em_batch: bool = False
     file_size_bytes: int = 0
-    anime_disk_usage_bytes: Optional[int] = None
-    anime_watched_disk_usage_bytes: Optional[int] = None
+    anime_disk_usage_bytes: int | None = None
+    anime_watched_disk_usage_bytes: int | None = None
 
     @property
     def playback_ratio(self) -> float:
@@ -144,8 +145,8 @@ class TrackedAnimeDTO:
 
     anilist_id: int
     canonical_title: str
-    cover_local_path: Optional[str]
-    total_episodes: Optional[int]
+    cover_local_path: str | None
+    total_episodes: int | None
     profile: SearchProfileDTO
     episodes: tuple[EpisodeViewDTO, ...] = field(default_factory=tuple)
     disk_usage_bytes: int = 0
@@ -163,7 +164,7 @@ class SystemStatusDTO:
     tradutor_disponivel: bool
     mpchc_disponivel: bool
     scheduler_ativo: bool
-    active_player_episode_id: Optional[str] = None
+    active_player_episode_id: str | None = None
     qbittorrent_status_codigo: str = ""
     qbittorrent_status_detalhe: str = ""
     qbittorrent_modo: str = "gerenciado"
@@ -180,7 +181,7 @@ class AppConfigDTO:
     qb_username: str
     qb_password: str
     auto_delete_watched_video: bool = False
-    tradutor_python_path: Optional[str] = None
+    tradutor_python_path: str | None = None
     dev_mode: bool = False
     temp_downloads_dir: str = ""
     auto_translate_synopses: bool = True
@@ -239,7 +240,7 @@ class ToolActionResultDTO:
     sucesso: bool
     caminho: str = ""
     mensagem: str = ""
-    python_path: Optional[str] = None
+    python_path: str | None = None
 
 
 ResultadoAcaoFerramenta = ToolActionResultDTO

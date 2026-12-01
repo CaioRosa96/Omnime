@@ -1,9 +1,10 @@
 """Value Objects imutaveis de fronteira para catalogo, torrents e obras acompanhadas."""
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Any, Mapping, Optional
+from typing import Any
 
 from .models import SearchProfile
 
@@ -83,13 +84,13 @@ class TrackedMedia:
     anilist_id: int
     canonical_title: str
     profile: SearchProfile
-    title_romaji: Optional[str] = None
-    title_english: Optional[str] = None
-    title_native: Optional[str] = None
-    total_episodes: Optional[int] = None
-    studio: Optional[str] = None
-    cover_url: Optional[str] = None
-    cover_local_path: Optional[str] = None
+    title_romaji: str | None = None
+    title_english: str | None = None
+    title_native: str | None = None
+    total_episodes: int | None = None
+    studio: str | None = None
+    cover_url: str | None = None
+    cover_local_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,18 +99,18 @@ class SeasonCatalogEntry:
 
     anilist_id: int
     canonical_title: str
-    mal_id: Optional[int] = None
-    subtitle_romaji: Optional[str] = None
-    english_title: Optional[str] = None
+    mal_id: int | None = None
+    subtitle_romaji: str | None = None
+    english_title: str | None = None
     aliases: tuple[str, ...] = ()
-    studio: Optional[str] = None
-    episodes: Optional[int] = None
-    status: Optional[str] = None
+    studio: str | None = None
+    episodes: int | None = None
+    status: str | None = None
     synopsis_short: str = ""
-    cover_url: Optional[str] = None
-    cover_local_path: Optional[str] = None
-    next_episode_number: Optional[int] = None
-    next_airing_at_utc: Optional[str] = None
+    cover_url: str | None = None
+    cover_local_path: str | None = None
+    next_episode_number: int | None = None
+    next_airing_at_utc: str | None = None
     weekday_index: int = 0
     airing_time_local: str = "--:--"
     airing_schedule: tuple[Mapping[str, Any], ...] = ()
@@ -155,7 +156,7 @@ class SeasonCatalogEntry:
         }
 
     @classmethod
-    def from_dict(cls, raw: Mapping[str, Any], default_id: Optional[int] = None) -> SeasonCatalogEntry:
+    def from_dict(cls, raw: Mapping[str, Any], default_id: int | None = None) -> SeasonCatalogEntry:
         """Reconstroi SeasonCatalogEntry a partir de mapeamento ou cache JSON."""
         aid_raw = raw.get("anilist_id")
         aid = int(aid_raw) if aid_raw is not None else int(default_id or 0)

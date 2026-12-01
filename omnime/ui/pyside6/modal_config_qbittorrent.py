@@ -1,8 +1,6 @@
 """Secao PySide6 de configuracao e diagnostico do qBittorrent (Gerenciado vs. Avancado)."""
 from __future__ import annotations
 
-from typing import Optional
-
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -18,13 +16,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     TOOL_MODE_WINGET,
     TOOL_QBITTORRENT,
     AppConfigDTO,
+    ConfiguracaoControllerPort,
     ControladorViewPort,
+    FerramentasControllerPort,
     SystemStatusDTO,
     ToolActionResultDTO,
+    resolver_subcontrolador_isp,
 )
 from ...presentation.qbittorrent_presenter import apresentar_config_qbittorrent
 from ...versao import InfoVersao
@@ -39,13 +40,25 @@ class SecaoQBittorrentQt(QFrame):
         self,
         parent: QWidget,
         config_atual: AppConfigDTO,
-        controller: Optional[ControladorViewPort],
-        status_sistema: Optional[SystemStatusDTO] = None,
+        controller: ControladorViewPort | None = None,
+        status_sistema: SystemStatusDTO | None = None,
+        *,
+        config_controller: ConfiguracaoControllerPort | None = None,
+        ferramentas_controller: FerramentasControllerPort | None = None,
     ) -> None:
         super().__init__(parent)
         self.setProperty("variant", "card")
         self._config_atual = config_atual
-        self._controller = controller
+        self._config_ctrl: ConfiguracaoControllerPort | None = (
+            config_controller
+            if config_controller is not None
+            else resolver_subcontrolador_isp(controller, "configuracao", ConfiguracaoControllerPort)
+        )
+        self._ferramentas_ctrl: FerramentasControllerPort | None = (
+            ferramentas_controller
+            if ferramentas_controller is not None
+            else resolver_subcontrolador_isp(controller, "ferramentas", FerramentasControllerPort)
+        )
         self._status_sistema = status_sistema
         self._qb_exe_path = str(getattr(config_atual, "qb_exe_path", "") or "").strip()
         self._qb_profile_dir = str(getattr(config_atual, "qb_profile_dir", "") or "").strip()
@@ -217,7 +230,7 @@ class SecaoQBittorrentQt(QFrame):
             btn.setEnabled(not ocupado)
 
     def _preparar_e_conectar(self) -> None:
-        if self._controller is None:
+        if self._config_ctrl is None:
             return
         self._definir_ocupado_gerenciado(True)
         self._definir_feedback(True, "Preparando perfil isolado e iniciando qBittorrent...")
@@ -227,18 +240,18 @@ class SecaoQBittorrentQt(QFrame):
                 return
             self._definir_ocupado_gerenciado(False)
             self._definir_feedback(ok, msg)
-            if ok and self._controller is not None:
-                atual = self._controller.get_current_settings()
+            if ok and self._config_ctrl is not None:
+                atual = self._config_ctrl.get_current_settings()
                 self._qb_exe_path = atual.qb_exe_path or self._qb_exe_path
                 self.entry_qb_url.setText(atual.qb_url)
                 self.entry_qb_user.setText(atual.qb_username)
                 self.entry_qb_pass.setText(atual.qb_password)
                 self._sincronizar_visibilidade()
 
-        self._controller.preparar_qbittorrent_gerenciado(_fim)
+        self._config_ctrl.preparar_qbittorrent_gerenciado(_fim)
 
     def _instalar_winget(self) -> None:
-        if self._controller is None:
+        if self._ferramentas_ctrl is None:
             return
         self._definir_ocupado_gerenciado(True)
         self._definir_feedback(True, "Instalando qBittorrent via Winget (confirme o UAC se solicitado)...")
@@ -252,14 +265,15 @@ class SecaoQBittorrentQt(QFrame):
             self._definir_ocupado_gerenciado(False)
             if res.sucesso and res.caminho:
                 self._qb_exe_path = res.caminho
-                self._controller.registrar_caminho_ferramenta(TOOL_QBITTORRENT, res.caminho)  # type: ignore[union-attr]
+                if self._config_ctrl is not None:
+                    self._config_ctrl.registrar_caminho_ferramenta(TOOL_QBITTORRENT, res.caminho)
                 self._sincronizar_visibilidade()
             self._definir_feedback(res.sucesso, res.mensagem)
 
-        self._controller.obter_ferramenta(TOOL_QBITTORRENT, TOOL_MODE_WINGET, _prog, _fim)
+        self._ferramentas_ctrl.obter_ferramenta(TOOL_QBITTORRENT, TOOL_MODE_WINGET, _prog, _fim)
 
     def _detectar(self) -> None:
-        if self._controller is None:
+        if self._ferramentas_ctrl is None:
             return
         self._definir_ocupado_gerenciado(True)
         self._definir_feedback(True, "Detectando qBittorrent no sistema...")
@@ -270,11 +284,12 @@ class SecaoQBittorrentQt(QFrame):
             self._definir_ocupado_gerenciado(False)
             if res.sucesso and res.caminho:
                 self._qb_exe_path = res.caminho
-                self._controller.registrar_caminho_ferramenta(TOOL_QBITTORRENT, res.caminho)  # type: ignore[union-attr]
+                if self._config_ctrl is not None:
+                    self._config_ctrl.registrar_caminho_ferramenta(TOOL_QBITTORRENT, res.caminho)
                 self._sincronizar_visibilidade()
             self._definir_feedback(res.sucesso, res.mensagem)
 
-        self._controller.detectar_ferramenta(TOOL_QBITTORRENT, _fim)
+        self._ferramentas_ctrl.detectar_ferramenta(TOOL_QBITTORRENT, _fim)
 
     def _procurar_exe(self) -> None:
         caminho, _ = QFileDialog.getOpenFileName(
@@ -283,17 +298,17 @@ class SecaoQBittorrentQt(QFrame):
         if not caminho:
             return
         self._qb_exe_path = caminho
-        if self._controller is not None:
-            self._controller.registrar_caminho_ferramenta(TOOL_QBITTORRENT, caminho)
+        if self._config_ctrl is not None:
+            self._config_ctrl.registrar_caminho_ferramenta(TOOL_QBITTORRENT, caminho)
         self._sincronizar_visibilidade()
         self._definir_feedback(True, "Executável do qBittorrent selecionado.")
 
     def _abrir_site(self) -> None:
-        if self._controller is not None:
-            self._controller.abrir_url_externa(InfoVersao.URL_QBITTORRENT_DOWNLOAD)
+        if self._config_ctrl is not None:
+            self._config_ctrl.abrir_url_externa(InfoVersao.URL_QBITTORRENT_DOWNLOAD)
 
     def _testar_conexao_avancada(self) -> None:
-        if self._controller is None:
+        if self._config_ctrl is None:
             return
         self.btn_testar_qb.setEnabled(False)
         self._definir_feedback(True, "Testando conexão...")
@@ -304,7 +319,7 @@ class SecaoQBittorrentQt(QFrame):
             self.btn_testar_qb.setEnabled(True)
             self._definir_feedback(ok, msg)
 
-        self._controller.testar_conexao_qbittorrent(
+        self._config_ctrl.testar_conexao_qbittorrent(
             self.entry_qb_url.text().strip(),
             self.entry_qb_user.text().strip(),
             self.entry_qb_pass.text(),

@@ -5,8 +5,10 @@ import json
 import os
 import sqlite3
 import threading
+from collections.abc import Sequence
 from contextlib import closing
-from typing import Any, Optional, Sequence
+from typing import Any
+
 from ..domain.enums import EpisodeStatus
 from ..domain.formatadores import atingiu_limiar_assistido
 from ..domain.models import SearchProfile, TrackedEpisode, TrackedMedia
@@ -19,7 +21,7 @@ class RepositorioSqlite:
 
     TIMEOUT_SEGUNDOS = 30.0
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None):
         self._lock = threading.RLock()
         self.db_path = db_path or obter_db_path_padrao()
         self._init_db()
@@ -56,13 +58,13 @@ class RepositorioSqlite:
         anilist_id: int,
         canonical_title: str,
         profile: SearchProfile,
-        title_romaji: Optional[str] = None,
-        title_english: Optional[str] = None,
-        title_native: Optional[str] = None,
-        total_episodes: Optional[int] = None,
-        studio: Optional[str] = None,
-        cover_url: Optional[str] = None,
-        cover_local_path: Optional[str] = None,
+        title_romaji: str | None = None,
+        title_english: str | None = None,
+        title_native: str | None = None,
+        total_episodes: int | None = None,
+        studio: str | None = None,
+        cover_url: str | None = None,
+        cover_local_path: str | None = None,
     ) -> None:
         profile_json = json.dumps(profile.to_dict(), ensure_ascii=False)
 
@@ -92,7 +94,7 @@ class RepositorioSqlite:
             cursor = conn.execute("DELETE FROM tracked_media WHERE anilist_id=?", (anilist_id,))
             return cursor.rowcount > 0
 
-    def obter_obra(self, anilist_id: int) -> Optional[TrackedMedia]:
+    def obter_obra(self, anilist_id: int) -> TrackedMedia | None:
         with closing(self._get_connection()) as conn:
             cursor = conn.execute("SELECT * FROM tracked_media WHERE anilist_id=?", (anilist_id,))
             row = cursor.fetchone()
@@ -143,13 +145,13 @@ class RepositorioSqlite:
                 ep.last_watched_at_utc, ep.error_message, ep.fonte_legenda, 1 if ep.em_substituicao else 0
             ))
 
-    def obter_episodio(self, episode_id: str) -> Optional[TrackedEpisode]:
+    def obter_episodio(self, episode_id: str) -> TrackedEpisode | None:
         with closing(self._get_connection()) as conn:
             cursor = conn.execute("SELECT * FROM tracked_episodes WHERE episode_id=?", (episode_id,))
             row = cursor.fetchone()
             return mapear_episodio(cursor, row) if row else None
 
-    def obter_episodio_por_numero(self, anilist_id: int, episode_number: float) -> Optional[TrackedEpisode]:
+    def obter_episodio_por_numero(self, anilist_id: int, episode_number: float) -> TrackedEpisode | None:
         with closing(self._get_connection()) as conn:
             cursor = conn.execute("""
                 SELECT * FROM tracked_episodes WHERE anilist_id=? AND abs(episode_number - ?) < 0.001
@@ -159,8 +161,8 @@ class RepositorioSqlite:
 
     def listar_episodios(
         self,
-        anilist_id: Optional[int] = None,
-        status: Optional[EpisodeStatus] = None,
+        anilist_id: int | None = None,
+        status: EpisodeStatus | None = None,
     ) -> list[TrackedEpisode]:
         query = "SELECT * FROM tracked_episodes WHERE 1=1"
         params: list[Any] = []
@@ -193,7 +195,7 @@ class RepositorioSqlite:
         episode_id: str,
         position_ms: int,
         duration_ms: int,
-        is_watched: Optional[bool] = None,
+        is_watched: bool | None = None,
     ) -> bool:
         """Atualiza posicao e status assistido de forma atomica sem read-modify-write."""
         if is_watched is not None:

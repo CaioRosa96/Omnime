@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from .agendador_ciclos import AgendadorCiclos
-from .baixador_releases import BaixadorReleasesGithub, ErroDownloadPermanente
 from .catalogo_watchlist import CatalogoWatchlistService
+from .coordenador_biblioteca import CoordenadorBibliotecaService
+from .coordenador_ciclo_pipeline import CoordenadorCicloPipelineService
 from .diagnostico_sistema import DiagnosticoSistemaService, coletar_diagnostico_sistema
-from .gerenciador_player import GerenciadorPlayerService
 from .gerenciador_on_demand import GerenciadorOnDemand
-from .instalador_dependencias import InstaladorDependencias
+from .gerenciador_player import GerenciadorPlayerService
+from .gerenciador_qbittorrent import GerenciadorQBittorrentService
 from .migracao_biblioteca import (
     MigradorBibliotecaService,
     formatar_tamanho_bytes,
@@ -35,13 +36,13 @@ from .tradutor_sinopses_service import TradutorSinopsesService
 
 __all__ = [
     "AgendadorCiclos",
-    "BaixadorReleasesGithub",
     "CatalogoWatchlistService",
+    "CoordenadorBibliotecaService",
+    "CoordenadorCicloPipelineService",
     "DiagnosticoSistemaService",
-    "ErroDownloadPermanente",
     "GerenciadorOnDemand",
     "GerenciadorPlayerService",
-    "InstaladorDependencias",
+    "GerenciadorQBittorrentService",
     "MigradorBibliotecaService",
     "NOME_PASTA_TEMP_DOWNLOADS",
     "OtimizadorBibliotecaService",

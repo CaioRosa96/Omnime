@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import os
 import shutil
-from typing import Optional
 
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -17,11 +16,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ...contratos_ui import (
+from ...presentation.contracts import (
     AppConfigDTO,
-    ControladorViewPort,
+    ConfiguracaoControllerPort,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    resolver_subcontrolador_isp,
 )
 from .secao_expansivel_qt import SecaoExpansivelQt
 from .seguranca_qt import widget_qt_valido
@@ -55,9 +55,12 @@ def construir_secao_armazenamento_qt(
     parent: QWidget,
     layout_destino: QVBoxLayout,
     config_atual: AppConfigDTO,
-    controller: Optional[ControladorViewPort],
+    controller: ConfiguracaoControllerPort | None,
 ) -> dict[str, object]:
     """Cria os campos de Biblioteca com Progressive Disclosure e acoes de disco."""
+    config_ctrl: ConfiguracaoControllerPort | None = resolver_subcontrolador_isp(
+        controller, "configuracao", ConfiguracaoControllerPort
+    )
     card = QFrame(parent)
     card.setProperty("variant", "card")
     box = QVBoxLayout(card)
@@ -182,7 +185,7 @@ def construir_secao_armazenamento_qt(
     box.addWidget(lbl_status_biblioteca)
 
     def _otimizar() -> None:
-        if controller is None:
+        if config_ctrl is None:
             return
         btn_deduplicar_hardlinks.setEnabled(False)
         lbl_status_biblioteca.setText("Verificando arquivos duplicados em disco...")
@@ -195,10 +198,10 @@ def construir_secao_armazenamento_qt(
             lbl_status_biblioteca.setText(res.mensagem)
             lbl_status_biblioteca.setVisible(True)
 
-        controller.otimizar_hardlinks_biblioteca(_fim)
+        config_ctrl.otimizar_hardlinks_biblioteca(_fim)
 
     def _migrar_legado() -> None:
-        if controller is None:
+        if config_ctrl is None:
             return
         btn_mover_temp_legado.setEnabled(False)
         lbl_status_biblioteca.setText("Migrando pasta temporária antiga...")
@@ -211,7 +214,7 @@ def construir_secao_armazenamento_qt(
             lbl_status_biblioteca.setText(res.message)
             lbl_status_biblioteca.setVisible(True)
 
-        controller.migrar_temp_downloads_legado(_fim)
+        config_ctrl.migrar_temp_downloads_legado(_fim)
 
     btn_deduplicar_hardlinks.clicked.connect(_otimizar)
     btn_mover_temp_legado.clicked.connect(_migrar_legado)

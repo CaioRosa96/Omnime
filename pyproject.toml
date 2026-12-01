@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
     "pytest-mock>=3.12.0",
     "ruff>=0.4.0",
     "mypy>=1.10.0",
@@ -29,8 +30,24 @@ target-version = "py311"
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W"]
+select = ["E", "F", "W", "B", "I", "UP017", "UP015", "UP012", "UP045", "UP035", "C901"]
 ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+combine-as-imports = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.coverage.run]
+source = ["omnime"]
+branch = true
+omit = ["tests/*"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+precision = 2
 
 [tool.mypy]
 python_version = "3.11"

@@ -1,8 +1,8 @@
 """Calculos puros (Zero-GUI) de resumo de blocos recolhidos e ordenacao da Watchlist."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Optional, Sequence
 
 from ..domain.formatadores import formatar_tamanho_bytes
 from .contracts import EpisodeViewDTO, TrackedAnimeDTO
@@ -32,10 +32,10 @@ class ResumoBlocoWatchlistVM:
     texto_posicao: str
     texto_espaco: str
     texto_resumo_completo: str
-    episodio_continuar_id: Optional[str] = None
-    botao_continuar_texto: Optional[str] = None
+    episodio_continuar_id: str | None = None
+    botao_continuar_texto: str | None = None
     assistidos_com_video_count: int = 0
-    botao_limpar_assistidos_texto: Optional[str] = None
+    botao_limpar_assistidos_texto: str | None = None
     assistidos_count: int = 0
     progresso_assistidos_ratio: float = 0.0
     tem_espaco_disco: bool = False
@@ -75,8 +75,8 @@ def calcular_resumo_bloco_watchlist(anime: TrackedAnimeDTO) -> ResumoBlocoWatchl
         None,
     )
 
-    ep_continuar_id: Optional[str] = None
-    btn_continuar_txt: Optional[str] = None
+    ep_continuar_id: str | None = None
+    btn_continuar_txt: str | None = None
     if em_progresso is not None:
         pct = round(em_progresso.playback_ratio * 100)
         ep_label = formatar_numero_episodio(em_progresso.episode_number)
@@ -113,7 +113,7 @@ def calcular_resumo_bloco_watchlist(anime: TrackedAnimeDTO) -> ResumoBlocoWatchl
     assistidos_com_video = sum(
         1 for ep in eps if ep.is_watched and bool(ep.processed_file_path)
     )
-    btn_limpar: Optional[str] = None
+    btn_limpar: str | None = None
     if assistidos_com_video > 0:
         if anime.watched_disk_usage_bytes > 0:
             btn_limpar = f"Limpar assistidos ({formatar_tamanho_bytes(anime.watched_disk_usage_bytes)})"

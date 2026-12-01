@@ -1,9 +1,8 @@
 """Servico responsavel pelo disparo do tradutor de legendas e gravacao na biblioteca."""
 from __future__ import annotations
 
-from dataclasses import replace
 import os
-from typing import Optional
+from dataclasses import replace
 
 from ..domain.enums import EpisodeStatus
 from ..domain.models import PostProcessRequest, SearchProfile, TrackedEpisode
@@ -105,9 +104,9 @@ class ProcessadorLegendasService:
     def salvar_pronto(
         self,
         ep: TrackedEpisode,
-        raw_path: Optional[str],
+        raw_path: str | None,
         processed_path: str,
-        fonte_legenda: Optional[str] = None,
+        fonte_legenda: str | None = None,
     ) -> TrackedEpisode:
         """Atualiza episodio para PRONTO_PARA_ASSISTIR com caminho do arquivo processado."""
         fonte = fonte_legenda or ep.fonte_legenda or "PENDENTE"
