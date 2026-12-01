@@ -50,6 +50,30 @@ def test_sanitizar_nome_pasta() -> None:
     assert sanitizar_nome_pasta("   ...") == "Anime"
 
 
+def test_sanitizar_nome_pasta_limita_titulo_longo_contra_max_path_windows() -> None:
+    import os
+
+    titulo_longo = (
+        "Tsuihou Sareta Cheat Fuyo Majutsushi wa Kimama na Second Life wo Ouka Suru. "
+        "Ore wa Buki dake ja Naku, Arayuru Mono ni Kyouka Point wo Fuyo Dekiru shi, "
+        "Ore no Ishi de Itsudemo Kouka wo Kaijo Dekiru kedo, Nokotta Hitotachi Daijoubu"
+    )
+    pasta = sanitizar_nome_pasta(titulo_longo)
+    assert len(pasta) <= 80
+    assert not pasta.endswith((" ", "."))
+    caminho_completo = os.path.join(
+        "D:/Animes/temporada/BibliotecaOmnime_temp_downloads",
+        pasta,
+        "[SubsPlease] Chii Fuyo - 09 (1080p) [556D22F0].mkv",
+    )
+    assert len(caminho_completo) < 260
+    assert sanitizar_nome_pasta(titulo_longo) == pasta
+    assert sanitizar_nome_pasta(f"{titulo_longo} Season 2") != pasta
+    assert sanitizar_nome_pasta("CON") != "CON"
+    assert sanitizar_nome_pasta("nul") != "nul"
+    assert sanitizar_nome_pasta("LPT1") != "LPT1"
+
+
 def test_sincronizar_temporada_e_gerenciar_watchlist_com_recap(tmp_path: Path) -> None:
     orq, repo, metadata, *_ = _criar_dependencias_mock(tmp_path)
     agora = datetime.now(UTC)

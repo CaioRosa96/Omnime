@@ -10,6 +10,15 @@ import threading
 from ..domain.formatadores import parse_iso_utc as parse_iso_utc
 
 NOME_PASTA_TEMP_DOWNLOADS = "_temp_downloads"
+LIMITE_NOME_PASTA_WINDOWS = 80
+_NOMES_RESERVADOS_WINDOWS = frozenset({
+    "CON",
+    "PRN",
+    "AUX",
+    "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+})
 _CHUNK_HASH_BYTES = 1024 * 1024
 
 
@@ -129,11 +138,28 @@ def copiar_video_para_biblioteca(
     return destino_final
 
 
-def sanitizar_nome_pasta(titulo: str) -> str:
-    """Remove caracteres invalidos no sistema de arquivos Windows mantendo leitura limpa."""
+def _truncar_nome_pasta_deterministico(limpo: str, max_len: int) -> str:
+    if len(limpo) <= max_len:
+        return limpo
+    digest = hashlib.sha256(limpo.lower().encode("utf-8")).hexdigest()[:6]
+    sufixo = f"_{digest}"
+    orcamento = max(1, max_len - len(sufixo))
+    bruto = limpo[:orcamento]
+    if " " in bruto:
+        ultimo_espaco = bruto.rfind(" ")
+        if ultimo_espaco >= orcamento // 2:
+            bruto = bruto[:ultimo_espaco]
+    prefixo = bruto.rstrip(" .,-_") or limpo[:orcamento].rstrip(" .")
+    return f"{prefixo}{sufixo}" if prefixo else f"Anime{sufixo}"
+
+
+def sanitizar_nome_pasta(titulo: str, max_len: int = LIMITE_NOME_PASTA_WINDOWS) -> str:
+    """Remove caracteres invalidos, nomes reservados e excesso de tamanho para evitar MAX_PATH."""
     limpo = re.sub(r'[<>:"/\\|?*]+', " ", titulo or "Anime")
-    limpo = re.sub(r"\s+", " ", limpo).strip(" .")
-    return limpo or "Anime"
+    limpo = re.sub(r"\s+", " ", limpo).strip(" .") or "Anime"
+    if limpo.upper() in _NOMES_RESERVADOS_WINDOWS:
+        limpo = f"{limpo}_anime"
+    return _truncar_nome_pasta_deterministico(limpo, max(16, int(max_len)))
 
 
 def obter_pasta_temp_downloads_legada(
