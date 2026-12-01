@@ -22,6 +22,7 @@ from omnime.domain.models import (
 )
 from omnime.infra.config_store import EnvJsonConfigStore
 from omnime.orquestrador import OrquestradorOmnime
+from omnime.ports.managed_qbittorrent_port import ResultadoPreparacaoQB
 from omnime.presentation.contracts import (
     AnimeSeasonCardDTO,
     AppConfigDTO,
@@ -146,12 +147,31 @@ class FakePlayer:
     def parar(self) -> None: pass
 
 
+class FakeManagedQBittorrent:
+    def __init__(self, exe_path: str) -> None: self._exe_path = exe_path
+    def detectar_executavel(self, caminho_customizado: str = "") -> str: return caminho_customizado or self._exe_path
+    def garantir_perfil_e_credenciais(
+        self, profile_dir: str, url_atual: str, usuario_atual: str, senha_atual: str
+    ) -> ResultadoPreparacaoQB:
+        _ = profile_dir
+        return ResultadoPreparacaoQB(url_atual, usuario_atual, senha_atual, 18080, "", False)
+    def garantir_em_execucao(
+        self, exe_path: str, profile_dir: str, url: str, testar_online: Callable[[], bool], forcar: bool = False
+    ) -> tuple[bool, str]:
+        _ = (exe_path, profile_dir, url, testar_online, forcar)
+        return True, "ok"
+    def encerrar_se_gerenciado(self, encerrar_api_cb: Callable[[], bool]) -> bool:
+        _ = encerrar_api_cb
+        return False
+
+
 def _criar_controlador(tmp_path, capa_path="", player_status=None):
     orq = OrquestradorOmnime(
         repo=RepositorioSqlite(str(tmp_path / "omnime.db")), metadata=FakeMetadata(capa_path),
         indexer=FakeIndexer(), downloader=FakeDownloader(), post_processor=FakePostProcessor(),
         player=FakePlayer(player_status or PlayerSessionStatus(False, None, 0, 0, 0)),
         library_dir=str(tmp_path / "Bib"),
+        managed_qbittorrent=FakeManagedQBittorrent(str(tmp_path / "qbittorrent.exe")),
     )
     view = FakeView()
     return ControladorApp(view, orq, executor_assincrono=False, caminho_env=str(tmp_path / ".env")), view, orq

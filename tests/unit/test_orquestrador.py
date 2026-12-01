@@ -26,6 +26,9 @@ def _criar_dependencias_mock(tmp_path: Path):
     downloader = MagicMock()
     post_processor = MagicMock()
     player = MagicMock()
+    managed_qb = MagicMock()
+    managed_qb.detectar_executavel.return_value = str(tmp_path / "qbittorrent.exe")
+    managed_qb.encerrar_se_gerenciado.return_value = False
     eventos: list[tuple[str, object]] = []
     lib_dir = tmp_path / "Biblioteca"
     orq = OrquestradorOmnime(
@@ -36,6 +39,7 @@ def _criar_dependencias_mock(tmp_path: Path):
         post_processor=post_processor,
         player=player,
         library_dir=str(lib_dir),
+        managed_qbittorrent=managed_qb,
         on_event_callback=lambda ev, p: eventos.append((ev, p)),
     )
     return orq, repo, metadata, indexer, downloader, post_processor, player, lib_dir, eventos
