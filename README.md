@@ -34,14 +34,21 @@ O projeto combina **MVC desacoplado de toolkit** na camada visual com **Arquitet
 - **Python:** 3.11 ou superior.
 - **Ferramentas externas opcionais/auxiliares:**
   - [qBittorrent](https://www.qbittorrent.org/) (instalado via sistema, Winget em 1 clique ou `bin/qbittorrent/`, gerenciado automaticamente em perfil isolado na porta `18080` ou conectado em modo avançado).
-  - [MPC-HC (clsid2/mpc-hc)](https://github.com/clsid2/mpc-hc/releases) (instalado ou baixado em `bin/mpc-hc/` pelas Configurações).
-  - [TradutorDeLegendas](https://github.com/CaioRosa96/TradutorDeLegendas) (configurado ou baixado/atualizado em `bin/TradutorLegendas/` pelas Configurações).
+  - [MPC-HC (clsid2/mpc-hc)](https://github.com/clsid2/mpc-hc/releases) (instalado ou baixado em `bin/mpc-hc/` pelo Assistente Inicial ou Configurações).
+  - [TradutorDeLegendas](https://github.com/CaioRosa96/TradutorDeLegendas) (configurado ou baixado/atualizado em `bin/TradutorLegendas/` pelo Assistente Inicial ou Configurações).
+  - [MKVToolNix](https://mkvtoolnix.download/) (`mkvmerge.exe` para mesclagem de legendas traduzidas, instalado em 1 clique via Winget ou portátil em `bin/mkvtoolnix/`).
 
 ### Uso via Release Pronta (Windows `.exe`)
 
-1. Baixe `Omnime-v1.8.1-win64.zip` e `SHA256SUMS.txt` e extraia em uma pasta com permissão de escrita do usuário (ex.: `C:\Programas\Omnime`).
-2. (Opcional recomendado) Confira a integridade em PowerShell antes de extrair: `Get-FileHash .\Omnime-v1.8.1-win64.zip -Algorithm SHA256`.
-3. Execute `Omnime.exe` e use o banner de boas-vindas (**Preparar tudo automaticamente**) para configurar Downloads, Player e Legendas em 1 clique.
+**Opção 1 — Instalador Windows 1-Clique (Recomendado):**
+1. Baixe `Omnime-v1.9.0-Setup.exe` (e opcionalmente `SHA256SUMS.txt`).
+2. Execute o instalador (instala por usuário em `%LocalAppData%\Programs\Omnime`, sem exigir administrador e compatível com auto-atualizações futuras).
+3. Na primeira abertura, siga o **Assistente Inicial** para escolher sua pasta da Biblioteca e configurar as 4 ferramentas necessárias em 1 clique (**Instalar e Preparar Tudo**) ou individualmente.
+
+**Opção 2 — Versão Portátil (`.zip`):**
+1. Baixe `Omnime-v1.9.0-win64.zip` e `SHA256SUMS.txt` e extraia em uma pasta com permissão de escrita do usuário (ex.: `C:\Programas\Omnime`).
+2. (Opcional recomendado) Confira a integridade em PowerShell antes de extrair: `Get-FileHash .\Omnime-v1.9.0-win64.zip -Algorithm SHA256`.
+3. Execute `Omnime.exe` e conclua o **Assistente Inicial** (`4/4` ferramentas prontas).
 
 ### Configuração do Ambiente Local (Código-Fonte)
 

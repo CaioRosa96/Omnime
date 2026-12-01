@@ -4,6 +4,33 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.9.0] - 2026-12-01
+
+### Adicionado
+- **Assistente de Configuração Inicial Bloqueante (`WizardConfiguracaoInicialQt` + `wizard_inicial_presenter.py`):**
+  - Bloqueia o acesso à Grade Semanal/Watchlist e mantém o agendador pausado no boot enquanto as 4 ferramentas essenciais (**qBittorrent**, **MPC-HC**, **Tradutor de Legendas** e **MKVToolNix**) não estiverem prontas (`4/4`).
+  - Passo 1 com escolha da pasta da Biblioteca (com espaço livre no disco) e 3 perfis iniciais (**Recomendado**, **Compacto** e **Personalizado**); Passo 2 com progresso automático **Instalar e Preparar Tudo**, opções individuais por ferramenta (`Preparar / Conectar`, `Baixar Portátil`, `Instalar (Winget)`, `Detectar`) e acesso à configuração manual; Passo 3 de conclusão para liberar a interface e sincronizar a temporada.
+- **Suporte Completo ao MKVToolNix Sidecar (`detector_ferramentas.py`, `instalador_dependencias.py`, `tradutor_cli_adapter.py`, `controlador_ferramentas.py`):**
+  - Detecção automática de `mkvmerge.exe` (portátil em `bin/mkvtoolnix/`, registro ou `PATH`), instalação silenciosa via Winget (`MoritzBunkus.MKVToolNix`), injeção automática no `PATH` do subprocesso tradutor, status real na sidebar/onboarding (`4/4`) e verificação no `Omnime.py --check`.
+- **Resumo Vivo de Armazenamento e Limpeza Segura de Sobras (`LimpezaOrfaosService`, `ArmazenamentoControllerPort`, `storage_presenter.py`, `PainelLimpezaSobrasQt`):**
+  - Resumo deduplicado por inode em **Config -> Geral** (`Biblioteca`, `Downloads em andamento` sem dupla contagem de hardlinks, `Livre no disco` e contagem de sobras limpáveis) com atualização automática após operações.
+  - Fluxo inline não-bloqueante (**Limpar Sobras e Órfãos**) com dois checkboxes independentes (`[x]` sobras de downloads e episódios já assistidos; `[ ]` vídeos na Biblioteca fora da Watchlist atual), proteção estrita de episódios ativos/batches por caminho, inode e `torrent_hash`, tolerância a arquivos em uso (`PermissionError`) e atualização automática no SQLite.
+- **Instalador Windows 1-Clique e Pipeline de Release Dual (`packaging/omnime_setup.iss`, `packaging/inno_installer.py`, `.github/workflows/release.yml`):**
+  - Geração de `Omnime-v{versao}-Setup.exe` via Inno Setup 6 (`PrivilegesRequired=lowest` em `{localappdata}\Programs\Omnime`, Português do Brasil, atalhos opcionais e preservação integral de `.env`, bancos, `Biblioteca/`, `bin/` e `qbittorrent_profile/` em upgrades) mantendo conformidade LGPLv3/GPL `--onedir` sem `--add-binary`.
+  - Nova flag `--com-instalador` em `packaging/build.py` e publicação dual (`Setup.exe`, `.zip` portátil e `SHA256SUMS.txt` multi-artefato) com seleção exclusiva do `.zip` preservada no `VerificadorAtualizacaoGithub`.
+- Suítes unitárias dedicadas `tests/unit/test_mkvtoolnix_e_wizard_inicial.py`, `tests/unit/test_limpeza_orfaos_e_qol_armazenamento.py` e `tests/unit/test_instalador_inno_e_release.py`.
+
+### Corrigido
+- **Sondagem TCP rápida no `QBittorrentAdapter`:** evita múltiplas esperas longas de timeout quando a WebUI local está fechada, acelerando a resposta inicial do Wizard para menos de 1 segundo em instalações limpas.
+- **Proteção contra boot prematuro em instalações virgens:** `ControladorConfiguracao.garantir_qbittorrent_boot()` não inicia nem grava perfil antes do Wizard quando `.env` e `preferencias.json` ainda não existem; `atualizar_status()` não pula o Passo 1 antes da confirmação do usuário.
+- Eliminado o aviso de console `QFont::setPointSize: Point size <= 0 (-1)` na inicialização do Qt (`InterfaceGraficaQt`).
+
+### Alterado
+- **Revisão Global de Linguagem em PT-BR (QoL):** substituição de termos técnicos em painéis, cartões e modais (`Otimizar Espaço em Disco`, `Vincular Pacote de Episódios`, `Limpar vídeos assistidos`, `Nomes Alternativos`, `Priorizar pacotes completos`, `Endereço Web`, entre outros) e ocultação do botão `Mover Pasta Temporária Antiga` quando `_temp_downloads` não existe.
+- Atualização de `InfoVersao.NUMERO` para `1.9.0` e documentação técnica sincronizada (`README.md`, `AGENTS.md`, `docs/README.md`, `docs/arquitetura/CONTEXTO.md` e `packaging/build.py`).
+
+---
+
 ## [1.8.1] - 2026-12-01
 
 ### Corrigido
