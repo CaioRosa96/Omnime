@@ -2,13 +2,29 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
+import importlib.util
 import os
 import shutil
 import subprocess
+import sys
 import zipfile
+from typing import Any
 
 DIRETORIO_RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _carregar_inno_installer() -> Any:
+    nome_mod = "omnime_inno_installer"
+    if nome_mod in sys.modules:
+        return sys.modules[nome_mod]
+    caminho = os.path.join(os.path.dirname(os.path.abspath(__file__)), "inno_installer.py")
+    spec = importlib.util.spec_from_file_location(nome_mod, caminho)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Nao foi possivel carregar {caminho}")
+    modulo = importlib.util.module_from_spec(spec)
+    sys.modules[nome_mod] = modulo
+    spec.loader.exec_module(modulo)
+    return modulo
 MODULOS_QT_OCIOSOS: tuple[str, ...] = (
     "PySide6.Qt3DAnimation",
     "PySide6.Qt3DCore",
@@ -52,7 +68,7 @@ def _obter_versao_build() -> str:
 
         return str(InfoVersao.NUMERO)
     except Exception:
-        return "1.8.1"
+        return "1.9.0"
 
 
 def obter_pyinstaller_exec(diretorio_raiz: str | None = None) -> str:
@@ -180,14 +196,6 @@ def _deve_incluir_na_release(rel_parts: tuple[str, ...], eh_dir: bool = False) -
     return True
 
 
-def _calcular_sha256_streaming(caminho: str) -> str:
-    digest = hashlib.sha256()
-    with open(caminho, "rb") as arq:
-        while pedaco := arq.read(65536):
-            digest.update(pedaco)
-    return digest.hexdigest().lower()
-
-
 def empacotar_zip_release(
     diretorio_base: str,
     versao: str | None = None,
@@ -222,12 +230,50 @@ def empacotar_zip_release(
         os.remove(caminho_zip)
     os.replace(caminho_zip_tmp, caminho_zip)
 
-    sha256_zip = _calcular_sha256_streaming(caminho_zip)
-    caminho_sums = os.path.join(pasta_dist_raiz, "SHA256SUMS.txt")
-    with open(caminho_sums, "w", encoding="utf-8") as arq_sums:
-        arq_sums.write(f"{sha256_zip}  {nome_zip}\n")
-
+    inno = _carregar_inno_installer()
+    caminho_sums = str(inno.gravar_sha256sums(pasta_dist_raiz, (caminho_zip,)))
     return caminho_zip, caminho_sums
+
+
+def empacotar_instalador_release(
+    diretorio_base: str,
+    versao: str | None = None,
+    iscc_exec: str | None = None,
+) -> str:
+    """Compila Omnime-v{versao}-Setup.exe via Inno Setup usando staging Sidecar limpo."""
+    ver = (versao or _obter_versao_build()).strip().lstrip("vV")
+    inno = _carregar_inno_installer()
+    return str(
+        inno.compilar_instalador_inno(
+            diretorio_base=diretorio_base,
+            versao=ver,
+            filtro_inclusao=_deve_incluir_na_release,
+            iscc_exec=iscc_exec,
+        )
+    )
+
+
+def empacotar_release_completa(
+    diretorio_base: str,
+    versao: str | None = None,
+    incluir_instalador: bool = False,
+    iscc_exec: str | None = None,
+) -> tuple[str, str | None, str]:
+    """Gera pacote .zip (e opcionalmente Setup.exe) consolidando dist/SHA256SUMS.txt."""
+    ver = (versao or _obter_versao_build()).strip().lstrip("vV")
+    caminho_zip, caminho_sums = empacotar_zip_release(diretorio_base, versao=ver)
+    if not incluir_instalador:
+        return caminho_zip, None, caminho_sums
+
+    caminho_setup = empacotar_instalador_release(
+        diretorio_base,
+        versao=ver,
+        iscc_exec=iscc_exec,
+    )
+    pasta_dist_raiz = os.path.join(diretorio_base, "dist")
+    inno = _carregar_inno_installer()
+    caminho_sums = str(inno.gravar_sha256sums(pasta_dist_raiz, (caminho_zip, caminho_setup)))
+    return caminho_zip, caminho_setup, caminho_sums
 
 
 def desproteger_arquivos_dist(pasta_dist: str) -> None:
@@ -248,6 +294,7 @@ def compilar_executavel(
     modo_onefile: bool = False,
     incluir_preferencias: bool = False,
     empacotar_release: bool = False,
+    gerar_instalador: bool = False,
 ) -> None:
     """Executa o empacotamento completo do Omnime gerando pasta dist com estrutura Sidecar."""
     desproteger_arquivos_dist(os.path.join(DIRETORIO_RAIZ, "dist"))
@@ -264,9 +311,14 @@ def compilar_executavel(
         incluir_preferencias=incluir_preferencias,
     )
     print(f"[BUILD] Distribuicao Sidecar concluida com sucesso em: {pasta_final}")
-    if empacotar_release:
-        caminho_zip, caminho_sums = empacotar_zip_release(DIRETORIO_RAIZ)
+    if empacotar_release or gerar_instalador:
+        caminho_zip, caminho_setup, caminho_sums = empacotar_release_completa(
+            DIRETORIO_RAIZ,
+            incluir_instalador=gerar_instalador,
+        )
         print(f"[BUILD] Pacote de release gerado: {caminho_zip}")
+        if caminho_setup:
+            print(f"[BUILD] Instalador Windows gerado: {caminho_setup}")
         print(f"[BUILD] Checksums SHA-256 gravados em: {caminho_sums}")
 
 
@@ -288,11 +340,17 @@ def main() -> None:
         action="store_true",
         help="Empacota dist/Omnime em .zip limpo de release e gera SHA256SUMS.txt.",
     )
+    parser.add_argument(
+        "--com-instalador",
+        action="store_true",
+        help="Compila também Omnime-v{versao}-Setup.exe via Inno Setup e atualiza SHA256SUMS.txt.",
+    )
     args = parser.parse_args()
     compilar_executavel(
         modo_onefile=args.onefile,
         incluir_preferencias=args.incluir_preferencias,
         empacotar_release=args.pacote_release,
+        gerar_instalador=args.com_instalador,
     )
 
 

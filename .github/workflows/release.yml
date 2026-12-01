@@ -68,8 +68,21 @@ jobs:
             throw "Tag '$($env:GITHUB_REF_NAME)' diverge de InfoVersao.NUMERO ('$tagEsperada')."
           }
 
-      - name: Compilar distribuicao Sidecar (--onedir) e gerar SHA256SUMS.txt
-        run: python packaging/build.py --pacote-release
+      - name: Garantir Inno Setup 6 (ISCC.exe) disponivel no runner
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidato = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidato) {
+              "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              choco install innosetup -y --no-progress
+              if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar Inno Setup no runner." }
+            }
+          }
+
+      - name: Compilar distribuicao Sidecar (--onedir), instalador e SHA256SUMS.txt
+        run: python packaging/build.py --pacote-release --com-instalador
 
       - name: Verificar conformidade LGPLv3, integridade SHA-256 e ausencia de .env
         run: |
@@ -78,29 +91,34 @@ jobs:
             throw "Falha ao ler InfoVersao.NUMERO."
           }
           $zipPath = Join-Path "dist" "Omnime-v$versaoCodigo-win64.zip"
+          $setupPath = Join-Path "dist" "Omnime-v$versaoCodigo-Setup.exe"
           if (-not (Test-Path $zipPath)) { throw "Pacote esperado '$zipPath' nao encontrado em dist/." }
+          if (-not (Test-Path $setupPath)) { throw "Instalador esperado '$setupPath' nao encontrado em dist/." }
           $sums = Join-Path "dist" "SHA256SUMS.txt"
           if (-not (Test-Path $sums)) { throw "SHA256SUMS.txt nao encontrado em dist/." }
           if (-not (Test-Path "dist\Omnime\Omnime.exe")) { throw "dist\Omnime\Omnime.exe ausente." }
           if (-not (Test-Path "dist\Omnime\LICENSES")) { throw "dist\Omnime\LICENSES ausente (conformidade LGPLv3)." }
           $env:RELEASE_ZIP_PATH = (Resolve-Path $zipPath).Path
+          $env:RELEASE_SETUP_PATH = (Resolve-Path $setupPath).Path
           $env:RELEASE_SUMS_PATH = (Resolve-Path $sums).Path
           @'
           import hashlib, os, pathlib, zipfile
 
           zip_path = pathlib.Path(os.environ["RELEASE_ZIP_PATH"])
+          setup_path = pathlib.Path(os.environ["RELEASE_SETUP_PATH"])
           sums_text = pathlib.Path(os.environ["RELEASE_SUMS_PATH"]).read_text(encoding="utf-8")
-          sha_real = hashlib.sha256(zip_path.read_bytes()).hexdigest().lower()
-          assert f"{sha_real}  {zip_path.name.lower()}" in sums_text.lower(), (
-              "SHA-256 ou nome do pacote divergente em SHA256SUMS.txt"
-          )
+          for artefato in (zip_path, setup_path):
+              sha_real = hashlib.sha256(artefato.read_bytes()).hexdigest().lower()
+              assert f"{sha_real}  {artefato.name.lower()}" in sums_text.lower(), (
+                  f"SHA-256 ou nome divergente em SHA256SUMS.txt para {artefato.name}"
+              )
+              print("Validado:", artefato.name, sha_real)
           with zipfile.ZipFile(zip_path) as zf:
               nomes = [n.lower() for n in zf.namelist()]
               assert not any(n.endswith("/.env") or n == ".env" for n in nomes), ".env vazou no pacote!"
               assert any(n.endswith("/omnime.exe") for n in nomes), "Omnime.exe ausente no zip!"
               assert any("/_internal/" in n for n in nomes), "_internal/ ausente no zip!"
               assert any("/licenses/" in n for n in nomes), "LICENSES/ ausente no zip!"
-          print("Pacote de release validado:", zip_path.name, sha_real)
           '@ | python -
 
       - name: Publicar artefatos da compilacao
@@ -109,6 +127,7 @@ jobs:
           name: omnime-win64-release
           path: |
             dist/Omnime-v*-win64.zip
+            dist/Omnime-v*-Setup.exe
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -122,10 +141,11 @@ jobs:
             throw "Falha ao ler InfoVersao.NUMERO."
           }
           $zip = (Resolve-Path (Join-Path "dist" "Omnime-v$versaoCodigo-win64.zip")).Path
+          $setup = (Resolve-Path (Join-Path "dist" "Omnime-v$versaoCodigo-Setup.exe")).Path
           $sums = (Resolve-Path "dist/SHA256SUMS.txt").Path
           gh release view "$env:GITHUB_REF_NAME" *> $null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload "$env:GITHUB_REF_NAME" "$zip" "$sums" --clobber
+            gh release upload "$env:GITHUB_REF_NAME" "$setup" "$zip" "$sums" --clobber
           } else {
-            gh release create "$env:GITHUB_REF_NAME" "$zip" "$sums" --title "Omnime $env:GITHUB_REF_NAME" --generate-notes
+            gh release create "$env:GITHUB_REF_NAME" "$setup" "$zip" "$sums" --title "Omnime $env:GITHUB_REF_NAME" --generate-notes
           }
