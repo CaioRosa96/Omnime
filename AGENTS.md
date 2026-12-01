@@ -85,7 +85,7 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   .\venv\Scripts\ruff.exe check omnime tests packaging Omnime.py
   .\venv\Scripts\mypy.exe omnime
   ```
-- **Inicializacao e Diagnostico da Aplicacao (v1.8.0):**
+- **Inicializacao e Diagnostico da Aplicacao (v1.8.1):**
   ```powershell
   .\venv\Scripts\python.exe Omnime.py --check
   .\venv\Scripts\python.exe Omnime.py

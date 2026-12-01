@@ -2,7 +2,7 @@
 
 Documento de memoria tecnica do projeto **Omnime**. Consolida o escopo, as decisoes arquiteturais fechadas, os contratos de integracao e os riscos mapeados. Este arquivo e a fonte de verdade para desenvolvedores e agentes de IA e deve ser atualizado conforme as decisoes forem confirmadas.
 
-Status: **v1.8.0 — Evolucao de Qualidade, CI/CD, Governanca Arquitetural AST, Decomposicao ISP e PySide6 (Qt 6)**.
+Status: **v1.8.1 — Evolucao de Qualidade, CI/CD, Governanca Arquitetural AST, Decomposicao ISP e PySide6 (Qt 6)**.
 
 ---
 
@@ -201,14 +201,14 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
 
 ---
 
-## 8. Estado Atual e Evolucao (v1.8.0)
+## 8. Estado Atual e Evolucao (v1.8.1)
 
-1. **Qualidade, CI/CD, Governanca AST e Decomposicao Estrutural (v1.8.0):**
+1. **Qualidade, CI/CD, Governanca AST e Decomposicao Estrutural (v1.8.0 / v1.8.1):**
    - Esteira GitHub Actions em `.github/workflows/tests.yml` (executando `ruff`, `mypy`, `pytest` com `pytest-cov --cov-branch` e gate automatizado de `>= 85%` de linhas e `>= 65%` de branches no nucleo nao-GUI, `tests/e2e` e `Omnime.py --check`) e `.github/workflows/release.yml` (build sidecar `--onedir`, validacao LGPLv3/SHA-256 e publicacao em tags `v*`), alem de suite smoke E2E deterministica em `tests/e2e/` e blindagem da auto-atualizacao (`controlador_atualizacao.py` e `aplicador_atualizacao.py` com `100%` de branches).
-   - Eliminacao dos 5 shims legados e fechamento dos 6 vazamentos de `omnime.infra` via novas portas (`SeasonCachePort` e `SynopsisCachePort`), expansao das fitness functions AST (`TestMetricasCoesaoAst`, isolamento de `domain/`, bloqueio de `os.getenv`/`environ`, conformidade `isinstance` em todas as portas e fakes), endurecimento de `[tool.ruff.lint]` com `CC <= 12` (`pyproject.toml`) e decomposicao ISP/SRP de `ControladorApp` (`ControladorDiagnostico`, `ControladorEventos`) e `OrquestradorOmnime` (`CoordenadorCicloPipelineService`, `CoordenadorBibliotecaService`, `GerenciadorQBittorrentService`).
+   - Eliminacao dos 5 shims legados e fechamento dos 6 vazamentos de `omnime.infra` via novas portas (`SeasonCachePort` e `SynopsisCachePort`), expansao das fitness functions AST (`TestMetricasCoesaoAst`, isolamento de `domain/`, bloqueio de `os.getenv`/`environ`, conformidade `isinstance` em todas as portas e fakes), endurecimento de `[tool.ruff.lint]` com `CC <= 12` (`pyproject.toml`), protecao contra estouro de `MAX_PATH` em nomes de pastas de obras longas (`sanitizar_nome_pasta`) e decomposicao ISP/SRP de `ControladorApp` (`ControladorDiagnostico`, `ControladorEventos`) e `OrquestradorOmnime` (`CoordenadorCicloPipelineService`, `CoordenadorBibliotecaService`, `GerenciadorQBittorrentService`).
 2. **Verificador e Auto-Atualizador Seguro + Primeira Release Compilada (`UpdaterPort`, `verificador_atualizacao.py`, `aplicador_atualizacao.py`, `controlador_atualizacao.py`, `BannerAtualizacaoQt`):**
    - Verificacao silenciosa opcional no boot (`OMNIME_VERIFICAR_ATUALIZACOES`) e manual na aba **Sobre** para Omnime e `TradutorDeLegendas` em `bin/`, com validacao **SHA-256** obrigatoria, restricao HTTPS a hosts oficiais do GitHub, staging anti-ZipSlip e substituicao `--onedir` com backup/rollback quando `sys.frozen=True` (ou link para GitHub Releases quando em codigo-fonte).
-   - Empacotamento oficial via `packaging/build.py --pacote-release` gerando `dist/Omnime/Omnime.exe`, `LICENSES/` (LGPLv3 + terceiros), `Omnime-v1.8.0-win64.zip` e `SHA256SUMS.txt`.
+   - Empacotamento oficial via `packaging/build.py --pacote-release` gerando `dist/Omnime/Omnime.exe`, `LICENSES/` (LGPLv3 + terceiros), `Omnime-v1.8.1-win64.zip` e `SHA256SUMS.txt`.
 3. **Onboarding 1-Clique, Progressive Disclosure e MPC-HC Zero-Config (`onboarding_presenter.py`, `BannerOnboardingQt`, `SecaoExpansivelQt`, `mpchc_registro.py`):**
    - Faixa inicial nao-bloqueante exibindo checklist dos 3 servicos essenciais com acao unica `preparar_todos_servicos()` e persistencia `OMNIME_ONBOARDING_DISPENSADO` em `preferencias.json`.
    - Secoes avancadas recolhidas por padrao na aba Geral, nos cartoes Sidecar e nos modais de Acompanhamento e Perfil de Anime, alem de configuracao automatica da Web Interface do MPC-HC no Registro HKCU e recuperacao Just-in-Time ("Tentar Novamente" em `ERRO` e prompt inline para player ausente).

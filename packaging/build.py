@@ -52,7 +52,7 @@ def _obter_versao_build() -> str:
 
         return str(InfoVersao.NUMERO)
     except Exception:
-        return "1.8.0"
+        return "1.8.1"
 
 
 def obter_pyinstaller_exec(diretorio_raiz: str | None = None) -> str:

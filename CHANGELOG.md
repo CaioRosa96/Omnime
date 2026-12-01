@@ -4,6 +4,14 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.8.1] - 2026-12-01
+
+### Corrigido
+- Proteção contra estouro de `MAX_PATH` (260 caracteres no Windows, que causava prefixo `\\?\` e erro `file://?/...` em players como VLC) em `sanitizar_nome_pasta` (`omnime/services/caminhos_pipeline.py`), aplicando limite de 80 caracteres (`LIMITE_NOME_PASTA_WINDOWS`) com corte em limite de palavra + sufixo hash determinístico SHA-256 (`_xxxxxx`) e neutralização de nomes reservados do Windows (`CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`).
+- Adicionado teste de regressão dedicado em `tests/unit/test_orquestrador.py`.
+
+---
+
 ## [1.8.0] - 2026-12-01
 
 ### Adicionado
