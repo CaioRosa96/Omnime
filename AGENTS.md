@@ -14,7 +14,7 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   - `Omnime.py --check` executa diagnostico sem importar `PySide6`.
 - **Desacoplamento de Motores, Infraestrutura e Ferramentas:**
   - **Arquitetura Sidecar de Dependencias Externas (Mera Agregacao GPL / LGPLv3):** O executavel principal e empacotado limpo sem `--add-binary`. Utilitarios externos (MPC-HC, TradutorLegendas, MKVToolNix) residem exclusivamente na pasta `bin/` externa ou no sistema operacional. Em builds `pyside6`, `--onefile` e bloqueado e `LICENSES/` e preservado.
-  - **Infraestrutura Isolada (`omnime/infra/`):** `paths.py`, `config_store.py` (`EnvJsonConfigStore` sem mutar `os.environ` em runtime, mantendo `.env` + `preferencias.json` sincronizados sem vazar segredos), `season_cache_store.py`, `mpchc_ini.py`, `mpchc_registro.py`, `qbittorrent_pbkdf2.py`, `qbittorrent_ini.py`, `qbittorrent_process_manager.py`, `system_launcher.py`, `baixador_releases.py`, `instalador_dependencias.py`, `verificador_atualizacao.py` e `aplicador_atualizacao.py`. `omnime/config.py` e mantido apenas como fachada retrocompatível.
+  - **Infraestrutura Isolada (`omnime/infra/`):** `paths.py`, `config_store.py` (`EnvJsonConfigStore` sem mutar `os.environ` em runtime, mantendo `.env` + `preferencias.json` sincronizados sem vazar segredos), `season_cache_store.py` (`SeasonCachePort`), `synopsis_cache_store.py` (`SynopsisCachePort`), `mpchc_ini.py`, `mpchc_registro.py`, `qbittorrent_pbkdf2.py`, `qbittorrent_ini.py`, `qbittorrent_process_manager.py`, `system_launcher.py`, `baixador_releases.py`, `instalador_dependencias.py`, `verificador_atualizacao.py` e `aplicador_atualizacao.py`. Os 5 shims legados (`contratos_ui.py`, `mapeadores_ui.py`, `config.py`, `services/baixador_releases.py`, `services/instalador_dependencias.py`) foram removidos.
   - **Verificador e Auto-Atualizador Seguro (`UpdaterPort`):** `VerificadorAtualizacaoGithub` + `AplicadorAtualizacaoOmnime` + `ControladorAtualizacao` validam assinaturas **SHA-256** (`SHA256SUMS.txt` / `asset.digest`), restringem URLs a `https://` de hosts GitHub e aplicam substituicao `--onedir` (quando `sys.frozen=True`) com backup `.bak`, rollback e preservacao total de `.env`, `preferencias.json`, `omnime.db*`, `Biblioteca/` e `bin/`. `packaging/build.py --pacote-release` gera `.exe` (`--onedir`), `LICENSES/`, `.zip` de release e `SHA256SUMS.txt`.
   - **Eventos e Composition Root:** `omnime/events.py` define `AppEvent` tipado (`LogEmitido`, `WatchlistAlterada`, `EpisodioAtualizado`, `CicloConcluido`) e `omnime/bootstrap.py` centraliza a montagem de adaptadores, `ConfigStorePort`, `ManagedQBittorrentPort` e `AdapterFactoryPort`.
   - O **TradutorLegendas26** roda como processo filho isolado via CLI Headless (`subprocess.run` com `CREATE_NO_WINDOW`).
@@ -30,7 +30,8 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   - Desabilitado por padrao: oculta botoes de log (`Console de Logs`, `Pasta de Logs`), `Ferramentas Dev` (`ModalFerramentasDevQt`), atalhos de banco/cache, limpeza de cache com confirmacao inline, diagnostico sem segredos, nivel `INFO`/`DEBUG`, metadados tecnicos (`AniList ID`, `ID`, `Retries`, `UTC`, `Hash`), `Resetar Erro` e `Forçar Busca (Dev)` (`forcar_futuro=True`).
 - **O que NAO fazer (guardado por Fitness Functions AST em `tests/unit/test_arquitetura_hexagonal_dry.py`):**
   - Proibir `tkinter`, `_tkinter` e `customtkinter` em todo o repositorio `omnime/`, e nao importar `PySide6` fora de `omnime/ui/pyside6/`.
-  - Nao importar `omnime.adapters`, `omnime.repositories`, `GerenciadorConfig` ou mutar `os.environ` em `presentation/`, `ui/`, `controlador*.py`, `services/` ou `orquestrador.py`.
+  - Nao importar `omnime.adapters`, `omnime.repositories`, `GerenciadorConfig` ou mutar/ler `os.environ`/`os.getenv` em `presentation/`, `ui/`, `controlador*.py`, `services/` ou `orquestrador.py`, nem importar `omnime.infra` em `services/`, `controlador*.py`, `ports/` ou `orquestrador.py`.
+  - Respeitar o teto de complexidade ciclomática `CC <= 12` (`ruff C901`) e os limites de métodos públicos em fachadas verificados por `TestMetricasCoesaoAst`.
   - Nao chamar rede, SQLite ou subprocessos em `presentation/` ou `ui/`.
   - Nao copiar `.env` em `packaging/build.py`.
   - Nao sobrescrever arquivos em seeding na pasta do qBittorrent.
@@ -84,7 +85,7 @@ Este documento centraliza a memoria tecnica, decisoes arquiteturais, regras de d
   .\venv\Scripts\ruff.exe check omnime tests packaging Omnime.py
   .\venv\Scripts\mypy.exe omnime
   ```
-- **Inicializacao e Diagnostico da Aplicacao (v1.7.0):**
+- **Inicializacao e Diagnostico da Aplicacao (v1.8.0):**
   ```powershell
   .\venv\Scripts\python.exe Omnime.py --check
   .\venv\Scripts\python.exe Omnime.py

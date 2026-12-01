@@ -2,7 +2,7 @@
 
 Documento de memoria tecnica do projeto **Omnime**. Consolida o escopo, as decisoes arquiteturais fechadas, os contratos de integracao e os riscos mapeados. Este arquivo e a fonte de verdade para desenvolvedores e agentes de IA e deve ser atualizado conforme as decisoes forem confirmadas.
 
-Status: **v1.6.0 — Onboarding 1-Clique, Progressive Disclosure Global, qBittorrent e MPC-HC Zero-Config e PySide6 (Qt 6)** .
+Status: **v1.8.0 — Evolucao de Qualidade, CI/CD, Governanca Arquitetural AST, Decomposicao ISP e PySide6 (Qt 6)**.
 
 ---
 
@@ -112,7 +112,7 @@ Releases de anime frequentemente divergem do padrao ocidental `Nome.S01E01` e al
 
 ## 5. Arquitetura (Apresentacao Zero-GUI + Portas, Adaptadores e Dominio por Composicao)
 
-O aplicativo combina uma camada de apresentacao desacoplada de toolkit (`omnime/presentation/` + `ControladorApp` + fachada `omnime/ui/factory.py` com implementacao nativa exclusiva em `omnime/ui/pyside6/`) com **Arquitetura Hexagonal (Portas e Adaptadores)** e **Value Objects imutaveis** (`@dataclass(frozen=True, slots=True)`) no nucleo.
+O aplicativo combina uma camada de apresentacao desacoplada de toolkit (`omnime/presentation/` + `ControladorApp` composto pelos 7 subcontroladores ISP + fachada `omnime/ui/factory.py` com implementacao nativa exclusiva em `omnime/ui/pyside6/`) com **Arquitetura Hexagonal (Portas e Adaptadores)** e **Value Objects imutaveis** (`@dataclass(frozen=True, slots=True)`) no nucleo.
 
 ```
 +-------------------------------------------------------------------+
@@ -201,22 +201,27 @@ O **Omnime** e o **TradutorLegendas26** permanecem em **repositorios e executave
 
 ---
 
-## 8. Estado Atual e Evolucao (v1.7.0)
+## 8. Estado Atual e Evolucao (v1.8.0)
 
-1. **Verificador e Auto-Atualizador Seguro + Primeira Release Compilada (`UpdaterPort`, `verificador_atualizacao.py`, `aplicador_atualizacao.py`, `controlador_atualizacao.py`, `BannerAtualizacaoQt`):**
+1. **Qualidade, CI/CD, Governanca AST e Decomposicao Estrutural (v1.8.0):**
+   - Esteira GitHub Actions em `.github/workflows/tests.yml` (executando `ruff`, `mypy`, `pytest` com `pytest-cov --cov-branch` e gate automatizado de `>= 85%` de linhas e `>= 65%` de branches no nucleo nao-GUI, `tests/e2e` e `Omnime.py --check`) e `.github/workflows/release.yml` (build sidecar `--onedir`, validacao LGPLv3/SHA-256 e publicacao em tags `v*`), alem de suite smoke E2E deterministica em `tests/e2e/` e blindagem da auto-atualizacao (`controlador_atualizacao.py` e `aplicador_atualizacao.py` com `100%` de branches).
+   - Eliminacao dos 5 shims legados e fechamento dos 6 vazamentos de `omnime.infra` via novas portas (`SeasonCachePort` e `SynopsisCachePort`), expansao das fitness functions AST (`TestMetricasCoesaoAst`, isolamento de `domain/`, bloqueio de `os.getenv`/`environ`, conformidade `isinstance` em todas as portas e fakes), endurecimento de `[tool.ruff.lint]` com `CC <= 12` (`pyproject.toml`) e decomposicao ISP/SRP de `ControladorApp` (`ControladorDiagnostico`, `ControladorEventos`) e `OrquestradorOmnime` (`CoordenadorCicloPipelineService`, `CoordenadorBibliotecaService`, `GerenciadorQBittorrentService`).
+2. **Verificador e Auto-Atualizador Seguro + Primeira Release Compilada (`UpdaterPort`, `verificador_atualizacao.py`, `aplicador_atualizacao.py`, `controlador_atualizacao.py`, `BannerAtualizacaoQt`):**
    - Verificacao silenciosa opcional no boot (`OMNIME_VERIFICAR_ATUALIZACOES`) e manual na aba **Sobre** para Omnime e `TradutorDeLegendas` em `bin/`, com validacao **SHA-256** obrigatoria, restricao HTTPS a hosts oficiais do GitHub, staging anti-ZipSlip e substituicao `--onedir` com backup/rollback quando `sys.frozen=True` (ou link para GitHub Releases quando em codigo-fonte).
-   - Empacotamento oficial via `packaging/build.py --pacote-release` gerando `dist/Omnime/Omnime.exe`, `LICENSES/` (LGPLv3 + terceiros), `Omnime-v1.7.0-win64.zip` e `SHA256SUMS.txt`.
-2. **Onboarding 1-Clique, Progressive Disclosure e MPC-HC Zero-Config (`onboarding_presenter.py`, `BannerOnboardingQt`, `SecaoExpansivelQt`, `mpchc_registro.py`):**
+   - Empacotamento oficial via `packaging/build.py --pacote-release` gerando `dist/Omnime/Omnime.exe`, `LICENSES/` (LGPLv3 + terceiros), `Omnime-v1.8.0-win64.zip` e `SHA256SUMS.txt`.
+3. **Onboarding 1-Clique, Progressive Disclosure e MPC-HC Zero-Config (`onboarding_presenter.py`, `BannerOnboardingQt`, `SecaoExpansivelQt`, `mpchc_registro.py`):**
    - Faixa inicial nao-bloqueante exibindo checklist dos 3 servicos essenciais com acao unica `preparar_todos_servicos()` e persistencia `OMNIME_ONBOARDING_DISPENSADO` em `preferencias.json`.
    - Secoes avancadas recolhidas por padrao na aba Geral, nos cartoes Sidecar e nos modais de Acompanhamento e Perfil de Anime, alem de configuracao automatica da Web Interface do MPC-HC no Registro HKCU e recuperacao Just-in-Time ("Tentar Novamente" em `ERRO` e prompt inline para player ausente).
-2. **qBittorrent Zero-Config, Perfil Isolado e Diagnostico Inteligente (`omnime/infra/qbittorrent_*.py`, `QBittorrentAdapter`):**
+4. **qBittorrent Zero-Config, Perfil Isolado e Diagnostico Inteligente (`omnime/infra/qbittorrent_*.py`, `GerenciadorQBittorrentService`, `QBittorrentAdapter`):**
    - Modo Automatico Gerenciado com `--profile=<pasta>` em `qbittorrent_profile/`, gravacao atomica de `qBittorrent.ini` sem `configparser` (`[LegalNotice] Accepted=true`, loopback `127.0.0.1:18080`, `WebUI\UseUPnP=false`, `StartMinimized=true`), geracao de senha aleatoria e hash `PBKDF2-HMAC-SHA512`, auto-start serializado com cooldown, encerramento gracioso via `app_shutdown()` e modo avancado retrocompativel.
    - `QBittorrentAdapter.diagnosticar_conexao()` distingue `NAO_INSTALADO`, `OFFLINE_RECUSADO`, `AUTH_INVALIDA`, `IP_BANIDO`, `TIMEOUT` e `PORTA_OUTRO_SERVICO`, e o `PipelineEpisodiosService` preserva `retry_count` quando o downloader esta offline.
-3. **Integracao CLI com `TradutorLegendas26`:** `TradutorLegendasCliAdapter` executa o processo filho via CLI Headless (`--headless`, `--output-dir`, `--anime-title`, `--anilist-id`, `PYTHONUTF8=1`) com tratamento completo dos codigos de retorno (`0` a `5`) descrito em `docs/especificacoes/contrato_cli_tradutorlegendas26.md`.
-4. **Nucleo Hexagonal (`omnime/domain`, `omnime/ports`, `omnime/infra`, `omnime/repositories`, `omnime/adapters`, `omnime/services`, `omnime/bootstrap.py`, `omnime/events.py`):**
+5. **Integracao CLI com `TradutorLegendas26`:** `TradutorLegendasCliAdapter` executa o processo filho via CLI Headless (`--headless`, `--output-dir`, `--anime-title`, `--anilist-id`, `PYTHONUTF8=1`) com tratamento completo dos codigos de retorno (`0` a `5`) descrito em `docs/especificacoes/contrato_cli_tradutorlegendas26.md`.
+6. **Nucleo Hexagonal e Coordenadores de Contexto (`omnime/domain`, `omnime/ports`, `omnime/infra`, `omnime/repositories`, `omnime/adapters`, `omnime/services`, `omnime/bootstrap.py`, `omnime/events.py`):**
    - Value Objects imutaveis (`MediaIdentity`, `SearchProfile`, `ReleaseCandidate`, `TrackedEpisode`, `TrackedMedia`, `TorrentStatus`, `SeasonCatalogEntry`, `PlayerSessionStatus`, `DiagnosticoConexaoDownloader`, etc.).
+   - `OrquestradorOmnime` composto por coordenadores de contexto dedicados (`CatalogoWatchlistService`, `CoordenadorCicloPipelineService`, `CoordenadorBibliotecaService`, `GerenciadorPlayerService`, `GerenciadorQBittorrentService`).
    - Persistencia SQLite 3 WAL com migracoes versionadas por `PRAGMA user_version` e configuracoes desacopladas em `EnvJsonConfigStore` (`.env` + `preferencias.json`) sem mutacao continua de `os.environ`.
    - Adaptadores isolados (`AniListAdapter` + `CoverCacheAdapter`, `GoogleTranslateAdapter`, `NyaaRssAdapter`, `QBittorrentAdapter`, `TradutorLegendasCliAdapter`, `MpcHcAdapter`) montados no Composition Root (`omnime/bootstrap.py`), com `InfoVersao` (`omnime/versao.py`) atuando como Fonte Unica da Verdade para versao, titulo e URLs.
-5. **Camada de Apresentacao Zero-GUI e Front-end PySide6 (`omnime/presentation/` + `omnime/ui/factory.py`):**
-   - Contratos (`InterfaceGraficaPort`, sub-protocolos de controlador, DTOs e `EpisodeUiStatus`), presenters (`qbittorrent_presenter.py`, etc.), tokens de tema e maquinas de estado puros e testaveis sem GUI.
+7. **Camada de Apresentacao Zero-GUI, Subcontroladores ISP e Front-end PySide6 (`omnime/presentation/` + `omnime/ui/factory.py`):**
+   - Contratos (`InterfaceGraficaPort`, os 7 subprotocolos ISP em `omnime/presentation/protocols.py`, DTOs e `EpisodeUiStatus`), presenters (`qbittorrent_presenter.py`, etc.), tokens de tema e maquinas de estado puros e testaveis sem GUI.
+   - `ControladorApp` decomposto nos subcontroladores `ControladorCatalogo`, `ControladorEpisodios`, `ControladorConfiguracao`, `ControladorFerramentas`, `ControladorDiagnostico`, `ControladorAtualizacao` e `DespachanteEventosUI`, injetando apenas as portas ISP necessarias nos paineis e modais de `omnime/ui/pyside6/`.
    - Implementacao exclusiva nativa em PySide6 (Qt 6) isolada em `omnime/ui/pyside6/` com folhas QSS geradas a partir de `TEMAS`, dispatch cross-thread nativo (`_PonteSinaisQt`), `QStackedWidget` por filtro, seletores trimestrais PT-BR (`Jan-Mar`..`Out-Dez`), chips compactos, menu contextual `Mais`, estados vazios orientativos, secao `SecaoQBittorrentQt` com Progressive Disclosure e distribuicao sidecar LGPLv3 (`packaging/build.py --onedir`). Legado CustomTkinter/Tkinter removido na v1.3.0.

@@ -4,6 +4,32 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [1.8.0] - 2026-12-01
+
+### Adicionado
+- **Esteira CI/CD no GitHub Actions:**
+  - `.github/workflows/tests.yml`: executa `ruff check`, `mypy`, suíte unitária com `pytest-cov --cov-branch`, gate automatizado de cobertura do núcleo não-GUI (`>= 85%` de linhas e `>= 65%` de branches), suíte smoke E2E e diagnóstico headless `Omnime.py --check`.
+  - `.github/workflows/release.yml`: acionado em tags `v*` (ou `workflow_dispatch`), valida toda a suíte, confere aderência da tag com `InfoVersao.NUMERO`, compila a distribuição `--onedir` via `packaging/build.py --pacote-release`, valida LGPLv3/`SHA256SUMS.txt`/ausência de `.env` e publica a GitHub Release.
+- **Novas Portas Hexagonais e Subcontroladores ISP:**
+  - Portas `SeasonCachePort` (`omnime/ports/season_cache_port.py`) e `SynopsisCachePort` (`omnime/ports/synopsis_cache_port.py`), eliminando o acoplamento direto de serviços e controladores com `omnime.infra`.
+  - Subcontroladores `ControladorDiagnostico` (`omnime/controlador_diagnostico.py`) e `ControladorEventos` (`omnime/controlador_eventos.py`), além dos coordenadores `CoordenadorCicloPipelineService`, `CoordenadorBibliotecaService` e `GerenciadorQBittorrentService` extraídos de `OrquestradorOmnime`.
+- **Cobertura, Fitness Functions AST e Suíte E2E:**
+  - Suíte unitária dedicada `tests/unit/test_controlador_atualizacao.py` e reforço completo de `aplicador_atualizacao.py` e `modal_config_sobre.py` (`100%` de branches nos 3 módulos).
+  - Suíte `tests/unit/test_decomposicao_controladores_e_orquestrador.py` e expansão das Fitness Functions AST em `tests/unit/test_arquitetura_hexagonal_dry.py` (guarda de `omnime.infra`, isolamento de `omnime/domain/`, validação `@runtime_checkable`/`isinstance` em todas as portas e fakes, bloqueio de `os.getenv`/`os.environ`, consistência documental de versão e `TestMetricasCoesaoAst` com limites de métodos em fachadas).
+  - Suíte smoke E2E determinística em `tests/e2e/test_smoke_e2e_ciclo_completo.py` com SQLite em `tmp_path`, carência pós-exibição de 30 minutos e validação headless de `Omnime.py --check`.
+
+### Alterado
+- **Desacoplamento ISP na Camada Visual e Redução de Complexidade:**
+  - Painéis e modais em `omnime/ui/pyside6/` desacoplados via os 7 sub-protocolos ISP de `omnime/presentation/protocols.py` (`resolver_subcontrolador_isp`).
+  - `[tool.ruff.lint]` endurecido no `pyproject.toml` com `B`, `I`, `UP017`, `UP015`, `UP012`, `UP045`, `UP035` e `C901` (`max-complexity = 12`), além de `pytest-cov` em `[project.optional-dependencies].dev` e configuração `[tool.coverage.run]`/`[tool.coverage.report]`.
+  - Refatoração de funções complexas (incluindo `inicializar_episodios_obra` e `_sincronizar_episodios_calendario`, reduzidas de `CC 34` para `CC <= 10`) e isolamento de chamadas de rede em `tests/unit/test_controlador_app.py` (reduzindo a suíte unitária para `< 50s`).
+- Atualização de `InfoVersao.NUMERO` para `1.8.0` e sincronização da documentação (`README.md`, `AGENTS.md`, `docs/README.md`, `docs/arquitetura/CONTEXTO.md` e `packaging/build.py`).
+
+### Removido
+- Remoção integral dos 5 shims legados após migração de todos os consumidores para `omnime/presentation/` e `omnime/infra/`: `omnime/contratos_ui.py`, `omnime/mapeadores_ui.py`, `omnime/config.py`, `omnime/services/baixador_releases.py` e `omnime/services/instalador_dependencias.py`.
+
+---
+
 ## [1.7.0] - 2026-11-28
 
 ### Adicionado
