@@ -4,9 +4,11 @@ from __future__ import annotations
 import base64
 import os
 import re
+import socket
 import threading
 from collections.abc import Callable, Sequence
 from typing import Any
+from urllib.parse import urlparse
 
 import qbittorrentapi
 import requests
@@ -48,6 +50,22 @@ def _ler_campo(obj: Any, chave: str, padrao: Any = None) -> Any:
     if isinstance(obj, dict):
         return obj.get(chave, padrao)
     return getattr(obj, chave, padrao)
+
+
+def _porta_local_acessivel(url: str, timeout: float = 0.6) -> bool | None:
+    try:
+        parsed = urlparse(url)
+    except Exception:
+        return None
+    host = (parsed.hostname or "").strip().lower()
+    if host not in ("127.0.0.1", "localhost", "::1"):
+        return None
+    porta = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, porta), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
@@ -167,6 +185,17 @@ class QBittorrentAdapter(DownloaderPort, DownloaderDiagnosticsPort):
     def diagnosticar_conexao(self) -> DiagnosticoConexaoDownloader:
         """Executa verificacao passiva na WebUI retornando codigo e acao recomendada."""
         with self._lock:
+            if (
+                self._client_factory is qbittorrentapi.Client
+                and _porta_local_acessivel(self._url) is False
+            ):
+                self._resetar_cliente()
+                return DiagnosticoConexaoDownloader(
+                    ok=False,
+                    codigo=StatusConexaoDownloader.OFFLINE_RECUSADO,
+                    mensagem="qBittorrent fechado ou WebUI desativada na porta configurada.",
+                    url_testada=self._url,
+                )
             try:
                 versao = self._obter_cliente().app_version()
                 return DiagnosticoConexaoDownloader(

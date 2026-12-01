@@ -8,7 +8,9 @@ from typing import Any
 from ..domain.enums import EpisodeStatus, RecapPolicy
 from ..domain.formatadores import DIAS_SEMANA_ABREV, parse_iso_utc
 from ..domain.models import (
+    DiagnosticoArmazenamentoDisco,
     ReleaseCandidate,
+    ResultadoLimpezaSobrasDisco,
     ResultadoMigracaoBiblioteca,
     ResultadoOtimizacaoBiblioteca,
     ResultadoReconciliacaoBatch,
@@ -21,10 +23,12 @@ from .contracts import (
     AnimeSeasonCardDTO,
     BatchReconciliationResultDTO,
     DiagnosticoSistemaDTO,
+    DiskStorageSummaryDTO,
     EpisodeUiStatus,
     EpisodeViewDTO,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     TrackedAnimeDTO,
@@ -382,4 +386,39 @@ def mapear_diagnostico_para_dto(dados: Mapping[str, Any]) -> DiagnosticoSistemaD
         integracoes=dict(dados.get("integracoes") or {}),
         banco=dict(dados.get("banco") or {}),
         cache_disco=dict(dados.get("cache_disco") or {}),
+    )
+
+
+def mapear_diagnostico_armazenamento_para_dto(
+    resumo: DiagnosticoArmazenamentoDisco,
+) -> DiskStorageSummaryDTO:
+    """Converte diagnostico deduplicado de disco para DTO de apresentacao."""
+    return DiskStorageSummaryDTO(
+        bytes_biblioteca=int(resumo.bytes_biblioteca),
+        bytes_downloads=int(resumo.bytes_downloads),
+        bytes_livres_volume=int(resumo.bytes_livres_volume),
+        arquivos_temp_assistidos=int(resumo.arquivos_temp_assistidos),
+        bytes_temp_assistidos=int(resumo.bytes_temp_assistidos),
+        arquivos_temp_orfaos=int(resumo.arquivos_temp_orfaos),
+        bytes_temp_orfaos=int(resumo.bytes_temp_orfaos),
+        arquivos_biblioteca_orfaos=int(resumo.arquivos_biblioteca_orfaos),
+        bytes_biblioteca_orfaos=int(resumo.bytes_biblioteca_orfaos),
+        possui_temp_legado=bool(resumo.possui_temp_legado),
+    )
+
+
+def mapear_resultado_limpeza_sobras_para_dto(
+    resultado: ResultadoLimpezaSobrasDisco,
+) -> OrphanCleanupResultDTO:
+    """Converte resultado da limpeza seletiva de sobras e orfaos para DTO."""
+    return OrphanCleanupResultDTO(
+        arquivos_temp_removidos=int(resultado.arquivos_temp_removidos),
+        bytes_temp_liberados=int(resultado.bytes_temp_liberados),
+        arquivos_biblioteca_removidos=int(resultado.arquivos_biblioteca_removidos),
+        bytes_biblioteca_liberados=int(resultado.bytes_biblioteca_liberados),
+        episodios_atualizados=int(resultado.episodios_atualizados),
+        pastas_vazias_removidas=int(resultado.pastas_vazias_removidas),
+        bloqueados=tuple(resultado.bloqueados),
+        erros=tuple(resultado.erros),
+        mensagem=resultado.mensagem,
     )

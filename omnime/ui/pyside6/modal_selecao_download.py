@@ -136,7 +136,7 @@ class ModalSelecaoDownloadQt(QDialog):
         av_box.addLayout(linha_filtros)
 
         self.chk_preferir_batch = QCheckBox(
-            "Priorizar pacotes Batch (temporada/cour completo)", self.secao_avancada.conteudo
+            "Priorizar pacotes completos (temporada inteira)", self.secao_avancada.conteudo
         )
         self.chk_preferir_batch.toggled.connect(lambda _c: self._atualizar_resumo_avancado())
         av_box.addWidget(self.chk_preferir_batch)
@@ -191,7 +191,7 @@ class ModalSelecaoDownloadQt(QDialog):
     def _atualizar_resumo_avancado(self) -> None:
         res = self.combo_resolucao.currentText() or "1080p"
         codec = self.combo_codec.currentText() or "Qualquer"
-        batch_txt = "Batch priorizado" if self.chk_preferir_batch.isChecked() else "Episódio a episódio"
+        batch_txt = "Pacotes completos" if self.chk_preferir_batch.isChecked() else "Episódio a episódio"
         self.secao_avancada.definir_resumo(f"{res} • Codec: {codec} • {batch_txt}")
 
     def _atualizar_campos_faixa(self) -> None:

@@ -4,13 +4,21 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import time
+from pathlib import Path
 
-from ..detector_ferramentas import resolver_python_venv
+from ..detector_ferramentas import DetectorFerramentas, resolver_python_venv
 from ..domain.enums import CodigoSaidaCli
 from ..domain.models import PostProcessRequest, PostProcessResult
 from ..logger import app_logger
 from ..ports.post_processor_port import PostProcessorPort
+
+
+def _resolver_diretorio_execucao_adaptador() -> str:
+    if getattr(sys, "frozen", False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return str(Path(__file__).resolve().parents[2])
 
 
 class TradutorLegendasCliAdapter(PostProcessorPort):
@@ -20,12 +28,16 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
         self,
         executable_path: str,
         python_venv_path: str | None = None,
+        diretorio_base: str | None = None,
+        mkvtoolnix_path: str | None = None,
     ) -> None:
         self._executable_path = executable_path
         eh_py = bool(executable_path and executable_path.strip().lower().endswith(".py"))
         if eh_py and not python_venv_path:
             python_venv_path = resolver_python_venv(executable_path)
         self._python_venv_path = python_venv_path if eh_py else None
+        self._diretorio_base = (diretorio_base or "").strip() or _resolver_diretorio_execucao_adaptador()
+        self._mkvtoolnix_path = (mkvtoolnix_path or "").strip() or None
 
     def _usa_python_venv(self) -> bool:
         return bool(
@@ -45,6 +57,17 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
                 and os.path.isfile(self._executable_path)
             )
         return os.path.isfile(self._executable_path)
+
+    def resolver_mkvmerge_path(self) -> str:
+        """Localiza o binario mkvmerge.exe configurado ou detectado no sistema/pasta bin."""
+        if self._mkvtoolnix_path and os.path.isfile(self._mkvtoolnix_path):
+            return self._mkvtoolnix_path
+        det = DetectorFerramentas(self._diretorio_base).detectar_mkvtoolnix()
+        return det.caminho if det.encontrado else ""
+
+    def mkvtoolnix_disponivel(self) -> bool:
+        """Indica se o MKVToolNix (mkvmerge.exe) esta acessivel para o tradutor."""
+        return bool(self.resolver_mkvmerge_path())
 
     def processar_episodio(self, req: PostProcessRequest) -> PostProcessResult:
         """Dispara a traducao e remuxing em processo efemero e retorna o resultado."""
@@ -196,12 +219,18 @@ class TradutorLegendasCliAdapter(PostProcessorPort):
             return resumo[: max(1, limite - 3)].rstrip() + "..."
         return resumo
 
-    @staticmethod
-    def _construir_env_utf8() -> dict[str, str]:
-        """Forca UTF-8 nas streams padrao do subprocesso Python no Windows."""
+    def _construir_env_utf8(self) -> dict[str, str]:
+        """Forca UTF-8 e garante o diretorio do mkvmerge no PATH do subprocesso."""
         env = os.environ.copy()
         env["PYTHONUTF8"] = "1"
         env["PYTHONIOENCODING"] = "utf-8"
+        mkv_exe = self.resolver_mkvmerge_path()
+        if mkv_exe:
+            pasta_mkv = os.path.dirname(os.path.abspath(mkv_exe))
+            path_atual = env.get("PATH", "")
+            partes = [os.path.normcase(os.path.abspath(p)) for p in path_atual.split(os.pathsep) if p]
+            if os.path.normcase(pasta_mkv) not in partes:
+                env["PATH"] = f"{pasta_mkv}{os.pathsep}{path_atual}" if path_atual else pasta_mkv
         return env
 
     @staticmethod

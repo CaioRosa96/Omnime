@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .dtos import (
+    TOOL_MKVTOOLNIX,
     TOOL_MODE_PORTATIL,
     TOOL_MODE_WINGET,
     TOOL_MPCHC,
@@ -12,10 +13,12 @@ from .dtos import (
     BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     DiagnosticoSistemaDTO,
+    DiskStorageSummaryDTO,
     EpisodeUiStatus,
     EpisodeViewDTO,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     ReleaseCandidateDTO,
     ResultadoAcaoFerramenta,
     SearchProfileDTO,
@@ -26,6 +29,7 @@ from .dtos import (
     WatchedCleanupResultDTO,
 )
 from .protocols import (
+    ArmazenamentoControllerPort,
     AtualizacaoControllerPort,
     CatalogoControllerPort,
     CicloVidaControllerPort,
@@ -41,6 +45,7 @@ from .protocols import (
 __all__ = [
     "AnimeSeasonCardDTO",
     "AppConfigDTO",
+    "ArmazenamentoControllerPort",
     "AtualizacaoControllerPort",
     "BatchReconciliationResultDTO",
     "CacheCleanupResultDTO",
@@ -50,6 +55,7 @@ __all__ = [
     "ControladorViewPort",
     "DiagnosticoControllerPort",
     "DiagnosticoSistemaDTO",
+    "DiskStorageSummaryDTO",
     "EpisodeUiStatus",
     "EpisodeViewDTO",
     "EpisodiosControllerPort",
@@ -57,10 +63,12 @@ __all__ = [
     "InterfaceGraficaPort",
     "LibraryMigrationResultDTO",
     "LibraryOptimizationResultDTO",
+    "OrphanCleanupResultDTO",
     "ReleaseCandidateDTO",
     "ResultadoAcaoFerramenta",
     "SearchProfileDTO",
     "SystemStatusDTO",
+    "TOOL_MKVTOOLNIX",
     "TOOL_MODE_PORTATIL",
     "TOOL_MODE_WINGET",
     "TOOL_MPCHC",

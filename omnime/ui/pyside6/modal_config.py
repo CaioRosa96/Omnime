@@ -136,6 +136,9 @@ class ModalConfiguracoesQt(QDialog):
         self.secao_avancada_geral = refs["secao_avancada"]
         self.btn_deduplicar_hardlinks: QPushButton = refs["btn_deduplicar_hardlinks"]  # type: ignore[assignment]
         self.btn_mover_temp_legado: QPushButton = refs["btn_mover_temp_legado"]  # type: ignore[assignment]
+        self.btn_limpar_sobras: QPushButton = refs["btn_limpar_sobras"]  # type: ignore[assignment]
+        self.painel_limpeza_sobras = refs["painel_limpeza_sobras"]
+        self.lbl_espaco: QLabel = refs["lbl_espaco"]  # type: ignore[assignment]
         self.lbl_status_biblioteca: QLabel = refs["lbl_status_biblioteca"]  # type: ignore[assignment]
         layout.addStretch(1)
 

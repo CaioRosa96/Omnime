@@ -133,9 +133,27 @@ class ControladorCatalogo:
                     with self._capas_lock:
                         self._capas_em_download.discard(aid)
 
+    def _dependencias_prontas_no_boot(self) -> bool:
+        try:
+            st = self._orquestrador.obter_status_sistema()
+        except Exception:
+            return False
+        return bool(
+            st.get("qbittorrent_online")
+            and st.get("tradutor_disponivel")
+            and st.get("mpchc_disponivel")
+            and st.get("mkvtoolnix_disponivel", True)
+        )
+
     def load_initial_data(self) -> None:
-        """Carrega cache local de grade/watchlist em background e sincroniza temporada."""
-        def _carregar_inicial() -> None:
+        """Verifica dependencias no boot; libera scheduler, grade e watchlist apenas se 4/4 prontos."""
+        def _iniciar_fluxo_boot() -> None:
+            if self._garantir_qbittorrent_boot is not None:
+                self._garantir_qbittorrent_boot()
+            self._refresh_system_status()
+            if not self._dependencias_prontas_no_boot():
+                return
+            self._orquestrador.iniciar_scheduler()
             self._renderizar_watchlist_ui()
             cache_itens = self._orquestrador.carregar_temporada_cache()
             if cache_itens:
@@ -148,13 +166,9 @@ class ControladorCatalogo:
                 if renderizar_cache:
                     self._view.render_season_schedule(cards_cache)
                     self.agendar_download_capas(cache_itens)
+            self.sync_season()
 
-        self._executar_tarefa(_carregar_inicial, "carga inicial local")
-        if self._garantir_qbittorrent_boot is not None:
-            self._executar_tarefa(self._garantir_qbittorrent_boot, "iniciar qbittorrent gerenciado")
-        self._orquestrador.iniciar_scheduler()
-        self._executar_tarefa(self._refresh_system_status, "status inicial")
-        self.sync_season()
+        self._executar_tarefa(_iniciar_fluxo_boot, "carga inicial local")
 
     def sync_season(
         self, season: str | None = None, year: int | None = None, forcar_rede: bool = True

@@ -30,6 +30,7 @@ from tests.fakes import (
 class _FakeInstaladorOnboarding:
     WINGET_ID_MPCHC = "clsid2.mpc-hc"
     WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
+    WINGET_ID_MKVTOOLNIX = "MoritzBunkus.MKVToolNix"
 
     def __init__(self, pasta_bin: Path) -> None:
         self._pasta_bin = pasta_bin
@@ -57,7 +58,10 @@ class _FakeInstaladorOnboarding:
 
     def instalar_via_winget(self, pacote_id: str) -> bool:
         self.chamadas.append(f"winget:{pacote_id}")
-        exe = self._pasta_bin / "qbittorrent" / "qbittorrent.exe"
+        if pacote_id == self.WINGET_ID_MKVTOOLNIX:
+            exe = self._pasta_bin / "mkvtoolnix" / "mkvmerge.exe"
+        else:
+            exe = self._pasta_bin / "qbittorrent" / "qbittorrent.exe"
         exe.parent.mkdir(parents=True, exist_ok=True)
         exe.write_bytes(b"MZ")
         return True
@@ -72,8 +76,8 @@ def test_onboarding_presenter_e_alerta_rodape() -> None:
         SystemStatusDTO(True, False, False, True), dispensado=False
     )
     assert vm_parcial.visivel is True
-    assert vm_parcial.prontos_count == 1
-    assert vm_parcial.total_count == 3
+    assert vm_parcial.prontos_count == 2
+    assert vm_parcial.total_count == 4
 
     vm_pronto = apresentar_banner_onboarding(
         SystemStatusDTO(True, True, True, True), dispensado=False

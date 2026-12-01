@@ -128,7 +128,7 @@ def _calcular_progresso_visual(
         rotulo = "Traduzindo legenda..." if "TRADUZ" in status_up else status_up.replace("_", " ").title()
         return 0.0, rotulo, cor_azul, True
     if status_up in ("BUSCANDO", "NA_JANELA_DE_BUSCA"):
-        return 0.0, "Buscando release...", cor_azul, True
+        return 0.0, "Buscando episódio...", cor_azul, True
     if dto.playback_position_ms > 0 and (not dto.is_watched or dto.duration_ms > 0):
         if dto.duration_ms > 0:
             pct = int(round(dto.playback_ratio * 100))
@@ -172,7 +172,7 @@ def apresentar_card_episodio(
     paleta: Mapping[str, str | int] | None = None,
     modo_dev: bool = False,
     estado_busca_pt: str = "NEUTRO",
-    texto_vermelho_pt: str = "Nao Encontrado",
+    texto_vermelho_pt: str = "Não Encontrado",
 ) -> EpisodeCardVM:
     """Projeta EpisodeViewDTO e tema ativo em EpisodeCardVM deterministico."""
     cores = paleta if paleta is not None else TEMAS["escuro"]

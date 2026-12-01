@@ -4,9 +4,10 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 
-from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas
+from .detector_ferramentas import ORIGEM_SISTEMA, DetectorFerramentas, ResultadoDeteccao
 from .ports.tool_installer_port import ToolInstallerPort
 from .presentation.contracts import (
+    TOOL_MKVTOOLNIX,
     TOOL_MODE_PORTATIL,
     TOOL_MODE_WINGET,
     TOOL_MPCHC,
@@ -22,6 +23,7 @@ class ControladorFerramentas:
     TIPO_MPCHC = TOOL_MPCHC
     TIPO_TRADUTOR = TOOL_TRADUTOR
     TIPO_QBITTORRENT = TOOL_QBITTORRENT
+    TIPO_MKVTOOLNIX = TOOL_MKVTOOLNIX
     MODO_PORTATIL = TOOL_MODE_PORTATIL
     MODO_WINGET = TOOL_MODE_WINGET
 
@@ -70,28 +72,39 @@ class ControladorFerramentas:
 
         self.obter(tipo, modo, _prog, _fim)
 
+    def _resolver_detector_por_tipo(self, tipo: str) -> Callable[[], ResultadoDeteccao] | None:
+        nomes = {
+            self.TIPO_MPCHC: "detectar_mpchc",
+            self.TIPO_TRADUTOR: "detectar_tradutor",
+            self.TIPO_QBITTORRENT: "detectar_qbittorrent",
+            self.TIPO_MKVTOOLNIX: "detectar_mkvtoolnix",
+        }
+        attr = nomes.get(tipo)
+        if not attr:
+            return None
+        fn = getattr(self._detector, attr, None)
+        return fn if callable(fn) else None
+
     def detectar(
         self, tipo: str, ao_concluir: Callable[[ResultadoAcaoFerramenta], None]
     ) -> None:
         """Executa a auto-deteccao rapida da ferramenta em segundo plano."""
         def _tarefa() -> None:
-            if tipo == self.TIPO_MPCHC:
-                det = self._detector.detectar_mpchc()
-            elif tipo == self.TIPO_TRADUTOR:
-                det = self._detector.detectar_tradutor()
-            elif tipo == self.TIPO_QBITTORRENT:
-                det = self._detector.detectar_qbittorrent()
-            else:
+            fn_det = self._resolver_detector_por_tipo(tipo)
+            if fn_det is None:
                 ao_concluir(ResultadoAcaoFerramenta(sucesso=False, mensagem=f"Tipo desconhecido: {tipo}"))
                 return
 
+            det = fn_det()
             if det.encontrado:
                 if tipo == self.TIPO_MPCHC and det.origem == ORIGEM_SISTEMA:
                     self._instalador.configurar_webserver_mpchc_sistema()
                 self._log(f"[INFO] {tipo} detectado ({det.origem}): {det.caminho}")
                 ao_concluir(
                     ResultadoAcaoFerramenta(
-                        sucesso=True, caminho=det.caminho, mensagem=f"Detectado ({det.origem})",
+                        sucesso=True,
+                        caminho=det.caminho,
+                        mensagem=f"Detectado ({det.origem})",
                         python_path=det.python_path,
                     )
                 )
@@ -105,6 +118,53 @@ class ControladorFerramentas:
 
         self._executar_tarefa(_tarefa, f"detectar {tipo}")
 
+    def _instalar_winget_ferramenta(
+        self,
+        pacote_id: str,
+        detectar_fn: Callable[[], ResultadoDeteccao],
+        ao_progredir: Callable[[float, str], None],
+        rotulo: str,
+    ) -> tuple[str, str]:
+        self._log(f"[INFO] Solicitando instalacao do {rotulo} via winget...")
+        ao_progredir(0.3, f"Instalando {rotulo} via winget...")
+        if not self._instalador.instalar_via_winget(pacote_id):
+            raise RuntimeError(f"A instalacao do {rotulo} via winget falhou ou foi cancelada.")
+        det = detectar_fn()
+        return det.caminho, f"{rotulo} instalado com sucesso via winget."
+
+    def _executar_obtencao(
+        self,
+        tipo: str,
+        modo: str,
+        ao_progredir: Callable[[float, str], None],
+    ) -> tuple[str, str]:
+        if tipo == self.TIPO_TRADUTOR:
+            self._log("[INFO] Iniciando download do Tradutor de Legendas...")
+            return self._instalador.baixar_tradutor(ao_progredir=ao_progredir), "Tradutor baixado com sucesso."
+        if tipo == self.TIPO_MPCHC and modo == self.MODO_PORTATIL:
+            self._log("[INFO] Iniciando download do MPC-HC portatil...")
+            return (
+                self._instalador.baixar_mpchc_portatil(ao_progredir=ao_progredir),
+                "MPC-HC portatil configurado com sucesso.",
+            )
+        if tipo == self.TIPO_MPCHC and modo == self.MODO_WINGET:
+            return self._instalar_winget_ferramenta(
+                self._instalador.WINGET_ID_MPCHC, self._detector.detectar_mpchc, ao_progredir, "MPC-HC"
+            )
+        if tipo == self.TIPO_QBITTORRENT and modo == self.MODO_WINGET:
+            return self._instalar_winget_ferramenta(
+                self._instalador.WINGET_ID_QBITTORRENT,
+                self._detector.detectar_qbittorrent,
+                ao_progredir,
+                "qBittorrent",
+            )
+        if tipo == self.TIPO_MKVTOOLNIX and modo == self.MODO_WINGET:
+            pacote = getattr(self._instalador, "WINGET_ID_MKVTOOLNIX", "MoritzBunkus.MKVToolNix")
+            return self._instalar_winget_ferramenta(
+                pacote, self._detector.detectar_mkvtoolnix, ao_progredir, "MKVToolNix"
+            )
+        raise ValueError(f"Parametros invalidos de instalacao: {tipo} ({modo})")
+
     def obter(
         self,
         tipo: str,
@@ -115,46 +175,12 @@ class ControladorFerramentas:
         """Executa download ou instalacao da ferramenta delegada a thread pool."""
         def _tarefa() -> None:
             try:
-                caminho = ""
-                if tipo == self.TIPO_TRADUTOR:
-                    self._log("[INFO] Iniciando download do Tradutor de Legendas...")
-                    caminho = self._instalador.baixar_tradutor(ao_progredir=ao_progredir)
-                    msg = "Tradutor baixado com sucesso."
-                elif tipo == self.TIPO_MPCHC and modo == self.MODO_PORTATIL:
-                    self._log("[INFO] Iniciando download do MPC-HC portatil...")
-                    caminho = self._instalador.baixar_mpchc_portatil(ao_progredir=ao_progredir)
-                    msg = "MPC-HC portatil configurado com sucesso."
-                elif tipo == self.TIPO_MPCHC and modo == self.MODO_WINGET:
-                    self._log("[INFO] Solicitando instalacao silenciosa do MPC-HC via winget...")
-                    ao_progredir(0.3, "Instalando via winget...")
-                    ok = self._instalador.instalar_via_winget(self._instalador.WINGET_ID_MPCHC)
-                    if ok:
-                        det = self._detector.detectar_mpchc()
-                        caminho = det.caminho
-                        msg = "MPC-HC instalado com sucesso via winget."
-                    else:
-                        raise RuntimeError("A instalacao do MPC-HC via winget falhou ou nao foi concluida.")
-                elif tipo == self.TIPO_QBITTORRENT and modo == self.MODO_WINGET:
-                    self._log("[INFO] Solicitando instalacao do qBittorrent via winget (pode solicitar UAC)...")
-                    ao_progredir(0.3, "Instalando qBittorrent via winget...")
-                    ok = self._instalador.instalar_via_winget(self._instalador.WINGET_ID_QBITTORRENT)
-                    if ok:
-                        det = self._detector.detectar_qbittorrent()
-                        caminho = det.caminho
-                        msg = "qBittorrent instalado com sucesso via winget."
-                    else:
-                        raise RuntimeError(
-                            "A instalacao do qBittorrent via winget falhou ou foi cancelada."
-                        )
-                else:
-                    raise ValueError(f"Parametros invalidos de instalacao: {tipo} ({modo})")
-
+                caminho, msg = self._executar_obtencao(tipo, modo, ao_progredir)
                 if not (caminho and os.path.isfile(caminho)):
                     msg_ausente = f"Executavel de {tipo} nao foi localizado apos a instalacao."
                     self._log(f"[ERRO] {msg_ausente}")
                     ao_concluir(ResultadoAcaoFerramenta(sucesso=False, caminho="", mensagem=msg_ausente))
                     return
-
                 self._log(f"[INFO] {msg} -> {caminho}")
                 ao_concluir(ResultadoAcaoFerramenta(sucesso=True, caminho=caminho, mensagem=msg))
             except Exception as exc:

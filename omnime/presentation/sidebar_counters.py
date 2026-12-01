@@ -18,6 +18,7 @@ ABAS_NAVEGACAO: tuple[tuple[str, str], ...] = (
 SERVICOS_UI: tuple[tuple[str, str], ...] = (
     ("qb", "qBittorrent"),
     ("tdl", "Tradutor de Legendas"),
+    ("mkv", "MKVToolNix"),
     ("mpchc", "Player (MPC-HC)"),
     ("scheduler", "Busca Automática"),
 )
@@ -89,11 +90,15 @@ def apresentar_status_sidebar(
     badges = {
         "qb": _formatar_badge_qb(status, verde, vermelho, ambar),
         "tdl": ("● Pronto", verde) if status.tradutor_disponivel else ("● Ausente", vermelho),
+        "mkv": ("● Pronto", verde) if status.mkvtoolnix_disponivel else ("● Ausente", vermelho),
         "mpchc": ("● Pronto", verde) if status.mpchc_disponivel else ("● Ausente", vermelho),
         "scheduler": ("● Ativa", verde) if status.scheduler_ativo else ("● Pausada", ambar),
     }
     indisponivel = not (
-        status.qbittorrent_online and status.tradutor_disponivel and status.mpchc_disponivel
+        status.qbittorrent_online
+        and status.tradutor_disponivel
+        and status.mkvtoolnix_disponivel
+        and status.mpchc_disponivel
     )
     return SidebarStatusVM(
         badges=badges,

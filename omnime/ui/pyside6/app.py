@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from ...presentation.contracts import (
     AnimeSeasonCardDTO,
+    AppConfigDTO,
     AtualizacaoControllerPort,
     CatalogoControllerPort,
     CicloVidaControllerPort,
@@ -38,6 +39,7 @@ from ...presentation.onboarding_presenter import formatar_status_rodape_completo
 from ...presentation.sidebar_counters import calcular_contadores_sidebar
 from ...presentation.theme_tokens import TEMAS, resolver_chave_tema
 from ...presentation.watchlist_state import atualizar_episodio_em_animes
+from ...presentation.wizard_inicial_presenter import avaliar_wizard_inicial
 from ...versao import InfoVersao
 from .acoes_janela_qt import AcoesJanelaQtMixin
 from .banner_atualizacao_qt import BannerAtualizacaoQt
@@ -51,6 +53,7 @@ from .header import HeaderQt
 from .sidebar import SidebarQt
 from .tema_qss import gerar_qss_tema
 from .watchlist import PainelWatchlistQt
+from .wizard_inicial_qt import WizardConfiguracaoInicialQt
 
 
 class _PonteSinaisQt(QObject):
@@ -96,10 +99,16 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
         self._total_grade_cache = 0
         self._ultimo_status_sistema: SystemStatusDTO | None = None
         self._onboarding_dispensado = False
+        self._wizard_estava_bloqueado = False
+        self._wizard_concluido_sessao = False
         self._modais = GerenciadorModaisQt(self)
         self._ponte = _PonteSinaisQt(self)
 
         self.setWindowTitle(InfoVersao.titulo_janela())
+        fonte_base = self._app_qt.font()
+        if fonte_base.pointSize() <= 0:
+            fonte_base.setPointSize(9)
+            self._app_qt.setFont(fonte_base)
         self._aplicar_geometria_inicial()
         self._construir_widgets()
         self.alternar_tema(self.tema_ativo, persistir=False)
@@ -218,7 +227,24 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             dev_mode=self._dev_mode,
         )
         layout_raiz.addWidget(self.footer)
-        self.setCentralWidget(raiz)
+        self._pagina_principal = raiz
+        self.wizard_inicial = WizardConfiguracaoInicialQt(
+            self,
+            on_get_config=self._obter_config_wizard,
+            on_save_config=self._ao_salvar_config_wizard,
+            on_prepare_all=self._ao_preparar_todos_servicos,
+            on_refresh_status=self._ao_atualizar_status_wizard,
+            on_open_manual_integrations=lambda: self._abrir_modal_configuracoes(aba_inicial=1),
+            on_finish_wizard=self._ao_concluir_wizard,
+            on_obtain_tool=self._ao_obter_ferramenta_wizard,
+            on_detect_tool=self._ao_detectar_ferramenta_wizard,
+            on_prepare_qb=self._ao_preparar_qb_wizard,
+        )
+        self._stack_janela = QStackedWidget(self)
+        self._stack_janela.addWidget(self._pagina_principal)
+        self._stack_janela.addWidget(self.wizard_inicial)
+        self._stack_janela.setCurrentWidget(self.wizard_inicial)
+        self.setCentralWidget(self._stack_janela)
         self._gestor_atalhos = GestorAtalhosQt(
             self,
             acoes={
@@ -299,11 +325,86 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             except Exception:
                 pass
             try:
-                self._onboarding_dispensado = bool(
-                    self._config_ctrl.get_current_settings().onboarding_dispensado
-                )
+                cfg_atual = self._config_ctrl.get_current_settings()
+                self._onboarding_dispensado = bool(cfg_atual.onboarding_dispensado)
+                self.wizard_inicial.preencher_config(cfg_atual)
             except Exception:
                 pass
+
+    def _obter_config_wizard(self) -> AppConfigDTO | None:
+        if self._config_ctrl is None:
+            return None
+        return self._config_ctrl.get_current_settings()
+
+    def _ao_salvar_config_wizard(self, cfg: AppConfigDTO) -> None:
+        if self._config_ctrl is not None:
+            self._config_ctrl.save_settings(cfg)
+
+    def _ao_atualizar_status_wizard(self) -> None:
+        if self._config_ctrl is not None:
+            self._config_ctrl.refresh_system_status()
+
+    def _ao_concluir_wizard(self) -> None:
+        self._wizard_concluido_sessao = True
+        self._wizard_estava_bloqueado = False
+        self._stack_janela.setCurrentWidget(self._pagina_principal)
+        if self._ciclo_vida_ctrl is not None:
+            self._ciclo_vida_ctrl.toggle_scheduler(True)
+        if self._total_grade_cache == 0 and self._catalogo_ctrl is not None:
+            self._catalogo_ctrl.sync_season(forcar_rede=True)
+
+    def _ao_obter_ferramenta_wizard(
+        self, tipo: str, modo: str, ao_progredir: Any, ao_concluir: Any
+    ) -> None:
+        if self._ferramentas_ctrl is None:
+            return
+
+        def _ao_fim(res: Any) -> None:
+            if getattr(res, "sucesso", False) and self._config_ctrl is not None:
+                caminho = getattr(res, "caminho", "")
+                py_path = getattr(res, "python_path", None)
+                if caminho and tipo in ("mpchc", "tradutor", "qbittorrent"):
+                    self._config_ctrl.registrar_caminho_ferramenta(tipo, caminho, python_path=py_path)
+                else:
+                    self._config_ctrl.refresh_system_status()
+            if callable(ao_concluir):
+                ao_concluir(res)
+
+        self._ferramentas_ctrl.obter_ferramenta(tipo, modo, ao_progredir, _ao_fim)
+
+    def _ao_detectar_ferramenta_wizard(self, tipo: str, ao_concluir: Any) -> None:
+        if self._ferramentas_ctrl is None:
+            return
+
+        def _ao_fim(res: Any) -> None:
+            if getattr(res, "sucesso", False) and self._config_ctrl is not None:
+                caminho = getattr(res, "caminho", "")
+                py_path = getattr(res, "python_path", None)
+                if caminho and tipo in ("mpchc", "tradutor", "qbittorrent"):
+                    self._config_ctrl.registrar_caminho_ferramenta(tipo, caminho, python_path=py_path)
+                else:
+                    self._config_ctrl.refresh_system_status()
+            if callable(ao_concluir):
+                ao_concluir(res)
+
+        self._ferramentas_ctrl.detectar_ferramenta(tipo, _ao_fim)
+
+    def _ao_preparar_qb_wizard(self, ao_concluir: Any) -> None:
+        if self._config_ctrl is not None:
+            self._config_ctrl.preparar_qbittorrent_gerenciado(ao_concluir=ao_concluir)
+
+    def _atualizar_visibilidade_wizard(self, status: SystemStatusDTO) -> None:
+        vm = avaliar_wizard_inicial(status)
+        self.wizard_inicial.atualizar_status(status)
+        if vm.bloqueado:
+            self._wizard_estava_bloqueado = True
+            self._wizard_concluido_sessao = False
+            self._stack_janela.setCurrentWidget(self.wizard_inicial)
+            return
+        if self._wizard_estava_bloqueado and not self._wizard_concluido_sessao:
+            self._stack_janela.setCurrentWidget(self.wizard_inicial)
+            return
+        self._stack_janela.setCurrentWidget(self._pagina_principal)
 
     def _ao_preparar_todos_servicos(self, ao_progredir: Any, ao_concluir: Any) -> None:
         if self._config_ctrl is not None:
@@ -474,6 +575,7 @@ class InterfaceGraficaQt(AcoesJanelaQtMixin, QMainWindow):
             self.banner_onboarding.atualizar_status(
                 status, dispensado=self._onboarding_dispensado
             )
+            self._atualizar_visibilidade_wizard(status)
             alerta_svc = formatar_status_rodape_completo(status)
             if alerta_svc and not self.footer.progressbar.isVisible():
                 self.footer.set_status(alerta_svc)

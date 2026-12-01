@@ -10,9 +10,11 @@ from .dtos import (
     BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     DiagnosticoSistemaDTO,
+    DiskStorageSummaryDTO,
     EpisodeViewDTO,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     SystemStatusDTO,
@@ -111,6 +113,21 @@ class ConfiguracaoControllerPort(Protocol):
     ) -> None: ...
     def obter_animes_recolhidos(self) -> set[int]: ...
     def salvar_animes_recolhidos(self, ids: Sequence[int]) -> None: ...
+
+
+@runtime_checkable
+class ArmazenamentoControllerPort(Protocol):
+    """Subcontrato ISP para inspecao de disco e limpeza seletiva de sobras."""
+
+    def inspecionar_armazenamento_disco(
+        self, ao_concluir: Callable[[DiskStorageSummaryDTO], None] | None = None
+    ) -> None: ...
+    def limpar_sobras_armazenamento(
+        self,
+        incluir_sobras_temp: bool = True,
+        incluir_orfaos_biblioteca: bool = False,
+        ao_concluir: Callable[[OrphanCleanupResultDTO], None] | None = None,
+    ) -> None: ...
 
 
 @runtime_checkable

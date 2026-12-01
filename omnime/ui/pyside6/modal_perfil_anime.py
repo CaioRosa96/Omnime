@@ -97,20 +97,20 @@ class ModalPerfilAnimeQt(QDialog):
 
         self.combo_recap = QComboBox(self.secao_avancada.conteudo)
         self.combo_recap.addItems(POLITICAS_RECAP)
-        form_av.addRow("Política de Recap:", self.combo_recap)
+        form_av.addRow("Episódios especiais / Recap:", self.combo_recap)
 
         self.entry_aliases = QLineEdit(self.secao_avancada.conteudo)
-        self.entry_aliases.setPlaceholderText("Ex: Nome Alternativo 1, Alias 2")
-        form_av.addRow("Aliases Customizados:", self.entry_aliases)
+        self.entry_aliases.setPlaceholderText("Ex: Nome Alternativo 1, Nome Alternativo 2")
+        form_av.addRow("Nomes Alternativos:", self.entry_aliases)
         av_box.addLayout(form_av)
 
         self.chk_whisper = QCheckBox(
-            "Habilitar transcrição Whisper caso sem legenda", self.secao_avancada.conteudo
+            "Transcrever áudio automaticamente se não houver legenda", self.secao_avancada.conteudo
         )
         av_box.addWidget(self.chk_whisper)
 
         self.chk_preferir_batch = QCheckBox(
-            "Priorizar pacotes Batch ao buscar episódios", self.secao_avancada.conteudo
+            "Priorizar pacotes completos (temporada inteira)", self.secao_avancada.conteudo
         )
         av_box.addWidget(self.chk_preferir_batch)
         raiz.addWidget(self.secao_avancada)

@@ -51,6 +51,7 @@ def _executar_verificacao_sistema() -> int:
         print(f"  Banco WAL  : {cfg.db_path}")
         print(f"  qBittorrent: {'ONLINE' if status['qbittorrent_online'] else 'OFFLINE'} ({cfg.qb_url}){sufixo_qb}")
         print(f"  Tradutor   : {'DISPONIVEL' if status['tradutor_disponivel'] else 'AUSENTE'}")
+        print(f"  MKVToolNix : {'DISPONIVEL' if status.get('mkvtoolnix_disponivel', True) else 'AUSENTE'}")
         print(f"  MPC-HC     : {'DISPONIVEL' if status['mpchc_disponivel'] else 'AUSENTE'}")
         return 0
     finally:

@@ -38,10 +38,12 @@ from omnime.presentation.contracts import (
     ControladorViewPort,
     DiagnosticoControllerPort,
     DiagnosticoSistemaDTO,
+    DiskStorageSummaryDTO,
     EpisodiosControllerPort,
     FerramentasControllerPort,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     ReleaseCandidateDTO,
     ToolActionResultDTO,
     UpdateInfoDTO,
@@ -79,6 +81,7 @@ class _LauncherStub:
 class _InstaladorStub:
     WINGET_ID_MPCHC = "clsid2.mpc-hc"
     WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
+    WINGET_ID_MKVTOOLNIX = "MoritzBunkus.MKVToolNix"
 
     def __init__(
         self,
@@ -803,6 +806,21 @@ class _ConfigStubISP:
         self._chamadas.append("mig_legado")
         if callable(ao_concluir):
             ao_concluir(LibraryMigrationResultDTO(True, True, "", "", 0, 0, 0, "", "OK"))
+
+    def inspecionar_armazenamento_disco(self, ao_concluir: Any = None) -> None:
+        self._chamadas.append("inspecionar_disco")
+        if callable(ao_concluir):
+            ao_concluir(DiskStorageSummaryDTO())
+
+    def limpar_sobras_armazenamento(
+        self,
+        incluir_sobras_temp: bool = True,
+        incluir_orfaos_biblioteca: bool = False,
+        ao_concluir: Any = None,
+    ) -> None:
+        self._chamadas.append("limpar_sobras")
+        if callable(ao_concluir):
+            ao_concluir(OrphanCleanupResultDTO(mensagem="Limpeza concluida."))
 
     def obter_animes_recolhidos(self) -> set[int]:
         return set()

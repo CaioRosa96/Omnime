@@ -35,6 +35,7 @@ class DetectorFerramentas:
     PASTA_MPCHC = "mpc-hc"
     PASTA_TRADUTOR = "TradutorLegendas"
     PASTA_QBITTORRENT = "qbittorrent"
+    PASTA_MKVTOOLNIX = "mkvtoolnix"
     EXES_MPCHC = ("mpc-hc64.exe", "mpc-hc.exe")
     EXE_TRADUTOR = "TradutorLegendas.exe"
     EXES_TRADUTOR = (
@@ -45,6 +46,7 @@ class DetectorFerramentas:
     )
     PASTAS_CONHECIDAS_TRADUTOR: tuple[str, ...] = ()
     EXE_QBITTORRENT = "qbittorrent.exe"
+    EXES_MKVTOOLNIX = ("mkvmerge.exe",)
 
     def __init__(self, diretorio_base: str, pastas_extras_tradutor: Sequence[str] = ()) -> None:
         self._diretorio_base = os.path.abspath(diretorio_base)
@@ -87,6 +89,14 @@ class DetectorFerramentas:
     def detectar_qbittorrent(self) -> ResultadoDeteccao:
         locais = [os.path.join(self.pasta_portatil(self.PASTA_QBITTORRENT), self.EXE_QBITTORRENT)]
         return self._resolver(locais, (self.EXE_QBITTORRENT,), ("qBittorrent",))
+
+    def detectar_mkvtoolnix(self) -> ResultadoDeteccao:
+        """Localiza o binario mkvmerge.exe em bin/mkvtoolnix, App Paths, Program Files ou PATH."""
+        locais = [
+            os.path.join(self.pasta_portatil(self.PASTA_MKVTOOLNIX), exe)
+            for exe in self.EXES_MKVTOOLNIX
+        ]
+        return self._resolver(locais, self.EXES_MKVTOOLNIX, ("MKVToolNix",))
 
     def _resolver(
         self,

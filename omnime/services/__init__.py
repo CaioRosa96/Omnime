@@ -9,6 +9,7 @@ from .diagnostico_sistema import DiagnosticoSistemaService, coletar_diagnostico_
 from .gerenciador_on_demand import GerenciadorOnDemand
 from .gerenciador_player import GerenciadorPlayerService
 from .gerenciador_qbittorrent import GerenciadorQBittorrentService
+from .limpeza_orfaos import LimpezaOrfaosService
 from .migracao_biblioteca import (
     MigradorBibliotecaService,
     formatar_tamanho_bytes,
@@ -43,6 +44,7 @@ __all__ = [
     "GerenciadorOnDemand",
     "GerenciadorPlayerService",
     "GerenciadorQBittorrentService",
+    "LimpezaOrfaosService",
     "MigradorBibliotecaService",
     "NOME_PASTA_TEMP_DOWNLOADS",
     "OtimizadorBibliotecaService",

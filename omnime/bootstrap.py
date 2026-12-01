@@ -43,6 +43,9 @@ from .repositories.sqlite_repository import RepositorioSqlite
 class AdapterFactory(AdapterFactoryPort):
     """Fabrica concreta de adaptadores externos desacoplada do OrquestradorOmnime."""
 
+    def __init__(self, diretorio_execucao: str | None = None) -> None:
+        self._diretorio_execucao = (diretorio_execucao or "").strip() or None
+
     def criar_cover_cache(self, cfg: ConfiguracaoSistema) -> CoverCachePort:
         return CoverCacheAdapter(cfg.capas_dir)
 
@@ -63,7 +66,11 @@ class AdapterFactory(AdapterFactoryPort):
         )
 
     def criar_post_processor(self, cfg: ConfiguracaoSistema) -> PostProcessorPort:
-        return TradutorLegendasCliAdapter(cfg.tradutor_exe_path, cfg.tradutor_python_path)
+        return TradutorLegendasCliAdapter(
+            cfg.tradutor_exe_path,
+            cfg.tradutor_python_path,
+            diretorio_base=self._diretorio_execucao,
+        )
 
     def criar_player(self, cfg: ConfiguracaoSistema) -> PlayerPort:
         return MpcHcAdapter(cfg.mpchc_exe_path)
@@ -105,9 +112,9 @@ def criar_repositorio_padrao(cfg: ConfiguracaoSistema) -> RepositoryPort:
     return RepositorioSqlite(cfg.db_path)
 
 
-def criar_fabrica_adaptadores() -> AdapterFactoryPort:
+def criar_fabrica_adaptadores(diretorio_execucao: str | None = None) -> AdapterFactoryPort:
     """Instancia a fabrica concreta de adaptadores."""
-    return AdapterFactory()
+    return AdapterFactory(diretorio_execucao=diretorio_execucao)
 
 
 def criar_sistema_launcher() -> SystemLauncherPort:
@@ -174,7 +181,9 @@ def criar_orquestrador(
     from .orquestrador import OrquestradorOmnime
 
     store = config_store or criar_config_store()
-    factory = adapter_factory or criar_fabrica_adaptadores()
+    factory = adapter_factory or criar_fabrica_adaptadores(
+        diretorio_execucao=store.obter_diretorio_execucao()
+    )
     cfg = store.carregar()
     cover_cache = factory.criar_cover_cache(cfg)
     gerenciador_qb = managed_qbittorrent or criar_gerenciador_qbittorrent(config_store=store)

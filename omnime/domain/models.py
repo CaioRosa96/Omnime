@@ -291,6 +291,51 @@ class ResultadoMigracaoBiblioteca:
         object.__setattr__(self, "errors", tuple(self.errors))
 
 
+@dataclass(frozen=True, slots=True)
+class DiagnosticoArmazenamentoDisco:
+    """Snapshot deduplicado do uso de disco entre Biblioteca e downloads temporarios."""
+
+    bytes_biblioteca: int = 0
+    bytes_downloads: int = 0
+    bytes_livres_volume: int = 0
+    arquivos_temp_assistidos: int = 0
+    bytes_temp_assistidos: int = 0
+    arquivos_temp_orfaos: int = 0
+    bytes_temp_orfaos: int = 0
+    arquivos_biblioteca_orfaos: int = 0
+    bytes_biblioteca_orfaos: int = 0
+    possui_temp_legado: bool = False
+
+    @property
+    def arquivos_sobras_temp(self) -> int:
+        """Total de arquivos removiveis em pastas temporarias de download."""
+        return self.arquivos_temp_assistidos + self.arquivos_temp_orfaos
+
+    @property
+    def bytes_sobras_temp(self) -> int:
+        """Total de bytes removiveis em pastas temporarias de download."""
+        return self.bytes_temp_assistidos + self.bytes_temp_orfaos
+
+
+@dataclass(frozen=True, slots=True)
+class ResultadoLimpezaSobrasDisco:
+    """Resultado consolidado da limpeza seletiva de sobras e orfaos em disco."""
+
+    arquivos_temp_removidos: int = 0
+    bytes_temp_liberados: int = 0
+    arquivos_biblioteca_removidos: int = 0
+    bytes_biblioteca_liberados: int = 0
+    episodios_atualizados: int = 0
+    pastas_vazias_removidas: int = 0
+    bloqueados: tuple[str, ...] = ()
+    erros: tuple[str, ...] = ()
+    mensagem: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "bloqueados", tuple(self.bloqueados))
+        object.__setattr__(self, "erros", tuple(self.erros))
+
+
 from .catalog_models import (  # noqa: E402
     ResultadoOtimizacaoBiblioteca as ResultadoOtimizacaoBiblioteca,
     ResultadoReconciliacaoBatch as ResultadoReconciliacaoBatch,

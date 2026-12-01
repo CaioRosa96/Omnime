@@ -41,7 +41,7 @@ def apresentar_banner_onboarding(
             subtitulo="",
             itens=(),
             prontos_count=0,
-            total_count=3,
+            total_count=4,
             texto_botao_primario="Preparar tudo automaticamente",
         )
 
@@ -63,6 +63,12 @@ def apresentar_banner_onboarding(
             titulo="Legendas (Tradutor)",
             pronto=bool(status.tradutor_disponivel),
             detalhe="Pronto" if status.tradutor_disponivel else "Ausente",
+        ),
+        OnboardingItemVM(
+            chave="mkv",
+            titulo="MKVToolNix (Empacotador)",
+            pronto=bool(status.mkvtoolnix_disponivel),
+            detalhe="Pronto" if status.mkvtoolnix_disponivel else "Ausente",
         ),
     )
     prontos = sum(1 for item in itens if item.pronto)
@@ -92,6 +98,8 @@ def formatar_status_rodape_completo(status: SystemStatusDTO) -> str | None:
         faltantes.append("Player (MPC-HC)")
     if not status.tradutor_disponivel:
         faltantes.append("Tradutor de Legendas")
+    if not status.mkvtoolnix_disponivel:
+        faltantes.append("MKVToolNix")
     if not status.qbittorrent_online:
         faltantes.append("qBittorrent")
     if not faltantes:

@@ -137,9 +137,9 @@ class BlocoAnimeWatchlistQt(QFrame):
         self.btn_mais = QPushButton("Mais ▾", self._acoes_cabecalho)
         self.btn_mais.setProperty("variant", "secundario")
         self.menu_mais = QMenu(self.btn_mais)
-        self._acao_reconciliar_batch = self.menu_mais.addAction("Vincular Pacote (Batch)")
+        self._acao_reconciliar_batch = self.menu_mais.addAction("Vincular Pacote de Episódios")
         self._acao_reconciliar_batch.triggered.connect(self._acionar_reconciliacao_batch)
-        self._acao_limpar_assistidos = self.menu_mais.addAction("Limpar assistidos")
+        self._acao_limpar_assistidos = self.menu_mais.addAction("Limpar vídeos assistidos")
         self._acao_limpar_assistidos.triggered.connect(self._acionar_limpeza_menu)
         self.menu_mais.addSeparator()
         self._acao_remover = self.menu_mais.addAction("Remover da Watchlist")
@@ -306,7 +306,7 @@ class BlocoAnimeWatchlistQt(QFrame):
         if self._anime is None or self._on_clean_watched is None:
             return
         self.btn_limpar_assistidos.setEnabled(False)
-        self.lbl_feedback_batch.setText("Limpando videos assistidos...")
+        self.lbl_feedback_batch.setText("Limpando vídeos assistidos...")
         self.lbl_feedback_batch.setVisible(True)
         self._on_clean_watched(self._anime.anilist_id, self._ao_concluir_limpeza)
 
@@ -336,7 +336,7 @@ class BlocoAnimeWatchlistQt(QFrame):
         if self._anime is None or self._on_reconcile_batch is None:
             return
         self._acao_reconciliar_batch.setEnabled(False)
-        self.lbl_feedback_batch.setText("Reconciliando arquivos de pacote (Batch)...")
+        self.lbl_feedback_batch.setText("Procurando e vinculando arquivos do pacote...")
         self.lbl_feedback_batch.setVisible(True)
         self._on_reconcile_batch(self._anime.anilist_id, self._ao_concluir_reconciliacao)
 

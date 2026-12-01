@@ -13,6 +13,7 @@ from ..domain.models import normalizar_campos_perfil
 TOOL_MPCHC = "mpchc"
 TOOL_TRADUTOR = "tradutor"
 TOOL_QBITTORRENT = "qbittorrent"
+TOOL_MKVTOOLNIX = "mkvtoolnix"
 TOOL_MODE_PORTATIL = "portatil"
 TOOL_MODE_WINGET = "winget"
 
@@ -168,6 +169,7 @@ class SystemStatusDTO:
     qbittorrent_status_codigo: str = ""
     qbittorrent_status_detalhe: str = ""
     qbittorrent_modo: str = "gerenciado"
+    mkvtoolnix_disponivel: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -315,3 +317,48 @@ class UpdateInfoDTO:
     codigo_erro: str = ""
     sha256_disponivel: bool = False
     modo_execucao: str = "source"
+
+
+@dataclass(frozen=True, slots=True)
+class DiskStorageSummaryDTO:
+    """DTO imutavel com resumo de uso de espaco e sobras limpaveis em disco."""
+
+    bytes_biblioteca: int = 0
+    bytes_downloads: int = 0
+    bytes_livres_volume: int = 0
+    arquivos_temp_assistidos: int = 0
+    bytes_temp_assistidos: int = 0
+    arquivos_temp_orfaos: int = 0
+    bytes_temp_orfaos: int = 0
+    arquivos_biblioteca_orfaos: int = 0
+    bytes_biblioteca_orfaos: int = 0
+    possui_temp_legado: bool = False
+
+    @property
+    def arquivos_sobras_temp(self) -> int:
+        """Total de arquivos removiveis em pastas temporarias de download."""
+        return self.arquivos_temp_assistidos + self.arquivos_temp_orfaos
+
+    @property
+    def bytes_sobras_temp(self) -> int:
+        """Total de bytes removiveis em pastas temporarias de download."""
+        return self.bytes_temp_assistidos + self.bytes_temp_orfaos
+
+
+@dataclass(frozen=True, slots=True)
+class OrphanCleanupResultDTO:
+    """DTO imutavel com o resultado da limpeza seletiva de sobras e orfaos."""
+
+    arquivos_temp_removidos: int = 0
+    bytes_temp_liberados: int = 0
+    arquivos_biblioteca_removidos: int = 0
+    bytes_biblioteca_liberados: int = 0
+    episodios_atualizados: int = 0
+    pastas_vazias_removidas: int = 0
+    bloqueados: tuple[str, ...] = ()
+    erros: tuple[str, ...] = ()
+    mensagem: str = ""
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "bloqueados", tuple(self.bloqueados))
+        object.__setattr__(self, "erros", tuple(self.erros))

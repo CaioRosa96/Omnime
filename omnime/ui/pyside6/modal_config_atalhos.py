@@ -48,13 +48,13 @@ class EditorAtalhosQt(QWidget):
 
         topo = QHBoxLayout()
         lbl_info = QLabel(
-            "Clique no campo desejado e pressione a nova combinacao de teclas.", self
+            "Clique no campo desejado e pressione a nova combinação de teclas.", self
         )
         lbl_info.setProperty("role", "secundario")
         lbl_info.setWordWrap(True)
         topo.addWidget(lbl_info, 1)
 
-        self.btn_restaurar_padroes = QPushButton("Restaurar Padroes", self)
+        self.btn_restaurar_padroes = QPushButton("Restaurar Padrões", self)
         self.btn_restaurar_padroes.setProperty("variant", "secundario")
         self.btn_restaurar_padroes.clicked.connect(self.restaurar_padroes)
         topo.addWidget(self.btn_restaurar_padroes)

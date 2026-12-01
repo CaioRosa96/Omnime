@@ -27,6 +27,7 @@ class InstaladorDependencias(ToolInstallerPort):
 
     WINGET_ID_MPCHC = "clsid2.mpc-hc"
     WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
+    WINGET_ID_MKVTOOLNIX = "MoritzBunkus.MKVToolNix"
     URL_API_TDL = InfoVersao.URL_API_TRADUTOR_RELEASES
     URL_API_MPCHC = "https://api.github.com/repos/clsid2/mpc-hc/releases/latest"
 

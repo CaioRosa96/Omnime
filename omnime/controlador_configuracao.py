@@ -16,12 +16,16 @@ from .presentation.contracts import (
     TOOL_QBITTORRENT,
     TOOL_TRADUTOR,
     AppConfigDTO,
+    DiskStorageSummaryDTO,
     InterfaceGraficaPort,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     SystemStatusDTO,
 )
 from .presentation.mappers import (
+    mapear_diagnostico_armazenamento_para_dto,
+    mapear_resultado_limpeza_sobras_para_dto,
     mapear_resultado_migracao_para_dto,
     mapear_resultado_otimizacao_para_dto,
 )
@@ -173,6 +177,7 @@ class ControladorConfiguracao:
         def _tarefa() -> None:
             erros: list[str] = []
             self._preparar_tradutor(_progresso, erros)
+            self._preparar_mkvtoolnix(_progresso, erros)
             self._preparar_mpchc(_progresso, erros)
             self._preparar_qbittorrent(_progresso, erros)
             tudo_ok, msg_final = self._finalizar_preparacao_servicos(_progresso, erros)
@@ -201,6 +206,18 @@ class ControladorConfiguracao:
                 erros.append(f"Tradutor: {exc}")
         if caminho_tdl:
             self.registrar_caminho_ferramenta(TOOL_TRADUTOR, caminho_tdl, python_path=py_tdl)
+
+    def _preparar_mkvtoolnix(
+        self, progresso: Callable[[float, str], None], erros: list[str]
+    ) -> None:
+        progresso(0.32, "Verificando empacotador MKVToolNix...")
+        if self._detector.detectar_mkvtoolnix().encontrado:
+            return
+        pacote = getattr(self._instalador, "WINGET_ID_MKVTOOLNIX", "MoritzBunkus.MKVToolNix")
+        progresso(0.35, "Instalando MKVToolNix via Winget (confirme UAC se solicitado)...")
+        if self._instalador.instalar_via_winget(pacote) and self._detector.detectar_mkvtoolnix().encontrado:
+            return
+        erros.append("MKVToolNix: não encontrado. Instale o MKVToolNix e tente novamente.")
 
     def _preparar_mpchc(
         self, progresso: Callable[[float, str], None], erros: list[str]
@@ -255,9 +272,10 @@ class ControladorConfiguracao:
             st.get("qbittorrent_online")
             and st.get("mpchc_disponivel")
             and st.get("tradutor_disponivel")
+            and st.get("mkvtoolnix_disponivel", True)
         )
         if tudo_ok:
-            msg_final = "Tudo pronto! Downloads, player e legendas estão configurados."
+            msg_final = "Tudo pronto! Downloads, player, tradutor e MKVToolNix estão configurados."
         elif erros:
             msg_final = "Configuração parcial: " + " | ".join(erros)
         else:
@@ -267,6 +285,9 @@ class ControladorConfiguracao:
 
     def garantir_qbittorrent_boot(self) -> None:
         """Tenta iniciar silenciosamente o qBittorrent no boot caso modo gerenciado e instalado."""
+        prefs_path = os.path.join(self._config_store.obter_diretorio_projeto(), "preferencias.json")
+        if not os.path.isfile(self._caminho_env) and not os.path.isfile(prefs_path):
+            return
         cfg = self._config_store.carregar()
         if cfg.qb_modo != "gerenciado" or not cfg.qb_exe_path:
             return
@@ -348,6 +369,7 @@ class ControladorConfiguracao:
                 qbittorrent_status_codigo=str(st.get("qbittorrent_status_codigo", "") or ""),
                 qbittorrent_status_detalhe=str(st.get("qbittorrent_status_detalhe", "") or ""),
                 qbittorrent_modo=str(st.get("qbittorrent_modo", "gerenciado") or "gerenciado"),
+                mkvtoolnix_disponivel=bool(st.get("mkvtoolnix_disponivel", True)),
             )
         )
 
@@ -460,6 +482,39 @@ class ControladorConfiguracao:
                 self._view.dispatch(lambda: ao_concluir(dto))
 
         self._executar_tarefa(_tarefa, "mover temp legado da biblioteca")
+
+    def inspecionar_armazenamento_disco(
+        self, ao_concluir: Callable[[DiskStorageSummaryDTO], None] | None = None
+    ) -> None:
+        """Inspeciona uso real em disco e sobras em background e entrega o resumo na UI."""
+        def _tarefa() -> None:
+            dto = mapear_diagnostico_armazenamento_para_dto(
+                self._orquestrador.biblioteca_mgr.inspecionar_armazenamento_disco()
+            )
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(dto))
+
+        self._executar_tarefa(_tarefa, "inspecionar armazenamento em disco")
+
+    def limpar_sobras_armazenamento(
+        self,
+        incluir_sobras_temp: bool = True,
+        incluir_orfaos_biblioteca: bool = False,
+        ao_concluir: Callable[[OrphanCleanupResultDTO], None] | None = None,
+    ) -> None:
+        """Limpa sobras selecionadas em background e notifica a UI sem popups bloqueantes."""
+        def _tarefa() -> None:
+            dto = mapear_resultado_limpeza_sobras_para_dto(
+                self._orquestrador.biblioteca_mgr.limpar_sobras_disco(
+                    incluir_sobras_temp=incluir_sobras_temp,
+                    incluir_orfaos_biblioteca=incluir_orfaos_biblioteca,
+                )
+            )
+            self._log_ui(f"[INFO] {dto.mensagem}")
+            if callable(ao_concluir):
+                self._view.dispatch(lambda: ao_concluir(dto))
+
+        self._executar_tarefa(_tarefa, "limpar sobras de armazenamento")
 
     def obter_animes_recolhidos(self) -> set[int]:
         """Recupera os IDs de obras recolhidas na Watchlist via ConfigStorePort."""

@@ -77,13 +77,13 @@ class OtimizadorBibliotecaService:
 
         if criados > 0:
             msg = (
-                f"{criados} hardlink(s) criado(s) "
+                f"Otimizacao concluida: {criados} arquivo(s) compartilhado(s) sem duplicar "
                 f"({formatar_tamanho_bytes(economizados)} liberados em disco)."
             )
         else:
             msg = (
                 f"Biblioteca verificada ({verificados} arquivo(s)): "
-                f"{ja_hardlinks} ja deduplicado(s), {distintos} distinto(s)."
+                f"{ja_hardlinks} ja compartilhado(s), {distintos} distinto(s)."
             )
         return ResultadoOtimizacaoBiblioteca(
             arquivos_verificados=verificados,

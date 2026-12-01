@@ -11,6 +11,7 @@ class ToolInstallerPort(Protocol):
 
     WINGET_ID_MPCHC: str
     WINGET_ID_QBITTORRENT: str
+    WINGET_ID_MKVTOOLNIX: str
 
     def baixar_tradutor(
         self,

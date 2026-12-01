@@ -46,6 +46,7 @@ from .services import (
     CoordenadorCicloPipelineService,
     GerenciadorPlayerService,
     GerenciadorQBittorrentService,
+    LimpezaOrfaosService,
     MigradorBibliotecaService,
     OtimizadorBibliotecaService,
     PipelineEpisodiosService,
@@ -263,6 +264,12 @@ class OrquestradorOmnime:
             self.library_dir,
             temp_downloads_dir=self._temp_downloads_dir,
         )
+        self.limpeza_orfaos = LimpezaOrfaosService(
+            self.repo,
+            self.downloader,
+            self.library_dir,
+            temp_downloads_dir=self._temp_downloads_dir,
+        )
         self.biblioteca_mgr = CoordenadorBibliotecaService(
             repo=self.repo,
             migrador=self.migrador,
@@ -276,6 +283,7 @@ class OrquestradorOmnime:
             temp_downloads_dir_provider=lambda: self._temp_downloads_dir,
             definir_library_dir_cb=self.definir_library_dir,
             definir_temp_downloads_dir_cb=self.definir_temp_downloads_dir,
+            limpeza_orfaos=self.limpeza_orfaos,
         )
         self.ciclo_mgr = CoordenadorCicloPipelineService(
             repo=self.repo,
@@ -448,6 +456,7 @@ class OrquestradorOmnime:
             self.reconciliador_batch,
             self.otimizador,
             self.storage_stats,
+            self.limpeza_orfaos,
         ):
             servico.definir_temp_downloads_dir(self._temp_downloads_dir)
 
@@ -470,6 +479,7 @@ class OrquestradorOmnime:
             self.reconciliador_batch,
             self.otimizador,
             self.storage_stats,
+            self.limpeza_orfaos,
         ):
             servico.definir_library_dir(novo_abs)
 
@@ -490,6 +500,7 @@ class OrquestradorOmnime:
                 self.player_mgr,
                 self.reconciliador_batch,
                 self.storage_stats,
+                self.limpeza_orfaos,
             ):
                 servico.definir_downloader(downloader)
         if post_processor is not None:
@@ -591,12 +602,15 @@ class OrquestradorOmnime:
     def obter_status_sistema(self) -> dict[str, Any]:
         cfg = self._config_store.carregar()
         diag_qb = self.diagnosticar_qbittorrent()
+        fn_mkv = getattr(self.post_processor, "mkvtoolnix_disponivel", None)
+        mkv_ok = bool(fn_mkv()) if callable(fn_mkv) else bool(self.post_processor.esta_disponivel())
         return {
             "qbittorrent_online": bool(diag_qb.ok),
             "qbittorrent_status_codigo": diag_qb.codigo.value,
             "qbittorrent_status_detalhe": diag_qb.mensagem,
             "qbittorrent_modo": cfg.qb_modo,
             "tradutor_disponivel": self.post_processor.esta_disponivel(),
+            "mkvtoolnix_disponivel": mkv_ok,
             "mpchc_disponivel": self.player.esta_disponivel(),
             "scheduler_ativo": self._scheduler.ativo,
             "active_player_episode_id": self.player_mgr.active_player_episode_id,

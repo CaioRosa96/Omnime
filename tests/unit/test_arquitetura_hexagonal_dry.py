@@ -258,11 +258,15 @@ class TestConformidadePortasHexagonais:
             def detectar_qbittorrent(self) -> ResultadoDeteccao:
                 return ResultadoDeteccao("", "ausente")
 
+            def detectar_mkvtoolnix(self) -> ResultadoDeteccao:
+                return ResultadoDeteccao("", "ausente")
+
         chamadas: list[str] = []
 
         class _InstaladorStub:
             WINGET_ID_MPCHC = "clsid2.mpc-hc"
             WINGET_ID_QBITTORRENT = "qBittorrent.qBittorrent"
+            WINGET_ID_MKVTOOLNIX = "MoritzBunkus.MKVToolNix"
 
             def baixar_tradutor(self, ao_progredir=None, cancelado=None) -> str:
                 return ""

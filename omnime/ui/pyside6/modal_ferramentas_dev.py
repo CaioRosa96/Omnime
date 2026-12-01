@@ -53,11 +53,11 @@ class ModalFerramentasDevQt(QDialog):
         raiz.setSpacing(10)
 
         topo = QHBoxLayout()
-        lbl = QLabel("Diagnostico do Ambiente (sem credenciais)", self)
+        lbl = QLabel("Diagnóstico do Ambiente (sem credenciais)", self)
         lbl.setProperty("typo", "titulo_bloco")
         topo.addWidget(lbl, 1)
 
-        self.btn_atualizar = QPushButton("Atualizar Diagnostico", self)
+        self.btn_atualizar = QPushButton("Atualizar Diagnóstico", self)
         self.btn_atualizar.setProperty("variant", "primario")
         self.btn_atualizar.clicked.connect(self.atualizar_diagnostico)
         topo.addWidget(self.btn_atualizar)
@@ -120,7 +120,7 @@ class ModalFerramentasDevQt(QDialog):
         self.btn_atualizar.setEnabled(True)
         stats = self._get_visual_cache_stats() if self._get_visual_cache_stats is not None else None
         self.txt_diagnostico.setPlainText(formatar_relatorio_diagnostico(dto, stats_cache=stats))
-        self.lbl_feedback.setText("Diagnostico atualizado.")
+        self.lbl_feedback.setText("Diagnóstico atualizado.")
 
     def _ao_clicar_limpar_cache(self) -> None:
         if not self._confirmando_limpeza:
@@ -129,7 +129,7 @@ class ModalFerramentasDevQt(QDialog):
             aplicar_propriedade(self.btn_limpar_cache, "variant", "perigo")
             self.btn_cancelar_limpeza.setVisible(True)
             self.lbl_feedback.setText(
-                "Clique novamente para confirmar remocao das capas e cache da temporada."
+                "Clique novamente para confirmar remoção das capas e cache da temporada."
             )
             return
 

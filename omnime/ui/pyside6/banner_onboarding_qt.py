@@ -59,7 +59,12 @@ class BannerOnboardingQt(QFrame):
         self.lbl_titulo.setProperty("typo", "titulo_card")
         topo.addWidget(self.lbl_titulo, 1)
 
-        for chave, nome in (("qb", "Downloads"), ("mpchc", "Player"), ("tdl", "Legendas")):
+        for chave, nome in (
+            ("qb", "Downloads"),
+            ("mpchc", "Player"),
+            ("tdl", "Legendas"),
+            ("mkv", "MKVToolNix"),
+        ):
             chip = QLabel(nome, self.frame_onboarding)
             chip.setProperty("variant", "chip")
             topo.addWidget(chip)

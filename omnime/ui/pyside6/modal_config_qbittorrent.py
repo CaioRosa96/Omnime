@@ -152,7 +152,7 @@ class SecaoQBittorrentQt(QFrame):
         box_ger.addWidget(self.lbl_qb_uac_aviso)
 
         self.chk_qb_manter_seeding = QCheckBox(
-            "Manter qBittorrent em segundo plano (seeding) ao fechar o Omnime",
+            "Manter qBittorrent aberto em segundo plano (compartilhando) ao fechar",
             self.container_qb_gerenciado,
         )
         encerrar_ao_sair = bool(getattr(self._config_atual, "qb_encerrar_ao_sair", True))
@@ -171,7 +171,7 @@ class SecaoQBittorrentQt(QFrame):
         self.entry_qb_user = QLineEdit(self._config_atual.qb_username, self.container_qb_avancado)
         self.entry_qb_pass = QLineEdit(self._config_atual.qb_password, self.container_qb_avancado)
         self.entry_qb_pass.setEchoMode(QLineEdit.EchoMode.Password)
-        form_qb.addRow("URL WebUI:", self.entry_qb_url)
+        form_qb.addRow("Endereço Web:", self.entry_qb_url)
         form_qb.addRow("Usuário:", self.entry_qb_user)
         form_qb.addRow("Senha:", self.entry_qb_pass)
         box_av.addLayout(form_qb)
@@ -233,7 +233,7 @@ class SecaoQBittorrentQt(QFrame):
         if self._config_ctrl is None:
             return
         self._definir_ocupado_gerenciado(True)
-        self._definir_feedback(True, "Preparando perfil isolado e iniciando qBittorrent...")
+        self._definir_feedback(True, "Configurando e iniciando o qBittorrent automaticamente...")
 
         def _fim(ok: bool, msg: str) -> None:
             if not widget_qt_valido(self):

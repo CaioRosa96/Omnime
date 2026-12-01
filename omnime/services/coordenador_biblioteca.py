@@ -5,6 +5,8 @@ import threading
 from collections.abc import Callable, Mapping, Sequence
 
 from ..domain.models import (
+    DiagnosticoArmazenamentoDisco,
+    ResultadoLimpezaSobrasDisco,
     ResultadoMigracaoBiblioteca,
     ResultadoOtimizacaoBiblioteca,
     ResultadoReconciliacaoBatch,
@@ -13,6 +15,7 @@ from ..domain.models import (
 from ..events import AppEvent, LogEmitido, WatchlistAlterada
 from ..ports.repository_port import RepositoryPort
 from .gerenciador_player import GerenciadorPlayerService
+from .limpeza_orfaos import LimpezaOrfaosService
 from .migracao_biblioteca import MigradorBibliotecaService
 from .otimizador_biblioteca import OtimizadorBibliotecaService
 from .reconciliador_batch_local import ReconciliadorBatchLocalService
@@ -40,6 +43,7 @@ class CoordenadorBibliotecaService:
         temp_downloads_dir_provider: Callable[[], str],
         definir_library_dir_cb: Callable[[str], None],
         definir_temp_downloads_dir_cb: Callable[[str | None], None],
+        limpeza_orfaos: LimpezaOrfaosService | None = None,
     ) -> None:
         self._repo = repo
         self._migrador = migrador
@@ -47,6 +51,7 @@ class CoordenadorBibliotecaService:
         self._reconciliador_batch = reconciliador_batch
         self._storage_stats = storage_stats
         self._player_mgr = player_mgr
+        self._limpeza_orfaos = limpeza_orfaos
         self._ciclo_lock = ciclo_lock
         self._emitir_evento = emitir_evento
         self._library_dir_provider = library_dir_provider
@@ -136,5 +141,35 @@ class CoordenadorBibliotecaService:
                 encerrar_player_cb=self._player_mgr.encerrar_player_ativo_se_episodio,
             )
             self._emitir_evento(WatchlistAlterada(anilist_id))
+            self._emitir_evento(LogEmitido(resultado.mensagem))
+            return resultado
+
+    def _obter_limpeza_orfaos(self) -> LimpezaOrfaosService:
+        if self._limpeza_orfaos is None:
+            self._limpeza_orfaos = LimpezaOrfaosService(
+                self._repo,
+                getattr(self._storage_stats, "_downloader", None),
+                self._library_dir_provider(),
+                temp_downloads_dir=self._temp_downloads_dir_provider(),
+            )
+        return self._limpeza_orfaos
+
+    def inspecionar_armazenamento_disco(self) -> DiagnosticoArmazenamentoDisco:
+        """Retorna snapshot deduplicado do espaco usado e sobras limpaveis em disco."""
+        return self._obter_limpeza_orfaos().inspecionar_armazenamento()
+
+    def limpar_sobras_disco(
+        self,
+        incluir_sobras_temp: bool = True,
+        incluir_orfaos_biblioteca: bool = False,
+    ) -> ResultadoLimpezaSobrasDisco:
+        """Executa limpeza seletiva de sobras e orfaos sob lock de pipeline."""
+        with self._ciclo_lock:
+            resultado = self._obter_limpeza_orfaos().limpar_sobras(
+                incluir_sobras_temp=incluir_sobras_temp,
+                incluir_orfaos_biblioteca=incluir_orfaos_biblioteca,
+            )
+            if resultado.episodios_atualizados > 0:
+                self._emitir_evento(WatchlistAlterada())
             self._emitir_evento(LogEmitido(resultado.mensagem))
             return resultado

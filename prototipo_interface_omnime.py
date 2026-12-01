@@ -15,10 +15,12 @@ from omnime.presentation.contracts import (
     BatchReconciliationResultDTO,
     CacheCleanupResultDTO,
     DiagnosticoSistemaDTO,
+    DiskStorageSummaryDTO,
     EpisodeViewDTO,
     InterfaceGraficaPort,
     LibraryMigrationResultDTO,
     LibraryOptimizationResultDTO,
+    OrphanCleanupResultDTO,
     ReleaseCandidateDTO,
     SearchProfileDTO,
     SystemStatusDTO,
@@ -321,6 +323,30 @@ class MockControladorApp:
         dto = LibraryOptimizationResultDTO(mensagem="Otimizacao concluida (simulada).")
         if callable(ao_concluir):
             ao_concluir(dto)
+
+    def migrar_temp_downloads_legado(
+        self, ao_concluir: Callable[[LibraryMigrationResultDTO], None] | None = None
+    ) -> None:
+        dto = LibraryMigrationResultDTO(
+            True, True, "", "", 0, 0, 0, "", "Nenhuma pasta temporaria antiga encontrada."
+        )
+        if callable(ao_concluir):
+            ao_concluir(dto)
+
+    def inspecionar_armazenamento_disco(
+        self, ao_concluir: Callable[[DiskStorageSummaryDTO], None] | None = None
+    ) -> None:
+        if callable(ao_concluir):
+            ao_concluir(DiskStorageSummaryDTO())
+
+    def limpar_sobras_armazenamento(
+        self,
+        incluir_sobras_temp: bool = True,
+        incluir_orfaos_biblioteca: bool = False,
+        ao_concluir: Callable[[OrphanCleanupResultDTO], None] | None = None,
+    ) -> None:
+        if callable(ao_concluir):
+            ao_concluir(OrphanCleanupResultDTO(mensagem="Nenhuma sobra removivel foi encontrada."))
 
     def migrar_temp_downloads_legado(
         self, ao_concluir: Callable[[LibraryMigrationResultDTO], None] | None = None
