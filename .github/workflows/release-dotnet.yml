@@ -1,0 +1,70 @@
+name: Release - Build Windows (.NET 10 + Avalonia)
+
+on:
+  push:
+    tags:
+      - "v2.*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-dotnet:
+    name: Testar, Publicar (win-x64 --onedir) e Gerar Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Checkout do repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Validar suite .NET completa
+        run: |
+          dotnet restore ACE.sln
+          dotnet build ACE.sln --configuration Release --no-restore
+          dotnet test ACE.sln --configuration Release --no-build --verbosity minimal
+
+      - name: Validar aderencia da tag com Version em Directory.Build.props
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          [xml]$props = Get-Content -Path "Directory.Build.props" -Raw -Encoding UTF8
+          $versao = $props.SelectSingleNode("//PropertyGroup/Version").InnerText.Trim()
+          $tagEsperada = "v$versao"
+          if ($env:GITHUB_REF_NAME -ne $tagEsperada) {
+            throw "Tag '$($env:GITHUB_REF_NAME)' diverge de Directory.Build.props ('$tagEsperada')."
+          }
+
+      - name: Garantir Inno Setup 6 (ISCC.exe) disponivel no runner
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidato = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidato) {
+              "C:\Program Files (x86)\Inno Setup 6" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            } else {
+              choco install innosetup -y --no-progress
+              if ($LASTEXITCODE -ne 0) { throw "Falha ao instalar Inno Setup no runner." }
+            }
+          }
+
+      - name: Publicar pacote portatil, Setup.exe e SHA256SUMS.txt
+        run: pwsh -File packaging/publish_dotnet.ps1 -OutputRoot dist\dotnet -ComInstalador
+
+      - name: Publicar Release no GitHub
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/dotnet/ACE-v*-Setup.exe
+            dist/dotnet/ACE-v*-win64.zip
+            dist/dotnet/SHA256SUMS.txt
+          generate_release_notes: true
