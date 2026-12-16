@@ -4,6 +4,29 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [2.0.0-rc.1] - 2026-12-16
+
+### Adicionado
+- **Plataforma Nativa em C# / .NET 10 + Avalonia 12.2.1 (`ACE.sln`):**
+  - Reescrita completa da aplicação em **Arquitetura Hexagonal** e **Presentation Zero-GUI** distribuída nos projetos `Ace.Domain`, `Ace.Ports`, `Ace.Services`, `Ace.Presentation`, `Ace.Adapters.Persistence`, `Ace.Adapters.Integrations`, `Ace.Adapters.System` e `Ace.Desktop`.
+  - Paridade funcional completa com o Omnime `v1.9.0`: Grade Semanal AniList com cache LRU de capas (`CoverBitmapCache`), sinopses traduzidas em PT-BR com seletor de temporada/ano e Busca Global; Watchlist com perfis (`Padrão`, `Sob Demanda`, `Faixa`), batches e substituição automática PT-BR; qBittorrent Zero-Config (`PBKDF2-HMAC-SHA512`) + MPC-HC WebUI/Registro + TradutorLegendas26 CLI Headless + MKVToolNix; Assistente Inicial bloqueante `4/4`; Gestão de Armazenamento (deduplicação, limpeza segura de órfãos e migração da Biblioteca); Atalhos personalizáveis; 4 temas visuais; System Tray; Modo Desenvolvedor e Auto-Atualizador com validação **SHA-256**.
+  - Suíte automatizada **xUnit** completa cobrindo `Ace.Domain.Tests`, `Ace.Services.Tests`, `Ace.Adapters.Tests` (incluindo regressão de esquema com `tests/Fixtures/ace_v1_9_fixture.db`), `Ace.Presentation.Tests`, `Ace.Desktop.Tests`, `Ace.E2E.Tests` e `Ace.Architecture.Tests` (fronteiras hexagonais, teto de 250 linhas em `Presentation`/`Desktop`, `TreatWarningsAsErrors`, `PublishSingleFile=false` e guarda contra código Python legado).
+- **Pipeline de Publicação e CI/CD .NET 10:**
+  - Script `packaging/publish_dotnet.ps1` e script `packaging/ace_setup.iss` (Inno Setup 6) gerando distribuição self-contained `win-x64` `--onedir`, `ACE-v2.0.0-rc.1-win64.zip`, `ACE-v2.0.0-rc.1-Setup.exe`, `SHA256SUMS.txt` e validação smoke `--mock-check` / `--check`.
+  - Workflow oficial de release `.github/workflows/release-dotnet.yml` e pipeline de qualidade `.github/workflows/tests.yml` unificado em `.NET 10`.
+
+### Alterado
+- **Renomeação Oficial para ACE (Acervo Central de Entretenimento):**
+  - Identidade visual, executável (`ACE.exe`), janela, atalhos, logs e variáveis `ACE_*` padronizados, mantendo compatibilidade retroativa automática na leitura de `omnime.db`, chaves `OMNIME_*` no `.env` e formato legado de `preferencias.json`.
+- **Integração Sidecar do Tradutor:** `TdlCliSidecarAdapter` preserva suporte opcional para apontar manualmente para um script externo `TradutorLegendas26.py` via `TRADUTOR_PYTHON_PATH`.
+- Atualização completa de `README.md`, `AGENTS.md`, `docs/README.md`, `docs/arquitetura/CONTEXTO.md` e `docs/arquitetura/CUTOVER_RC_ACE_V2.md`.
+
+### Removido
+- **Cutover Limpo do Legado Python / PySide6:**
+  - Remoção integral do código-fonte Python (`ace/`, `ACE.py`, `prototipo_interface_ace.py`), dependências e configurações (`requirements.txt`, `pyproject.toml`, `pytest.ini`), suíte de testes Python (`tests/unit/`, `tests/e2e/`, `tests/fakes/`, `tests/conftest.py`), scripts de empacotamento PyInstaller (`packaging/build.py`, `packaging/inno_installer.py`), licença `LICENSES/PySide6-LGPLv3.txt` e workflow legado `.github/workflows/release.yml`, bem como o job Python de `.github/workflows/tests.yml`.
+
+---
+
 ## [1.9.0] - 2026-12-01
 
 ### Adicionado
