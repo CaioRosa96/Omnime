@@ -1,69 +1,26 @@
-# Byte-compiled / optimized / DLL files
-__pycache__/
-*.py[cod]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-.Python
-build/
-develop-eggs/
+# .NET / Visual Studio (mantendo bin/ portatil na raiz)
+src/**/bin/
+src/**/obj/
+tests/**/bin/
+tests/**/obj/
 dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-share/python-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-MANIFEST
-*.spec
-
-# PyInstaller
-*.manifest
-
-# Ambientes virtuais
-venv/
-env/
-ENV/
-.venv/
-
-# Ambientes de teste e cobertura
-.tox/
-.nox/
-.coverage
-.coverage.*
-.cache
-nosetests.xml
-coverage.xml
-*.cover
-*.py,cover
-.hypothesis/
-.pytest_cache/
-cover/
+*.user
+.vs/
 
 # Arquivos de dados locais e banco SQLite
 *.db
 *.db-journal
 *.db-wal
 *.db-shm
+ace.db
 omnime.db
+!tests/Fixtures/*.db
+Biblioteca/
 cache_capas/
 
 # Logs locais
 logs/
 *.log
-
-# Contexto para Gemini Web
-contexto_gemini/
 
 # Segredos e configuracao de ambiente
 .env
@@ -73,7 +30,11 @@ preferencias.json
 qbittorrent_profile/
 *.zip
 
-# IDEs e editores
+# Rascunhos, contexto e utilitarios locais
+docs/rascunhos/
+contexto_gemini/
+
+# IDEs e sistema operacional
 .idea/
 .vscode/
 *.swp
@@ -81,6 +42,3 @@ qbittorrent_profile/
 *~
 .DS_Store
 Thumbs.db
-
-# Rascunhos e prompts locais
-docs/rascunhos/
