@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:Ace.Presentation;assembly=Ace.Presentation"
+             xmlns:views="clr-namespace:Ace.Desktop.Views"
+             x:Class="Ace.Desktop.Views.WatchlistView">
+  <DockPanel>
+    <views:FaixaResumoWatchlistView x:Name="FaixaResumo" DockPanel.Dock="Top" />
+
+    <Border Name="PainelEstadoVazioWatchlist"
+            IsVisible="False"
+            Background="{DynamicResource AceBgCard}"
+            BorderBrush="{DynamicResource AceBorderSubtle}"
+            BorderThickness="{DynamicResource AceBorderThickness}"
+            CornerRadius="{DynamicResource AceCornerCard}"
+            Padding="28"
+            VerticalAlignment="Top">
+      <StackPanel Spacing="10" HorizontalAlignment="Center">
+        <TextBlock Name="TxtVazioTitulo" Text="Watchlist vazia" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Name="TxtVazioDesc" Text="" FontSize="13" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" HorizontalAlignment="Center" />
+        <Button Name="BtnIrParaGrade" AutomationProperties.Name="Explorar Grade Semanal" HorizontalAlignment="Center" Click="OnIrParaGradeClick">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconCalendar}" Width="14" Height="14" />
+            <TextBlock Text="Explorar Grade Semanal" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </Border>
+
+    <Grid Name="PainelAbasWatchlist">
+      <ScrollViewer Name="ScrollTodos" IsVisible="True">
+        <ItemsControl Name="ListaTodos">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pres:TrackedAnimeDto">
+              <views:BlocoAnimeWatchlistView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <ScrollViewer Name="ScrollEmAndamento" IsVisible="False">
+        <ItemsControl Name="ListaEmAndamento">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pres:TrackedAnimeDto">
+              <views:BlocoAnimeWatchlistView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <ScrollViewer Name="ScrollDownloads" IsVisible="False">
+        <ItemsControl Name="ListaDownloads">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="pres:TrackedAnimeDto">
+              <views:BlocoAnimeWatchlistView />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+    </Grid>
+  </DockPanel>
+</UserControl>

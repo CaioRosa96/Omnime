@@ -1,0 +1,140 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ace.Desktop.Modals.WizardConfiguracaoInicial"
+        Title="Assistente de Configuração Inicial — ACE"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="800"
+        Height="730"
+        MinWidth="680"
+        MinHeight="540"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,10">
+      <TextBlock Name="TxtTituloWizard" Text="Prepare o ACE para começar" FontSize="19" FontWeight="Bold" />
+      <TextBlock Name="TxtSubtituloWizard" Text="Escolha seu perfil inicial e valide as 4 ferramentas essenciais." FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <Grid>
+      <DockPanel Name="PainelPasso1">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+            <Button Name="BtnSairPasso1" Content="Sair do ACE" Click="OnSolicitarEncerramentoClick" />
+            <Button Content="Avançar para Dependências (4/4)"
+                    Background="{DynamicResource AceAccentPrimary}"
+                    Foreground="{DynamicResource AceTextOnAccent}"
+                    FontWeight="SemiBold"
+                    Click="OnAvancarPasso2Click" />
+          </StackPanel>
+          <TextBlock Name="TxtAvisoFechamento1" Text="Todas as 4 dependências precisam estar prontas para iniciar." FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AceTextSecondary}" />
+        </DockPanel>
+        <ScrollViewer>
+          <StackPanel Spacing="9">
+            <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerCard}" Padding="11">
+              <StackPanel Spacing="5">
+                <TextBlock Text="1. Escolha o perfil de operação" FontWeight="SemiBold" FontSize="14" />
+                <RadioButton Name="RadioRecomendado" GroupName="PerfilWiz" Content="Recomendado (Automático — tradução PT-BR + limpeza de assistidos)" IsChecked="True" IsCheckedChanged="OnPerfilWizardChanged" />
+                <RadioButton Name="RadioCompacto" GroupName="PerfilWiz" Content="Compacto (Economia de espaço e biblioteca enxuta)" IsCheckedChanged="OnPerfilWizardChanged" />
+                <RadioButton Name="RadioPersonalizado" GroupName="PerfilWiz" Content="Personalizado (Definir pastas separadas manualmente)" IsCheckedChanged="OnPerfilWizardChanged" />
+              </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerCard}" Padding="11">
+              <StackPanel Spacing="6">
+                <TextBlock Text="2. Pasta da Biblioteca de Animes" FontWeight="SemiBold" FontSize="14" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Name="TxtPastaBib" PlaceholderText="Pasta onde os episódios prontos serão salvos" TextChanged="OnPastaBibChanged" />
+                  <Button Grid.Column="1" Content="Procurar..." Click="OnEscolherBibClick" />
+                </Grid>
+                <TextBlock Name="TxtEspacoLivreBib" Text="Espaço livre no volume: --" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+                <TextBlock Text="Pasta de Downloads Temporários (apenas no perfil Personalizado)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                  <TextBox Grid.Column="0" Name="TxtPastaTemp" IsEnabled="False" PlaceholderText="Automático ao lado da Biblioteca" />
+                  <Button Grid.Column="1" Name="BtnProcurarTemp" Content="Procurar..." IsEnabled="False" Click="OnEscolherTempClick" />
+                </Grid>
+              </StackPanel>
+            </Border>
+            <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerCard}" Padding="11">
+              <StackPanel Spacing="4">
+                <TextBlock Text="3. Instância do qBittorrent" FontWeight="SemiBold" FontSize="14" />
+                <RadioButton Name="RadioQbDuasInstancias" GroupName="ModoQbWiz" Content="Instância dedicada do ACE (2 instâncias — Recomendado)" IsChecked="True" IsCheckedChanged="OnModoQbWizardChanged" />
+                <TextBlock Margin="24,0,0,4" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap"
+                           Text="Mantém os downloads do ACE isolados em uma 2ª instância na porta 18080, sem mexer no seu qBittorrent pessoal." />
+                <RadioButton Name="RadioQbInstanciaUnica" GroupName="ModoQbWiz" Content="Instância única (usar meu qBittorrent atual)" IsCheckedChanged="OnModoQbWizardChanged" />
+                <TextBlock Margin="24,0,0,2" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap"
+                           Text="Conecta direto na WebUI do seu qBittorrent instalado (ex.: http://127.0.0.1:8080), sem abrir outra instância." />
+                <StackPanel Name="PainelQbUnicaWizard" IsVisible="False" Spacing="6" Margin="24,6,0,0">
+                  <Grid ColumnDefinitions="2*,*,*" ColumnSpacing="8">
+                    <StackPanel Grid.Column="0" Spacing="2">
+                      <TextBlock Text="URL WebUI" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+                      <TextBox Name="TxtWizQbUrl" PlaceholderText="http://127.0.0.1:8080" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Spacing="2">
+                      <TextBlock Text="Usuário" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+                      <TextBox Name="TxtWizQbUsuario" PlaceholderText="admin" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="2">
+                      <TextBlock Text="Senha" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+                      <TextBox Name="TxtWizQbSenha" PasswordChar="•" PlaceholderText="Senha WebUI" />
+                    </StackPanel>
+                  </Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <Button Name="BtnTestarQbWizard" Content="Testar Conexão" Click="OnTestarQbWizardClick" />
+                    <TextBlock Name="TxtWizQbStatus" FontSize="11" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource AceTextSecondary}" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+
+      <DockPanel Name="PainelPasso2" IsVisible="False">
+        <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+          <ProgressBar Name="BarProgresso" Minimum="0" Maximum="100" Value="0" Height="8" IsVisible="False" />
+          <TextBlock Name="TxtStatusWizard" Text="" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+              <Button Content="Voltar" Click="OnVoltarPasso1Click" />
+              <Button Name="BtnSairPasso2" Content="Sair do ACE" Click="OnSolicitarEncerramentoClick" />
+              <Button Name="BtnAvancarPasso3"
+                      Content="Avançar para Conclusão"
+                      IsEnabled="False"
+                      Background="{DynamicResource AceAccentPrimary}"
+                      Foreground="{DynamicResource AceTextOnAccent}"
+                      FontWeight="SemiBold"
+                      Click="OnAvancarPasso3Click" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <Button Name="BtnPrepararTudo" Content="Instalar e Preparar Tudo (1 Clique)" Click="OnPrepararTudoClick" />
+              <Button Content="Reverificar" Click="OnReverificarClick" />
+              <Button Content="Configurações..." Click="OnAbrirConfigClick" />
+            </StackPanel>
+          </DockPanel>
+        </StackPanel>
+        <ScrollViewer>
+          <StackPanel Name="PainelChecklist" Spacing="8" />
+        </ScrollViewer>
+      </DockPanel>
+
+      <DockPanel Name="PainelPasso3" IsVisible="False">
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
+          <Button Content="Voltar" Click="OnVoltarPasso2Click" />
+          <Button Name="BtnConcluirWizard"
+                  Content="Concluir e Iniciar ACE"
+                  Background="{DynamicResource AceAccentGreen}"
+                  Foreground="{DynamicResource AceTextOnAccent}"
+                  FontWeight="SemiBold"
+                  Click="OnConcluirWizardClick" />
+        </StackPanel>
+        <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceAccentGreen}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerCard}" Padding="18" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <TextBlock Text="Tudo pronto para automatizar seus animes!" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" />
+            <TextBlock Name="TxtResumoPasso3" Text="" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource AceTextSecondary}" />
+          </StackPanel>
+        </Border>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

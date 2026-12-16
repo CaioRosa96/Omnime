@@ -1,0 +1,126 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.CardEpisodioView">
+  <Border Background="{DynamicResource AceBgSurface}"
+          BorderBrush="{DynamicResource AceBorderSubtle}"
+          BorderThickness="{DynamicResource AceBorderThickness}"
+          CornerRadius="{DynamicResource AceCornerButton}"
+          Padding="10,8"
+          Margin="0,0,0,5">
+    <StackPanel Spacing="6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="8,0,0,0">
+          <Button Name="BtnPrimario"
+                  AutomationProperties.Name="Assistir"
+                  Padding="10,4"
+                  Click="OnPrimarioClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Name="IconBtnPrimario" Data="{StaticResource AceIconPlay}" Width="13" Height="13" />
+              <TextBlock Name="TxtBtnPrimario" Text="Assistir" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="BtnPtInline"
+                  AutomationProperties.Name="Buscar PT-BR"
+                  IsVisible="False"
+                  Padding="8,4"
+                  Click="OnBuscarOuCancelarPtClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconSearch}" Width="13" Height="13" />
+              <TextBlock Name="TxtBtnPtInline" Text="Buscar PT-BR" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="BtnAssistido"
+                  AutomationProperties.Name="Assistido"
+                  Padding="8,4"
+                  Click="OnAlternarAssistidoClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconCheck}" Width="13" Height="13" />
+              <TextBlock Name="TxtBtnAssistido" Text="Assistido" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="BtnMais"
+                  AutomationProperties.Name="Mais"
+                  Padding="8,4"
+                  Click="OnAbrirMaisClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconMore}" Width="13" Height="13" />
+              <TextBlock Text="Mais" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Spacing="3">
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Name="TxtTituloEp"
+                       Text="Episódio 01"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center"
+                       Foreground="{DynamicResource AceTextPrimary}"
+                       Margin="0,0,8,0" />
+            <Border Name="BadgeStatus"
+                    CornerRadius="{DynamicResource AceCornerBadge}"
+                    Padding="7,2"
+                    VerticalAlignment="Center"
+                    Margin="0,0,6,0">
+              <TextBlock Name="TxtBadgeStatus" Text="Aguardando" FontSize="11" FontWeight="SemiBold" />
+            </Border>
+            <Border Name="BadgeFonte"
+                    IsVisible="False"
+                    Background="{DynamicResource AceBadgeBg}"
+                    CornerRadius="{DynamicResource AceCornerBadge}"
+                    Padding="6,2"
+                    VerticalAlignment="Center"
+                    Margin="0,0,8,0">
+              <TextBlock Name="TxtBadgeFonte" Text="" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+            </Border>
+            <TextBlock Name="TxtAiringEp"
+                       Text=""
+                       FontSize="12"
+                       Foreground="{DynamicResource AceTextSecondary}"
+                       VerticalAlignment="Center" />
+          </WrapPanel>
+
+          <TextBlock Name="TxtDevMeta"
+                     IsVisible="False"
+                     FontSize="11"
+                     FontFamily="{DynamicResource AceFontMono}"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBlock Name="TxtErroEp"
+                     IsVisible="False"
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceAccentRed}" />
+        </StackPanel>
+      </DockPanel>
+
+      <StackPanel Name="PainelProgresso" IsVisible="False" Spacing="2">
+        <DockPanel>
+          <TextBlock Name="TxtProgressoEp" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+        </DockPanel>
+        <ProgressBar Name="BarProgressoEp" Minimum="0" Maximum="100" Value="0" Height="5" />
+      </StackPanel>
+
+      <Border Name="PainelPreviewPt"
+              IsVisible="False"
+              Background="{DynamicResource AceBgCard}"
+              BorderBrush="{DynamicResource AceAccentPrimary}"
+              BorderThickness="1"
+              CornerRadius="{DynamicResource AceCornerBadge}"
+              Padding="8,6">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+            <Button Name="BtnConfirmarPt"
+                    Content="Baixar e Substituir"
+                    Background="{DynamicResource AceAccentPrimary}"
+                    Foreground="{DynamicResource AceTextOnAccent}"
+                    FontSize="11"
+                    Padding="8,3"
+                    Click="OnConfirmarPtClick" />
+            <Button Content="Cancelar" FontSize="11" Padding="8,3" Click="OnCancelarPreviewPtClick" />
+          </StackPanel>
+          <TextBlock Name="TxtPreviewPtTitulo" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AceTextPrimary}" />
+        </DockPanel>
+      </Border>
+    </StackPanel>
+  </Border>
+</UserControl>

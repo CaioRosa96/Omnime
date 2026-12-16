@@ -1,0 +1,24 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.CapaAnimeView"
+             Width="100"
+             Height="142">
+  <Border Background="{DynamicResource AceBgSurface}"
+          BorderBrush="{DynamicResource AceBorderSubtle}"
+          BorderThickness="1"
+          CornerRadius="{DynamicResource AceCornerButton}"
+          ClipToBounds="True">
+    <Grid>
+      <TextBlock Name="TxtIniciais"
+                 Text="AN"
+                 FontSize="16"
+                 FontWeight="Bold"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 Foreground="{DynamicResource AceTextSecondary}" />
+      <Image Name="ImgCapa"
+             Stretch="UniformToFill"
+             IsVisible="False" />
+    </Grid>
+  </Border>
+</UserControl>

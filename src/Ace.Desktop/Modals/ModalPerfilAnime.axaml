@@ -1,0 +1,93 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ace.Desktop.Modals.ModalPerfilAnime"
+        Title="Perfil de Busca do Anime"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="540"
+        Height="620"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
+      <TextBlock Name="TxtTituloAnime" Text="Anime" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+      <TextBlock Text="Configurações de release, modo de download e preferências de legenda" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,14,0,0">
+      <Button Content="Cancelar" Click="OnCancelarClick" />
+      <Button Content="Salvar Perfil" Click="OnSalvarClick" />
+    </StackPanel>
+
+    <ScrollViewer>
+      <StackPanel Spacing="10">
+        <StackPanel Spacing="4">
+          <TextBlock Text="Modo de Download" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          <ComboBox Name="ComboModo" HorizontalAlignment="Stretch" SelectionChanged="OnModoChanged" />
+        </StackPanel>
+
+        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Janela On-Demand" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtJanelaOnDemand" PlaceholderText="Ex.: 3" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Faixa Início" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtFaixaInicio" PlaceholderText="Ex.: 1" />
+          </StackPanel>
+          <StackPanel Grid.Column="2" Spacing="4">
+            <TextBlock Text="Faixa Fim (opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtFaixaFim" PlaceholderText="Vazio = fim" />
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Resolução Preferida" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboResolucao" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Codec" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboCodec" HorizontalAlignment="Stretch" />
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Idioma da Legenda Alvo" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboIdioma" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Política de Recaps (.5)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboRecap" HorizontalAlignment="Stretch" />
+          </StackPanel>
+        </Grid>
+
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Preferência por Batch" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboPreferirBatch" HorizontalAlignment="Stretch" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Começar a partir do episódio" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtEpisodioInicial" PlaceholderText="Ex.: 1" />
+          </StackPanel>
+        </Grid>
+
+        <CheckBox Name="ChkWhisper" Content="Habilitar transcrição Whisper como contingência (TDL)" Margin="0,4" />
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Fansubs / Grupos Preferidos (separados por vírgula)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBox Name="TxtGruposCsv" PlaceholderText="SubsPlease, Erai-raws" />
+        </StackPanel>
+
+        <StackPanel Spacing="4">
+          <TextBlock Text="Aliases Customizados para Busca (separados por vírgula)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBox Name="TxtAliasesCsv" PlaceholderText="Título alternativo 1, Título alternativo 2" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ace.Desktop.Modals.ModalTemas"
+        Title="Tema Visual — ACE"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="520"
+        Height="520"
+        MinWidth="460"
+        MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+      <TextBlock Text="Aparência e Tema Visual"
+                 FontSize="18"
+                 FontWeight="Bold"
+                 Foreground="{DynamicResource AceTextPrimary}" />
+      <TextBlock Text="Selecione um tema para aplicar imediatamente em toda a interface."
+                 FontSize="12"
+                 Foreground="{DynamicResource AceTextSecondary}" />
+    </StackPanel>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <Button DockPanel.Dock="Right"
+              Content="Fechar"
+              MinWidth="96"
+              HorizontalContentAlignment="Center"
+              Click="OnFecharClick" />
+      <TextBlock Name="TxtTemaSelecionado"
+                 FontSize="12"
+                 VerticalAlignment="Center"
+                 Foreground="{DynamicResource AceTextSecondary}" />
+    </DockPanel>
+
+    <ScrollViewer>
+      <StackPanel Name="PainelCartoesTemas" Spacing="8" />
+    </ScrollViewer>
+  </DockPanel>
+</Window>

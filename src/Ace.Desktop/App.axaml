@@ -1,0 +1,52 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://ACE/Assets/AceIcons.axaml" />
+      </ResourceDictionary.MergedDictionaries>
+      <SolidColorBrush x:Key="AceBgWindow" Color="#0F1419" />
+      <SolidColorBrush x:Key="AceBgSurface" Color="#171D26" />
+      <SolidColorBrush x:Key="AceBgCard" Color="#1E2631" />
+      <SolidColorBrush x:Key="AceBgCardHover" Color="#252E3C" />
+      <SolidColorBrush x:Key="AceBorderSubtle" Color="#2C3646" />
+      <SolidColorBrush x:Key="AceBorderStrong" Color="#3E4C61" />
+      <SolidColorBrush x:Key="AceTextPrimary" Color="#F1F5F9" />
+      <SolidColorBrush x:Key="AceTextSecondary" Color="#94A3B8" />
+      <SolidColorBrush x:Key="AceTextInverted" Color="#0F1419" />
+      <SolidColorBrush x:Key="AceTextOnAccent" Color="#FFFFFF" />
+      <SolidColorBrush x:Key="AceAccentPrimary" Color="#3B82F6" />
+      <SolidColorBrush x:Key="AceAccentPrimaryHover" Color="#2563EB" />
+      <SolidColorBrush x:Key="AceAccentGreen" Color="#10B981" />
+      <SolidColorBrush x:Key="AceAccentAmber" Color="#F59E0B" />
+      <SolidColorBrush x:Key="AceAccentRed" Color="#EF4444" />
+      <SolidColorBrush x:Key="AceBadgeBg" Color="#1F2937" />
+      <CornerRadius x:Key="AceCornerCard">8</CornerRadius>
+      <CornerRadius x:Key="AceCornerButton">6</CornerRadius>
+      <CornerRadius x:Key="AceCornerBadge">4</CornerRadius>
+      <Thickness x:Key="AceBorderThickness">1</Thickness>
+      <FontFamily x:Key="AceFontUi">Segoe UI</FontFamily>
+      <FontFamily x:Key="AceFontMono">Consolas</FontFamily>
+      <x:Double x:Key="AceFontSizeBase">13</x:Double>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <Style Selector="Window">
+      <Setter Property="FontFamily" Value="{DynamicResource AceFontUi}" />
+      <Setter Property="FontSize" Value="{DynamicResource AceFontSizeBase}" />
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="{DynamicResource AceCornerButton}" />
+    </Style>
+    <Style Selector="TextBox">
+      <Setter Property="CornerRadius" Value="{DynamicResource AceCornerButton}" />
+    </Style>
+    <Style Selector="ComboBox">
+      <Setter Property="CornerRadius" Value="{DynamicResource AceCornerButton}" />
+    </Style>
+  </Application.Styles>
+</Application>

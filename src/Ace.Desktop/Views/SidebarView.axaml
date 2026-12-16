@@ -1,0 +1,103 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.SidebarView">
+  <Border Background="{DynamicResource AceBgSurface}"
+          BorderBrush="{DynamicResource AceBorderSubtle}"
+          BorderThickness="0,0,1,0"
+          Padding="12,14">
+    <DockPanel LastChildFill="True">
+      <Border DockPanel.Dock="Bottom"
+              Background="{DynamicResource AceBgCard}"
+              BorderBrush="{DynamicResource AceBorderSubtle}"
+              CornerRadius="{DynamicResource AceCornerCard}"
+              BorderThickness="{DynamicResource AceBorderThickness}"
+              Padding="11">
+        <StackPanel Spacing="7">
+          <TextBlock Text="Serviços do Sistema" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+
+          <DockPanel>
+            <TextBlock Name="TxtValQb" DockPanel.Dock="Right" Text="● --" FontSize="11" FontFamily="{DynamicResource AceFontMono}" />
+            <TextBlock Text="qBittorrent" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          </DockPanel>
+          <DockPanel>
+            <TextBlock Name="TxtValTdl" DockPanel.Dock="Right" Text="● --" FontSize="11" FontFamily="{DynamicResource AceFontMono}" />
+            <TextBlock Text="Tradutor de Legendas" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          </DockPanel>
+          <DockPanel>
+            <TextBlock Name="TxtValMkv" DockPanel.Dock="Right" Text="● --" FontSize="11" FontFamily="{DynamicResource AceFontMono}" />
+            <TextBlock Text="MKVToolNix" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          </DockPanel>
+          <DockPanel>
+            <TextBlock Name="TxtValMpc" DockPanel.Dock="Right" Text="● --" FontSize="11" FontFamily="{DynamicResource AceFontMono}" />
+            <TextBlock Text="Player (MPC-HC)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          </DockPanel>
+          <DockPanel>
+            <TextBlock Name="TxtValScheduler" DockPanel.Dock="Right" Text="● --" FontSize="11" FontFamily="{DynamicResource AceFontMono}" />
+            <TextBlock Text="Busca Automática" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          </DockPanel>
+
+          <Button Name="BtnAlternarScheduler"
+                  AutomationProperties.Name="Pausar Automação"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  Margin="0,4,0,0"
+                  Click="OnAlternarSchedulerClick">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Name="IconAlternarScheduler" Data="{StaticResource AceIconPause}" Width="13" Height="13" />
+              <TextBlock Name="TxtAlternarScheduler" Text="Pausar Automação" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button AutomationProperties.Name="Configurar serviços"
+                  HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Center"
+                  FontSize="11"
+                  Padding="8,4"
+                  Click="OnConfigurarServicosClick">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconSettings}" Width="13" Height="13" />
+              <TextBlock Text="Configurar serviços" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Spacing="6">
+        <TextBlock Text="NAVEGAÇÃO"
+                   FontSize="11"
+                   FontWeight="SemiBold"
+                   Margin="4,0,0,4"
+                   Foreground="{DynamicResource AceTextSecondary}" />
+        <Button Name="BtnAbaGrade" AutomationProperties.Name="Grade Semanal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="grade">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconCalendar}" Width="15" Height="15" />
+            <TextBlock Name="TxtAbaGrade" Text="Grade Semanal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BtnAbaWatchlist" AutomationProperties.Name="Minha Watchlist" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="watchlist">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconBookmark}" Width="15" Height="15" />
+            <TextBlock Name="TxtAbaWatchlist" Text="Minha Watchlist" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BtnAbaEmAndamento" AutomationProperties.Name="Prontos para Assistir" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="em_andamento">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconPlayCircle}" Width="15" Height="15" />
+            <TextBlock Name="TxtAbaEmAndamento" Text="Prontos para Assistir" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BtnAbaDownloads" AutomationProperties.Name="Downloads em Andamento" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="downloads">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconDownload}" Width="15" Height="15" />
+            <TextBlock Name="TxtAbaDownloads" Text="Downloads em Andamento" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BtnAbaSistema" AutomationProperties.Name="Sistema e Logs" IsVisible="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="sistema">
+          <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconTerminal}" Width="15" Height="15" />
+            <TextBlock Name="TxtAbaSistema" Text="Sistema e Logs" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+      </StackPanel>
+    </DockPanel>
+  </Border>
+</UserControl>

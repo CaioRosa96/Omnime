@@ -1,0 +1,54 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Ace.Desktop.Views"
+             x:Class="Ace.Desktop.Modals.ConfigTabs.AbaConfigSobreView">
+  <ScrollViewer>
+    <StackPanel Spacing="14" Margin="4">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+        <Image Grid.Column="0"
+               Source="avares://ACE/Assets/ace.png"
+               Width="48"
+               Height="48"
+               RenderOptions.BitmapInterpolationMode="HighQuality"
+               VerticalAlignment="Center" />
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+          <TextBlock Name="TxtVersaoApp" Text="ACE v2.0.0-rc.1" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Text="ACE — Acervo Central de Entretenimento. Stack .NET 10 + Avalonia UI com arquitetura Hexagonal Zero-GUI e sidecars isolados."
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+        </StackPanel>
+      </Grid>
+
+      <WrapPanel Orientation="Horizontal">
+        <Button AutomationProperties.Name="Abrir Repositório no GitHub" Margin="0,0,8,6" Click="OnAbrirRepoClick">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconInfo}" Width="13" Height="13" />
+            <TextBlock Text="Abrir Repositório no GitHub" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button AutomationProperties.Name="Verificar Atualizações" Margin="0,0,8,6" Click="OnVerificarUpdatesClick">
+          <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+            <PathIcon Data="{StaticResource AceIconUpdate}" Width="13" Height="13" />
+            <TextBlock Text="Verificar Atualizações" VerticalAlignment="Center" />
+          </StackPanel>
+        </Button>
+        <Button Name="BtnBaixarUpdate" Content="Baixar e Validar (SHA-256)" Margin="0,0,8,6" IsVisible="False" Click="OnBaixarUpdateClick" />
+        <Button Name="BtnAplicarUpdate" Content="Aplicar Atualização..." Margin="0,0,8,6" IsVisible="False" Click="OnSolicitarAplicarUpdateClick" />
+        <Button Name="BtnAbrirReleases" Content="Abrir Releases" Margin="0,0,8,6" IsVisible="False" Click="OnAbrirReleasesClick" />
+        <Button Name="BtnAtualizarTradutor" Content="Atualizar Tradutor" Margin="0,0,8,6" IsVisible="False" Click="OnAtualizarTradutorClick" />
+      </WrapPanel>
+
+      <ProgressBar Name="BarProgressoUpdate" Minimum="0" Maximum="100" Value="0" Height="8" IsVisible="False" />
+
+      <views:ConfirmacaoInlineBar Name="ConfirmacaoBar" />
+
+      <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="1" CornerRadius="6" Padding="12">
+        <StackPanel Spacing="6">
+          <TextBlock Name="TxtStatusSobre" FontSize="12" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+          <TextBlock Name="TxtNotasSobre" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="clr-namespace:Ace.Desktop.Views"
+             x:Class="Ace.Desktop.Views.BannerAtualizacaoView"
+             IsVisible="False">
+  <Border Background="{DynamicResource AceBgCard}"
+          BorderBrush="{DynamicResource AceAccentPrimary}"
+          BorderThickness="{DynamicResource AceBorderThickness}"
+          CornerRadius="{DynamicResource AceCornerCard}"
+          Padding="14,10"
+          Margin="20,14,20,0">
+    <StackPanel Spacing="8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Name="BtnAcaoUpdate" Content="Atualizar e Reiniciar" Click="OnAcaoPrincipalClick" />
+          <Button Content="Ver Notas" Click="OnVerNotasClick" />
+          <Button Content="Depois" Click="OnAdiarSessaoClick" />
+          <Button Content="Ignorar versão" Click="OnIgnorarVersaoClick" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Name="TxtTituloUpdate" Text="Nova versão disponível" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Name="TxtSubtituloUpdate" Text="" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <ProgressBar Name="BarProgressoUpdate" Minimum="0" Maximum="100" Value="0" Height="6" IsVisible="False" />
+      <views:ConfirmacaoInlineBar Name="ConfirmacaoBar" />
+    </StackPanel>
+  </Border>
+</UserControl>

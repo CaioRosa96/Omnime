@@ -1,0 +1,35 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Ace.Domain\Ace.Domain.csproj" />
+    <ProjectReference Include="..\Ace.Ports\Ace.Ports.csproj" />
+    <ProjectReference Include="..\Ace.Services\Ace.Services.csproj" />
+    <ProjectReference Include="..\Ace.Presentation\Ace.Presentation.csproj" />
+    <ProjectReference Include="..\Ace.Adapters.Persistence\Ace.Adapters.Persistence.csproj" />
+    <ProjectReference Include="..\Ace.Adapters.Integrations\Ace.Adapters.Integrations.csproj" />
+    <ProjectReference Include="..\Ace.Adapters.System\Ace.Adapters.System.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets\**" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <AssemblyName>ACE</AssemblyName>
+    <RootNamespace>Ace.Desktop</RootNamespace>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>Assets\ace.ico</ApplicationIcon>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PublishSingleFile>false</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>false</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,85 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:Ace.Presentation;assembly=Ace.Presentation"
+             xmlns:views="clr-namespace:Ace.Desktop.Views"
+             x:Class="Ace.Desktop.Views.BlocoAnimeWatchlistView">
+  <Border Background="{DynamicResource AceBgCard}"
+          BorderBrush="{DynamicResource AceBorderSubtle}"
+          BorderThickness="{DynamicResource AceBorderThickness}"
+          CornerRadius="{DynamicResource AceCornerCard}"
+          Padding="14"
+          Margin="0,0,0,10">
+    <StackPanel Spacing="10">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+        <views:CapaAnimeView Grid.Column="0" VerticalAlignment="Top" />
+
+        <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Name="TxtTituloAnime" Text="Anime" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" Margin="0,0,8,0" />
+            <TextBlock Name="TxtDevId" IsVisible="False" FontSize="11" FontFamily="{DynamicResource AceFontMono}" VerticalAlignment="Center" Foreground="{DynamicResource AceTextSecondary}" />
+          </WrapPanel>
+          <TextBlock Name="TxtChipsPerfil" Text="" FontSize="12" Foreground="{DynamicResource AceAccentPrimary}" TextWrapping="Wrap" />
+          <TextBlock Name="TxtResumoAnime" Text="" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+        </StackPanel>
+
+        <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
+          <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
+            <Button AutomationProperties.Name="Perfil" Padding="8,4" Click="OnEditarPerfilClick">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AceIconSliders}" Width="13" Height="13" />
+                <TextBlock Text="Perfil" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button AutomationProperties.Name="Reconciliar Batch" Padding="8,4" Click="OnReconciliarBatchClick">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AceIconRefresh}" Width="13" Height="13" />
+                <TextBlock Text="Reconciliar Batch" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button AutomationProperties.Name="Abrir Pasta" Padding="8,4" Click="OnAbrirPastaAnimeClick">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AceIconFolder}" Width="13" Height="13" />
+                <TextBlock Text="Abrir Pasta" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+            <Button Name="BtnRecolher" Content="Recolher" Padding="8,4" Click="OnAlternarRecolhimentoClick" />
+            <Button AutomationProperties.Name="Remover" Padding="8,4" Click="OnRemoverWatchlistClick">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AceIconTrash}" Width="13" Height="13" />
+                <TextBlock Text="Remover" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <Button Name="BtnLimparAssistidosObra"
+                  AutomationProperties.Name="Limpar assistidos"
+                  IsVisible="False"
+                  HorizontalAlignment="Right"
+                  FontSize="11"
+                  Padding="8,3"
+                  Click="OnLimparAssistidosObraClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconTrash}" Width="12" Height="12" />
+              <TextBlock Name="TxtLimparAssistidosObra" Text="Limpar assistidos" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+      </Grid>
+
+      <ItemsControl Name="ListaEpisodios" IsVisible="True">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="pres:EpisodeViewDto">
+            <views:CardEpisodioView />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Button Name="BtnAlternarVerTodos"
+              Content="Ver todos"
+              IsVisible="False"
+              HorizontalAlignment="Left"
+              Padding="10,4"
+              FontSize="12"
+              Click="OnAlternarVerTodosClick" />
+    </StackPanel>
+  </Border>
+</UserControl>

@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Modals.ConfigTabs.AbaConfigAtalhosView">
+  <ScrollViewer>
+    <StackPanel Spacing="12" Margin="4">
+      <DockPanel LastChildFill="True">
+        <Button DockPanel.Dock="Right" Content="Restaurar Padrões" Click="OnRestaurarPadroesClick" />
+        <StackPanel Spacing="2">
+          <TextBlock Text="Atalhos de Teclado" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Text="Pressione a combinação desejada no campo ou clique em Limpar para desabilitar um atalho."
+                     FontSize="12"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+        </StackPanel>
+      </DockPanel>
+
+      <Border Name="BannerConflito"
+              IsVisible="False"
+              Background="{DynamicResource AceBgCard}"
+              BorderBrush="{DynamicResource AceAccentRed}"
+              BorderThickness="{DynamicResource AceBorderThickness}"
+              CornerRadius="{DynamicResource AceCornerButton}"
+              Padding="10,8">
+        <TextBlock Name="TxtConflitoAtalhos"
+                   FontSize="12"
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource AceAccentRed}" />
+      </Border>
+
+      <StackPanel Name="ListaAtalhosPanel" Spacing="8" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

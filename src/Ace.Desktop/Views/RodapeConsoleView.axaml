@@ -1,0 +1,90 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.RodapeConsoleView">
+  <StackPanel>
+    <ProgressBar Name="BarProgressoRodape"
+                 IsIndeterminate="True"
+                 Height="3"
+                 IsVisible="False" />
+
+    <Border Name="PainelConsole"
+            IsVisible="False"
+            Background="{DynamicResource AceBgSurface}"
+            BorderBrush="{DynamicResource AceBorderSubtle}"
+            BorderThickness="0,1,0,0"
+            Padding="12,8">
+      <StackPanel Spacing="6">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+            <TextBlock Text="Nível de Log:" FontSize="11" VerticalAlignment="Center" Foreground="{DynamicResource AceTextSecondary}" />
+            <ComboBox Name="ComboNivelLog" Width="92" FontSize="11" SelectionChanged="OnNivelLogChanged" />
+            <Button AutomationProperties.Name="Limpar Console" Padding="8,3" FontSize="11" Click="OnLimparConsoleClick">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <PathIcon Data="{StaticResource AceIconTrash}" Width="12" Height="12" />
+                <TextBlock Text="Limpar Console" VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </StackPanel>
+          <TextBlock Text="Console Técnico (Dev)" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AceTextSecondary}" />
+        </DockPanel>
+        <ListBox Name="ListaConsole"
+                 Height="140"
+                 Background="Transparent"
+                 BorderThickness="0"
+                 FontFamily="{DynamicResource AceFontMono}"
+                 FontSize="12" />
+      </StackPanel>
+    </Border>
+
+    <Border Background="{DynamicResource AceBgSurface}"
+            BorderBrush="{DynamicResource AceBorderSubtle}"
+            BorderThickness="0,1,0,0"
+            Padding="14,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="10">
+          <TextBlock Name="TxtEstadoOcupado"
+                     Text=""
+                     FontSize="12"
+                     VerticalAlignment="Center"
+                     Foreground="{DynamicResource AceAccentPrimary}" />
+          <Button Name="BtnAlternarConsole"
+                  AutomationProperties.Name="Console"
+                  Padding="8,3"
+                  FontSize="11"
+                  Click="OnAlternarConsoleClick">
+            <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconTerminal}" Width="12" Height="12" />
+              <TextBlock Name="TxtAlternarConsole" Text="Console" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+          <Button Name="BtnVerificarAgora"
+                  AutomationProperties.Name="Verificar Agora"
+                  Background="{DynamicResource AceAccentGreen}"
+                  Foreground="{DynamicResource AceTextOnAccent}"
+                  FontWeight="SemiBold"
+                  Padding="12,4"
+                  FontSize="12"
+                  Click="OnVerificarAgoraClick">
+            <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+              <PathIcon Data="{StaticResource AceIconRefresh}" Width="13" Height="13" />
+              <TextBlock Text="Verificar Agora" VerticalAlignment="Center" />
+            </StackPanel>
+          </Button>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+          <TextBlock Name="TxtStatusCiclo"
+                     Text="Aguardando primeiro ciclo"
+                     FontSize="12"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Text="|" FontSize="12" Foreground="{DynamicResource AceBorderStrong}" />
+          <TextBlock Name="TxtMensagemRodape"
+                     Text="Pronto"
+                     FontSize="12"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+        </StackPanel>
+      </DockPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

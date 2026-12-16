@@ -1,0 +1,33 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:Ace.Desktop.Views"
+        x:Class="Ace.Desktop.MainWindow"
+        Title="ACE — Acervo Central de Entretenimento"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="1260"
+        Height="760"
+        MinWidth="920"
+        MinHeight="540"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <Grid RowDefinitions="Auto,*,Auto" ColumnDefinitions="256,*">
+    <views:HeaderView x:Name="Header" Grid.Row="0" Grid.ColumnSpan="2" />
+
+    <views:SidebarView x:Name="Sidebar" Grid.Row="1" Grid.Column="0" />
+
+    <Grid Grid.Row="1" Grid.Column="1">
+      <DockPanel>
+        <views:BannerAtualizacaoView x:Name="BannerAtualizacao" DockPanel.Dock="Top" />
+        <views:BannerOnboardingView x:Name="BannerOnboarding" DockPanel.Dock="Top" />
+        <Grid Margin="16,12,16,12">
+          <views:GradeSemanalView x:Name="GradeView" IsVisible="True" />
+          <views:WatchlistView x:Name="WatchlistPanel" IsVisible="False" />
+          <views:SistemaLogsView x:Name="SistemaView" IsVisible="False" />
+        </Grid>
+      </DockPanel>
+    </Grid>
+
+    <views:RodapeConsoleView x:Name="RodapeView" Grid.Row="2" Grid.ColumnSpan="2" />
+  </Grid>
+</Window>

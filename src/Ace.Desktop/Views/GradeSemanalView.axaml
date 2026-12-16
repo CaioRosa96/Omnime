@@ -1,0 +1,158 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pres="clr-namespace:Ace.Presentation;assembly=Ace.Presentation"
+             xmlns:views="clr-namespace:Ace.Desktop.Views"
+             x:Class="Ace.Desktop.Views.GradeSemanalView">
+  <UserControl.Styles>
+    <Style Selector="Border.card-grade">
+      <Setter Property="BorderBrush" Value="{DynamicResource AceBorderSubtle}" />
+      <Setter Property="BorderThickness" Value="{DynamicResource AceBorderThickness}" />
+    </Style>
+    <Style Selector="Border.card-grade.tracked">
+      <Setter Property="BorderBrush" Value="{DynamicResource AceAccentGreen}" />
+      <Setter Property="BorderThickness" Value="2" />
+    </Style>
+  </UserControl.Styles>
+
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,10">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <ComboBox Name="ComboTrimestre" Width="108" SelectionChanged="OnTemporadaComboChanged" />
+          <ComboBox Name="ComboAno" Width="84" SelectionChanged="OnTemporadaComboChanged" />
+          <Button Content="Atualizar"
+                  Background="{DynamicResource AceAccentPrimary}"
+                  Foreground="{DynamicResource AceTextOnAccent}"
+                  FontWeight="SemiBold"
+                  Padding="12,5"
+                  Click="OnAtualizarTemporadaClick" />
+        </StackPanel>
+        <StackPanel Name="PainelDias" DockPanel.Dock="Left" Orientation="Horizontal" Spacing="4" Margin="0,0,10,0" />
+        <Grid Margin="0,0,10,0">
+          <TextBox Name="TxtBuscaGrade"
+                   PlaceholderText="Filtrar nesta temporada..."
+                   Padding="8,5,28,5"
+                   TextChanged="OnBuscaGradeTextChanged" />
+          <Button Name="BtnLimparBuscaGrade"
+                  Content="✕"
+                  IsVisible="False"
+                  HorizontalAlignment="Right"
+                  VerticalAlignment="Center"
+                  Background="Transparent"
+                  BorderThickness="0"
+                  Padding="6,2"
+                  FontSize="11"
+                  Click="OnLimparBuscaGradeClick" />
+        </Grid>
+      </DockPanel>
+
+      <DockPanel>
+        <TextBlock Name="TxtContagemGrade"
+                   DockPanel.Dock="Right"
+                   Text="Carregando..."
+                   FontSize="12"
+                   VerticalAlignment="Center"
+                   Foreground="{DynamicResource AceTextSecondary}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="Ordenar:" FontSize="12" VerticalAlignment="Center" Foreground="{DynamicResource AceTextSecondary}" />
+          <ComboBox Name="ComboOrdenacaoGrade" Width="140" SelectionChanged="OnOrdenacaoGradeChanged" />
+          <CheckBox Name="ChkOcultarWatchlist" Content="Ocultar acompanhados" IsCheckedChanged="OnOcultarWatchlistChanged" />
+        </StackPanel>
+      </DockPanel>
+    </StackPanel>
+
+    <Button Name="BtnCarregarMais"
+            DockPanel.Dock="Bottom"
+            IsVisible="False"
+            HorizontalAlignment="Center"
+            Margin="0,8,0,0"
+            Padding="18,6"
+            Click="OnCarregarMaisClick" />
+
+    <Border Name="PainelEstadoVazioGrade"
+            IsVisible="False"
+            Background="{DynamicResource AceBgCard}"
+            BorderBrush="{DynamicResource AceBorderSubtle}"
+            BorderThickness="{DynamicResource AceBorderThickness}"
+            CornerRadius="{DynamicResource AceCornerCard}"
+            Padding="28"
+            VerticalAlignment="Top">
+      <StackPanel Spacing="10" HorizontalAlignment="Center">
+        <TextBlock Name="TxtVazioGradeTitulo" Text="Nenhum anime encontrado" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+        <TextBlock Name="TxtVazioGradeDesc" Text="Nenhum título corresponde aos filtros selecionados nesta temporada." FontSize="13" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" HorizontalAlignment="Center" />
+        <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <Button Content="Limpar filtros" Click="OnLimparFiltrosGradeClick" />
+          <Button Content="Sincronizar novamente" Click="OnAtualizarTemporadaClick" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <ScrollViewer Name="ScrollGrade">
+      <ItemsControl Name="ListaGrade">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <UniformGrid Columns="2" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="pres:AnimeSeasonCardDto">
+            <Border Classes="card-grade"
+                    Classes.tracked="{Binding IsTracked}"
+                    Background="{DynamicResource AceBgCard}"
+                    CornerRadius="{DynamicResource AceCornerCard}"
+                    Padding="12"
+                    Margin="0,0,10,10">
+              <DockPanel>
+                <views:CapaAnimeView DockPanel.Dock="Left" Margin="0,0,12,0" VerticalAlignment="Top" />
+                <Grid DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                  <Button Content="Acompanhar"
+                          IsVisible="{Binding !IsTracked}"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          Background="{DynamicResource AceAccentPrimary}"
+                          Foreground="{DynamicResource AceTextOnAccent}"
+                          FontWeight="SemiBold"
+                          Click="OnAcompanharClick" />
+                  <Button Content="Editar Perfil"
+                          IsVisible="{Binding IsTracked}"
+                          HorizontalAlignment="Stretch"
+                          HorizontalContentAlignment="Center"
+                          Click="OnEditarPerfilCardClick" />
+                </Grid>
+                <StackPanel Spacing="4">
+                  <DockPanel>
+                    <Border DockPanel.Dock="Right" Background="{DynamicResource AceAccentAmber}" CornerRadius="{DynamicResource AceCornerBadge}" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Top">
+                      <TextBlock Text="{Binding ChipHorarioTexto}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AceTextInverted}" />
+                    </Border>
+                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" Foreground="{DynamicResource AceTextPrimary}" />
+                  </DockPanel>
+                  <TextBlock Text="{Binding Studio}" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="{Binding ProximoEpTexto}" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" VerticalAlignment="Center" />
+                    <Border Background="{DynamicResource AceAccentGreen}" CornerRadius="{DynamicResource AceCornerBadge}" Padding="6,1" IsVisible="{Binding IsTracked}">
+                      <TextBlock Text="Acompanhando" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource AceTextOnAccent}" />
+                    </Border>
+                    <Border Background="{DynamicResource AceAccentAmber}" CornerRadius="{DynamicResource AceCornerBadge}" Padding="6,1" IsVisible="{Binding IsDelayed}">
+                      <TextBlock Text="ATRASADO" FontSize="10" FontWeight="Bold" Foreground="{DynamicResource AceTextInverted}" />
+                    </Border>
+                  </StackPanel>
+                  <TextBlock Text="{Binding SubtituloDevTexto}" IsVisible="{Binding ShowDevMetadata}" FontSize="10" Foreground="{DynamicResource AceTextSecondary}" />
+                  <TextBlock Text="{Binding SinopseExibida}" FontSize="11" TextWrapping="Wrap" MaxLines="{Binding MaxLinhasSinopse}" Foreground="{DynamicResource AceTextSecondary}" />
+                  <Button Content="{Binding BotaoSinopseTexto}"
+                          IsVisible="{Binding ExibirBotaoSinopse}"
+                          Background="Transparent"
+                          BorderThickness="0"
+                          Padding="0,2"
+                          FontSize="11"
+                          Foreground="{DynamicResource AceTextSecondary}"
+                          HorizontalAlignment="Left"
+                          Click="OnSinopseClick" />
+                </StackPanel>
+              </DockPanel>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
