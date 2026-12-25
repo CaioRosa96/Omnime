@@ -155,4 +155,19 @@ public sealed class RealControllersTests : IDisposable
         Assert.Equal(typeof(int), mainMethod!.ReturnType);
         Assert.True(Attribute.IsDefined(mainMethod, typeof(STAThreadAttribute)));
     }
+
+    [Fact]
+    public void ThemeResourceApplier_SobrescreveSystemAccentColorConformePaletaDeCadaTema()
+    {
+        foreach (var (chave, _) in ThemeTokens.ObterOpcoesTemas())
+        {
+            var paleta = ThemeTokens.ObterPaleta(chave);
+            var dic = new Avalonia.Controls.ResourceDictionary();
+            ThemeResourceApplier.AplicarNoDicionario(dic, paleta);
+
+            Assert.True(dic.TryGetResource("SystemAccentColor", null, out var valor), $"Tema {chave} não definiu SystemAccentColor.");
+            var corEsperada = Avalonia.Media.Color.Parse(paleta.DestaquePrimario);
+            Assert.Equal(corEsperada, valor);
+        }
+    }
 }

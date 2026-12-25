@@ -141,7 +141,7 @@
             <Button Content="Site qBittorrent" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://www.qbittorrent.org/" Click="OnAbrirLinkClick" />
             <Button Content="MPC-HC (GitHub)" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://github.com/clsid2/mpc-hc/releases" Click="OnAbrirLinkClick" />
             <Button Content="MKVToolNix" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://mkvtoolnix.download/" Click="OnAbrirLinkClick" />
-            <Button Content="TradutorLegendas" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://github.com/CaioRosa96/TradutorLegendas26/releases" Click="OnAbrirLinkClick" />
+            <Button Content="TradutorLegendas" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://github.com/CaioRosa96/TradutorDeLegendas/releases" Click="OnAbrirLinkClick" />
           </WrapPanel>
         </StackPanel>
       </Border>

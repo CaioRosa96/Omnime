@@ -86,6 +86,39 @@ public sealed class GerenciadorQBittorrentService
         return await DiagnosticarDownloaderAlvoAsync(downloader, cfg.QbUrl, ct).ConfigureAwait(false);
     }
 
+    public Task<(bool Iniciado, ResultadoPreparacaoQB? Preparacao, string Mensagem)>
+        GarantirGerenciadoNoBootAsync(
+            IDownloaderPort downloader,
+            ConfiguracaoSistema? configOverride = null,
+            CancellationToken ct = default)
+    {
+        var cfg = configOverride ?? _configStore.Carregar();
+        if (cfg.QbModo != ModoQBittorrent.Gerenciado)
+        {
+            return Task.FromResult<(bool, ResultadoPreparacaoQB?, string)>((false, null, "Modo manual ativo: o ACE não inicia nem encerra o qBittorrent."));
+        }
+        if (!cfg.OnboardingDispensado && !PossuiConfiguracaoPersistida())
+        {
+            _log?.Invoke("[INFO] Instalação virgem detectada: adiando inicialização do qBittorrent até a conclusão do Assistente Inicial.");
+            return Task.FromResult<(bool, ResultadoPreparacaoQB?, string)>((false, null, "Instalação virgem aguardando Assistente Inicial."));
+        }
+        return GarantirGerenciadoEmExecucaoAsync(downloader, cfg, forcar: false, ct);
+    }
+
+    private bool PossuiConfiguracaoPersistida()
+    {
+        string[] bases = [_configStore.ObterDiretorioExecucao(), _configStore.ObterDiretorioProjeto()];
+        foreach (var dir in bases.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(dir)) { continue; }
+            if (File.Exists(Path.Combine(dir, ".env")) || File.Exists(Path.Combine(dir, "preferencias.json")))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public async Task<(bool Iniciado, ResultadoPreparacaoQB? Preparacao, string Mensagem)>
         GarantirGerenciadoEmExecucaoAsync(
             IDownloaderPort downloader,

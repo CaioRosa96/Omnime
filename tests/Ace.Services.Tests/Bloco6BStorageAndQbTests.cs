@@ -8,18 +8,19 @@ namespace Ace.Services.Tests;
 
 public sealed class Bloco6BStorageAndQbTests
 {
-    private sealed class FakeConfigStore(ConfiguracaoSistema inicial) : IConfigStorePort
+    private sealed class FakeConfigStore(ConfiguracaoSistema inicial, string? dirBase = null) : IConfigStorePort
     {
+        private readonly string _dir = dirBase ?? @"C:\AceProj";
         public ConfiguracaoSistema Config { get; private set; } = inicial;
         public int SalvarChamadas { get; private set; }
         public ConfiguracaoSistema Carregar() => Config;
         public void Salvar(string caminhoEnv, ConfiguracaoSistema config) { SalvarChamadas++; Config = config; }
         public void Resetar() { }
-        public string ObterDiretorioProjeto() => @"C:\AceProj";
-        public string ObterDiretorioExecucao() => @"C:\AceProj";
-        public string ObterDbPath() => @"C:\AceProj\ace.db";
-        public string ObterCapasDir() => @"C:\AceProj\capas";
-        public string ObterLogDir() => @"C:\AceProj\logs";
+        public string ObterDiretorioProjeto() => _dir;
+        public string ObterDiretorioExecucao() => _dir;
+        public string ObterDbPath() => Path.Combine(_dir, "ace.db");
+        public string ObterCapasDir() => Path.Combine(_dir, "capas");
+        public string ObterLogDir() => Path.Combine(_dir, "logs");
         public IReadOnlySet<int> ObterAnimesRecolhidos() => new HashSet<int>();
         public void SalvarAnimesRecolhidos(IEnumerable<int> ids) { }
         public void SalvarTema(string tema) => Config = Config with { Tema = tema };
@@ -280,5 +281,36 @@ public sealed class Bloco6BStorageAndQbTests
         Assert.Equal(2, res.MovedFilesCount);
         Assert.Equal(Path.Combine(destBib, "Frieren", "Frieren - 01.mkv"), repo.ObterEpisodio("101:1")!.ProcessedFilePath);
         Assert.Equal(Path.Combine(destTemp, "Frieren", "Frieren_01.mkv"), repo.ObterEpisodio("101:1")!.RawFilePath);
+    }
+
+    [Fact]
+    public async Task GerenciadorQBittorrentService_NaoIniciaNemGravaPerfilNoBootEmInstalacaoVirgem()
+    {
+        var dirVirgem = Path.Combine(Path.GetTempPath(), "ace_qb_virgem_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dirVirgem);
+        try
+        {
+            var dl = new FakeDownloader();
+            var cfg = new ConfiguracaoSistema { QbModo = ModoQBittorrent.Gerenciado, OnboardingDispensado = false };
+            var store = new FakeConfigStore(cfg, dirVirgem);
+            var managed = new FakeManagedQb();
+            var srv = new GerenciadorQBittorrentService(managed, store);
+
+            var (iniciadoVirgem, _, _) = await srv.GarantirGerenciadoNoBootAsync(dl, cfg);
+            Assert.False(iniciadoVirgem);
+            Assert.Equal(0, managed.ChamadasIniciar);
+            Assert.Equal(0, store.SalvarChamadas);
+
+            // Após existir preferencias.json (instalação já configurada), o boot gerenciado deve operar normalmente.
+            await File.WriteAllTextAsync(Path.Combine(dirVirgem, "preferencias.json"), "{}");
+            var (iniciadoConfigurado, _, _) = await srv.GarantirGerenciadoNoBootAsync(dl, cfg);
+            Assert.True(iniciadoConfigurado);
+            Assert.Equal(1, managed.ChamadasIniciar);
+        }
+        finally
+        {
+            try { if (Directory.Exists(dirVirgem)) { Directory.Delete(dirVirgem, recursive: true); } }
+            catch { /* Ignora limpeza transitória. */ }
+        }
     }
 }

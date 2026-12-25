@@ -145,7 +145,7 @@ public sealed partial class RealAppController : IAppControllerPort, IDisposable
             {
                 if (_configCtrl.ConfigAtual.QbModo == ModoQBittorrent.Gerenciado)
                 {
-                    await _qbService.GarantirGerenciadoEmExecucaoAsync(_configCtrl.DownloaderAtivo, _configCtrl.ConfigAtual).ConfigureAwait(false);
+                    await _qbService.GarantirGerenciadoNoBootAsync(_configCtrl.DownloaderAtivo, _configCtrl.ConfigAtual).ConfigureAwait(false);
                 }
                 await AtualizarSaudeQbAsync(CancellationToken.None).ConfigureAwait(false);
             }

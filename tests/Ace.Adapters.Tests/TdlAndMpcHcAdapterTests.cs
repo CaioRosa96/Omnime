@@ -203,4 +203,25 @@ public sealed class TdlAndMpcHcAdapterTests : IDisposable
         Assert.True(det.Encontrado);
         Assert.Equal(Path.GetFullPath(exeDist), det.Caminho);
     }
+
+    [Fact]
+    public async Task MpcHcWindowsAdapter_PassaStartAntesDePlayParaRetomadaConfiavel()
+    {
+        var mpcExe = Path.Combine(_tempDir, "mpc-hc64.exe");
+        var video = Path.Combine(_tempDir, "ep03.mkv");
+        File.WriteAllBytes(mpcExe, []);
+        File.WriteAllBytes(video, []);
+
+        IReadOnlyList<string>? capturado = null;
+        using var mpc = new MpcHcWindowsAdapter(mpcExe, processStarter: args => { capturado = args; return null; });
+
+        Assert.True(await mpc.ReproduzirAsync(video, 120_000));
+        Assert.NotNull(capturado);
+        var lista = capturado!.ToList();
+        var idxStart = lista.IndexOf("/start");
+        var idxPlay = lista.IndexOf("/play");
+        Assert.True(idxStart > 1, "Flag /start deve ser enviada após o caminho do vídeo.");
+        Assert.Equal("120000", lista[idxStart + 1]);
+        Assert.True(idxStart < idxPlay, "No clsid2/mpc-hc, /start <ms> deve preceder /play para garantir seek.");
+    }
 }

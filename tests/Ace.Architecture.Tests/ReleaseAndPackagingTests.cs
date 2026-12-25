@@ -137,4 +137,15 @@ public sealed class ReleaseAndPackagingTests
 
         Assert.Empty(arquivosPy);
     }
+
+    [Fact]
+    public void IntegracoesView_UsaUrlOficialDoTradutorDeLegendas()
+    {
+        var raiz = ObterRaizRepositorio();
+        var viewPath = Path.Combine(raiz, "src", "Ace.Desktop", "Modals", "ConfigTabs", "AbaConfigIntegracoesView.axaml");
+        var conteudo = File.ReadAllText(viewPath);
+
+        Assert.Contains($"{Ace.Domain.InfoVersao.UrlTradutorRepo}/releases", conteudo, StringComparison.Ordinal);
+        Assert.DoesNotContain("CaioRosa96/TradutorLegendas26", conteudo, StringComparison.OrdinalIgnoreCase);
+    }
 }

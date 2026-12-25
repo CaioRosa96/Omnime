@@ -49,12 +49,13 @@ public sealed class MpcHcWindowsAdapter : IPlayerPort, IDisposable
         }
 
         var caminhoAbs = Path.GetFullPath(filePath);
-        var cmd = new List<string> { _exePath, caminhoAbs, "/play" };
+        var cmd = new List<string> { _exePath, caminhoAbs };
         if (startMs > 0)
         {
             cmd.Add("/start");
             cmd.Add(startMs.ToString(CultureInfo.InvariantCulture));
         }
+        cmd.Add("/play");
 
         try
         {
