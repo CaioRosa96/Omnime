@@ -1,0 +1,137 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Pivôs padrão das micro-animações de ícones -->
+  <Style Selector=":is(Control).icon-anim">
+    <Setter Property="RenderTransformOrigin" Value="50%,50%" />
+  </Style>
+  <Style Selector="Button.ace-anim-bookmark PathIcon.icon-anim">
+    <Setter Property="RenderTransformOrigin" Value="50%,10%" />
+  </Style>
+
+  <!-- Grade Semanal (Calendário): balanço leve de página -->
+  <Style Selector="Button.ace-anim-calendar:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.42" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="32%"><Setter Property="RotateTransform.Angle" Value="-10" /><Setter Property="ScaleTransform.ScaleX" Value="1.08" /><Setter Property="ScaleTransform.ScaleY" Value="1.08" /></KeyFrame>
+        <KeyFrame Cue="68%"><Setter Property="RotateTransform.Angle" Value="7" /><Setter Property="ScaleTransform.ScaleX" Value="1.05" /><Setter Property="ScaleTransform.ScaleY" Value="1.05" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Minha Watchlist (Bookmark): puxão elástico ancorado no topo -->
+  <Style Selector="Button.ace-anim-bookmark:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.40" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="42%"><Setter Property="ScaleTransform.ScaleX" Value="0.95" /><Setter Property="ScaleTransform.ScaleY" Value="1.22" /></KeyFrame>
+        <KeyFrame Cue="74%"><Setter Property="ScaleTransform.ScaleX" Value="1.03" /><Setter Property="ScaleTransform.ScaleY" Value="0.94" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Prontos para Assistir (PlayCircle): triângulo interno avança à direita -->
+  <Style Selector="Button.ace-anim-play:pointerover Path.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.38" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="TranslateTransform.X" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="45%"><Setter Property="TranslateTransform.X" Value="2.4" /><Setter Property="ScaleTransform.ScaleX" Value="1.12" /><Setter Property="ScaleTransform.ScaleY" Value="1.12" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="TranslateTransform.X" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Downloads: seta desce em direção à bandeja fixa -->
+  <Style Selector="Button.ace-anim-download:pointerover Path.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.44" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+        <KeyFrame Cue="46%"><Setter Property="TranslateTransform.Y" Value="2.8" /></KeyFrame>
+        <KeyFrame Cue="76%"><Setter Property="TranslateTransform.Y" Value="-0.8" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="TranslateTransform.Y" Value="0" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Sistema e Logs (Terminal): cursor pisca 2x rapidamente -->
+  <Style Selector="Button.ace-anim-terminal:pointerover Path.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.48" IterationCount="1">
+        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+        <KeyFrame Cue="24%"><Setter Property="Opacity" Value="0.1" /></KeyFrame>
+        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+        <KeyFrame Cue="74%"><Setter Property="Opacity" Value="0.1" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Pausar/Retomar Automação: pulso curto -->
+  <Style Selector="Button.ace-anim-pulse:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.36" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="45%"><Setter Property="ScaleTransform.ScaleX" Value="1.18" /><Setter Property="ScaleTransform.ScaleY" Value="1.18" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Buscar (Lupa): zoom com leve inclinação de inspeção -->
+  <Style Selector="Button.ace-anim-search:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.40" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="42%"><Setter Property="RotateTransform.Angle" Value="-14" /><Setter Property="ScaleTransform.ScaleX" Value="1.14" /><Setter Property="ScaleTransform.ScaleY" Value="1.14" /></KeyFrame>
+        <KeyFrame Cue="75%"><Setter Property="RotateTransform.Angle" Value="4" /><Setter Property="ScaleTransform.ScaleX" Value="1.04" /><Setter Property="ScaleTransform.ScaleY" Value="1.04" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Tema (Paleta): balanço suave -->
+  <Style Selector="Button.ace-anim-palette:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.42" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+        <KeyFrame Cue="38%"><Setter Property="RotateTransform.Angle" Value="-16" /><Setter Property="ScaleTransform.ScaleX" Value="1.08" /><Setter Property="ScaleTransform.ScaleY" Value="1.08" /></KeyFrame>
+        <KeyFrame Cue="72%"><Setter Property="RotateTransform.Angle" Value="10" /><Setter Property="ScaleTransform.ScaleX" Value="1.05" /><Setter Property="ScaleTransform.ScaleY" Value="1.05" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="0" /><Setter Property="ScaleTransform.ScaleX" Value="1" /><Setter Property="ScaleTransform.ScaleY" Value="1" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Config / Configurar serviços (Engrenagem): giro exato de 60° (simetria de 6 dentes) -->
+  <Style Selector="Button.ace-anim-settings:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.45" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="60" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Ferramentas Dev (Chave inglesa): movimento curto de aperto -->
+  <Style Selector="Button.ace-anim-wrench:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.42" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+        <KeyFrame Cue="40%"><Setter Property="RotateTransform.Angle" Value="-22" /></KeyFrame>
+        <KeyFrame Cue="74%"><Setter Property="RotateTransform.Angle" Value="8" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+
+  <!-- Verificar Agora (Refresh): giro horário completo suave de 360° -->
+  <Style Selector="Button.ace-anim-refresh:pointerover PathIcon.icon-anim">
+    <Style.Animations>
+      <Animation Duration="0:0:0.52" IterationCount="1" Easing="CubicEaseOut">
+        <KeyFrame Cue="0%"><Setter Property="RotateTransform.Angle" Value="0" /></KeyFrame>
+        <KeyFrame Cue="100%"><Setter Property="RotateTransform.Angle" Value="360" /></KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+</Styles>

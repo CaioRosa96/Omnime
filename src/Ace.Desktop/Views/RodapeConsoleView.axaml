@@ -58,6 +58,7 @@
             </StackPanel>
           </Button>
           <Button Name="BtnVerificarAgora"
+                  Classes="ace-anim-refresh"
                   AutomationProperties.Name="Verificar Agora"
                   Background="{DynamicResource AceAccentGreen}"
                   Foreground="{DynamicResource AceTextOnAccent}"
@@ -66,7 +67,7 @@
                   FontSize="12"
                   Click="OnVerificarAgoraClick">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <PathIcon Data="{StaticResource AceIconRefresh}" Width="13" Height="13" />
+              <PathIcon Classes="icon-anim" Data="{StaticResource AceIconRefresh}" Width="13" Height="13" />
               <TextBlock Text="Verificar Agora" VerticalAlignment="Center" />
             </StackPanel>
           </Button>

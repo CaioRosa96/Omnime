@@ -32,7 +32,10 @@ public sealed partial class BlocoAnimeWatchlistView : UserControl
         TxtDevId.IsVisible = anime.ShowDevMetadata;
         TxtDevId.Text = anime.SubtituloDevTexto;
         TxtChipsPerfil.Text = WatchlistResumoPresenter.FormatarChipsPerfil(anime.Profile, anime.ModoDownloadLabel);
-        TxtResumoAnime.Text = WatchlistResumoPresenter.FormatarResumoBloco(anime);
+        TxtResumoAnime.Text = WatchlistResumoPresenter.FormatarResumoBloco(anime)
+            .Replace(" GB", "\u00A0GB")
+            .Replace(" MB", "\u00A0MB")
+            .Replace(" KB", "\u00A0KB");
         BtnRecolher.Content = anime.BotaoRecolherTexto;
         BtnLimparAssistidosObra.IsVisible = anime.TemAssistidosParaLimpar;
         TxtLimparAssistidosObra.Text = anime.BotaoLimparAssistidosTexto;

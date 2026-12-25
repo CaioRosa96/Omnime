@@ -35,6 +35,7 @@
 
   <Application.Styles>
     <FluentTheme />
+    <StyleInclude Source="avares://ACE/Assets/AceIconAnimations.axaml" />
     <Style Selector="Window">
       <Setter Property="FontFamily" Value="{DynamicResource AceFontUi}" />
       <Setter Property="FontSize" Value="{DynamicResource AceFontSizeBase}" />

@@ -37,24 +37,26 @@
           </DockPanel>
 
           <Button Name="BtnAlternarScheduler"
+                  Classes="ace-anim-pulse"
                   AutomationProperties.Name="Pausar Automação"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center"
                   Margin="0,4,0,0"
                   Click="OnAlternarSchedulerClick">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <PathIcon Name="IconAlternarScheduler" Data="{StaticResource AceIconPause}" Width="13" Height="13" />
+              <PathIcon Name="IconAlternarScheduler" Classes="icon-anim" Data="{StaticResource AceIconPause}" Width="13" Height="13" />
               <TextBlock Name="TxtAlternarScheduler" Text="Pausar Automação" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
-          <Button AutomationProperties.Name="Configurar serviços"
+          <Button Classes="ace-anim-settings"
+                  AutomationProperties.Name="Configurar serviços"
                   HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center"
                   FontSize="11"
                   Padding="8,4"
                   Click="OnConfigurarServicosClick">
             <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <PathIcon Data="{StaticResource AceIconSettings}" Width="13" Height="13" />
+              <PathIcon Classes="icon-anim" Data="{StaticResource AceIconSettings}" Width="13" Height="13" />
               <TextBlock Text="Configurar serviços" VerticalAlignment="Center" />
             </StackPanel>
           </Button>
@@ -67,33 +69,48 @@
                    FontWeight="SemiBold"
                    Margin="4,0,0,4"
                    Foreground="{DynamicResource AceTextSecondary}" />
-        <Button Name="BtnAbaGrade" AutomationProperties.Name="Grade Semanal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="grade">
+        <Button Name="BtnAbaGrade" Classes="ace-anim-calendar" AutomationProperties.Name="Grade Semanal" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="grade">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconCalendar}" Width="15" Height="15" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconCalendar}" Width="15" Height="15" />
             <TextBlock Name="TxtAbaGrade" Text="Grade Semanal" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnAbaWatchlist" AutomationProperties.Name="Minha Watchlist" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="watchlist">
+        <Button Name="BtnAbaWatchlist" Classes="ace-anim-bookmark" AutomationProperties.Name="Minha Watchlist" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="watchlist">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconBookmark}" Width="15" Height="15" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconBookmark}" Width="15" Height="15" />
             <TextBlock Name="TxtAbaWatchlist" Text="Minha Watchlist" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnAbaEmAndamento" AutomationProperties.Name="Prontos para Assistir" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="em_andamento">
+        <Button Name="BtnAbaEmAndamento" Classes="ace-anim-play" AutomationProperties.Name="Prontos para Assistir" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="em_andamento">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconPlayCircle}" Width="15" Height="15" />
+            <Viewbox Width="15" Height="15" Stretch="Uniform">
+              <Canvas Width="24" Height="24">
+                <Path Width="24" Height="24" Data="{StaticResource AceIconPlayCircleRing}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <Path Classes="icon-anim" Width="24" Height="24" Data="{StaticResource AceIconPlayCircleArrow}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </Canvas>
+            </Viewbox>
             <TextBlock Name="TxtAbaEmAndamento" Text="Prontos para Assistir" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnAbaDownloads" AutomationProperties.Name="Downloads em Andamento" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="downloads">
+        <Button Name="BtnAbaDownloads" Classes="ace-anim-download" AutomationProperties.Name="Downloads em Andamento" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="downloads">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconDownload}" Width="15" Height="15" />
+            <Viewbox Width="15" Height="15" Stretch="Uniform">
+              <Canvas Width="24" Height="24">
+                <Path Width="24" Height="24" Data="{StaticResource AceIconDownloadTray}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <Path Classes="icon-anim" Width="24" Height="24" Data="{StaticResource AceIconDownloadArrow}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </Canvas>
+            </Viewbox>
             <TextBlock Name="TxtAbaDownloads" Text="Downloads em Andamento" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnAbaSistema" AutomationProperties.Name="Sistema e Logs" IsVisible="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="sistema">
+        <Button Name="BtnAbaSistema" Classes="ace-anim-terminal" AutomationProperties.Name="Sistema e Logs" IsVisible="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,8" Click="OnSelecionarAbaClick" Tag="sistema">
           <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconTerminal}" Width="15" Height="15" />
+            <Viewbox Width="15" Height="15" Stretch="Uniform">
+              <Canvas Width="24" Height="24">
+                <Path Width="24" Height="24" Data="{StaticResource AceIconTerminalFrame}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                <Path Classes="icon-anim" Width="24" Height="24" Data="{StaticResource AceIconTerminalCursor}" Fill="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+              </Canvas>
+            </Viewbox>
             <TextBlock Name="TxtAbaSistema" Text="Sistema e Logs" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
           </StackPanel>
         </Button>

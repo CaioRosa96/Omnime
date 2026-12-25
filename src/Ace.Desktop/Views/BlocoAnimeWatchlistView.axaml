@@ -10,7 +10,7 @@
           Padding="14"
           Margin="0,0,0,10">
     <StackPanel Spacing="10">
-      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+      <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
         <views:CapaAnimeView Grid.Column="0" VerticalAlignment="Top" />
 
         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Top">
@@ -23,27 +23,27 @@
         </StackPanel>
 
         <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Top">
-          <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Right">
-            <Button AutomationProperties.Name="Perfil" Padding="8,4" Click="OnEditarPerfilClick">
+          <StackPanel Orientation="Horizontal" Spacing="4" HorizontalAlignment="Right">
+            <Button AutomationProperties.Name="Perfil" Padding="6,4" Click="OnEditarPerfilClick">
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource AceIconSliders}" Width="13" Height="13" />
                 <TextBlock Text="Perfil" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button AutomationProperties.Name="Reconciliar Batch" Padding="8,4" Click="OnReconciliarBatchClick">
+            <Button AutomationProperties.Name="Reconciliar Batch" Padding="6,4" Click="OnReconciliarBatchClick">
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource AceIconRefresh}" Width="13" Height="13" />
                 <TextBlock Text="Reconciliar Batch" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button AutomationProperties.Name="Abrir Pasta" Padding="8,4" Click="OnAbrirPastaAnimeClick">
+            <Button AutomationProperties.Name="Abrir Pasta" Padding="6,4" Click="OnAbrirPastaAnimeClick">
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource AceIconFolder}" Width="13" Height="13" />
                 <TextBlock Text="Abrir Pasta" VerticalAlignment="Center" />
               </StackPanel>
             </Button>
-            <Button Name="BtnRecolher" Content="Recolher" Padding="8,4" Click="OnAlternarRecolhimentoClick" />
-            <Button AutomationProperties.Name="Remover" Padding="8,4" Click="OnRemoverWatchlistClick">
+            <Button Name="BtnRecolher" Content="Recolher" Padding="6,4" Click="OnAlternarRecolhimentoClick" />
+            <Button AutomationProperties.Name="Remover" Padding="6,4" Click="OnRemoverWatchlistClick">
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
                 <PathIcon Data="{StaticResource AceIconTrash}" Width="13" Height="13" />
                 <TextBlock Text="Remover" VerticalAlignment="Center" />

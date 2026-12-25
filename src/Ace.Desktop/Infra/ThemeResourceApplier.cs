@@ -44,6 +44,7 @@ public static class ThemeResourceApplier
         AtualizarCor(resources, "AceAccentAmber", paleta.DestaqueAmbar);
         AtualizarCor(resources, "AceAccentRed", paleta.DestaqueVermelho);
         AtualizarCor(resources, "AceBadgeBg", paleta.BadgeBg);
+        AplicarAccentFluent(resources, paleta.DestaquePrimario, paleta.DestaquePrimarioHover);
 
         resources["AceCornerCard"] = new CornerRadius(paleta.RaioCard);
         resources["AceCornerButton"] = new CornerRadius(paleta.RaioBotao);
@@ -83,5 +84,30 @@ public static class ThemeResourceApplier
         {
             resources[chave] = new SolidColorBrush(cor);
         }
+    }
+
+    private static void AplicarAccentFluent(IResourceDictionary resources, string hexPrimario, string hexHover)
+    {
+        if (!Color.TryParse(hexPrimario, out var cor)) { return; }
+        var corHover = Color.TryParse(hexHover, out var parsed) ? parsed : cor;
+        var brush = new SolidColorBrush(cor);
+        var brushHover = new SolidColorBrush(corHover);
+
+        resources["SystemAccentColor"] = cor;
+        resources["SystemAccentColorLight1"] = cor;
+        resources["SystemAccentColorLight2"] = cor;
+        resources["SystemAccentColorLight3"] = cor;
+        resources["SystemAccentColorDark1"] = corHover;
+        resources["SystemAccentColorDark2"] = corHover;
+        resources["SystemAccentColorDark3"] = corHover;
+        resources["SystemControlHighlightAccentBrush"] = brush;
+        resources["SystemControlForegroundAccentBrush"] = brush;
+        resources["CheckBoxCheckBackgroundFillChecked"] = brush;
+        resources["CheckBoxCheckBackgroundFillCheckedPointerOver"] = brushHover;
+        resources["CheckBoxCheckBackgroundStrokeChecked"] = brush;
+        resources["CheckBoxCheckBackgroundStrokeCheckedPointerOver"] = brushHover;
+        resources["RadioButtonOuterEllipseCheckedStroke"] = brush;
+        resources["RadioButtonOuterEllipseCheckedFill"] = brush;
+        resources["TabItemHeaderSelectedPipeFill"] = brush;
     }
 }

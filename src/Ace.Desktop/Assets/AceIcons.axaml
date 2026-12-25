@@ -27,4 +27,12 @@
   <StreamGeometry x:Key="AceIconInfo">M 12,2 A 10,10 0 1 1 12,22 A 10,10 0 1 1 12,2 Z M 12,4 A 8,8 0 1 0 12,20 A 8,8 0 1 0 12,4 Z M 11,10.5 H 13 V 17 H 11 Z M 11,7 H 13 V 9 H 11 Z</StreamGeometry>
   <StreamGeometry x:Key="AceIconWarning">M 12,3 L 22,20 H 2 Z M 12,7 L 5.4,18 H 18.6 Z M 11,10 H 13 V 14 H 11 Z M 11,15.5 H 13 V 17.2 H 11 Z</StreamGeometry>
   <StreamGeometry x:Key="AceIconUpdate">M 12,3 L 17.5,8.5 L 16.1,9.9 L 13,6.8 V 16 H 11 V 6.8 L 7.9,9.9 L 6.5,8.5 Z M 4,15 H 6 V 19 H 18 V 15 H 20 V 19 A 2,2 0 0 1 18,21 H 6 A 2,2 0 0 1 4,19 Z</StreamGeometry>
+
+  <!-- Subcamadas animáveis (grade 24x24) -->
+  <StreamGeometry x:Key="AceIconPlayCircleRing">M 12,2 A 10,10 0 1 1 12,22 A 10,10 0 1 1 12,2 Z M 12,4 A 8,8 0 1 0 12,20 A 8,8 0 1 0 12,4 Z</StreamGeometry>
+  <StreamGeometry x:Key="AceIconPlayCircleArrow">M 10,8.2 L 16.5,12 L 10,15.8 Z</StreamGeometry>
+  <StreamGeometry x:Key="AceIconDownloadTray">M 4,15 H 6 V 19 H 18 V 15 H 20 V 19 A 2,2 0 0 1 18,21 H 6 A 2,2 0 0 1 4,19 Z</StreamGeometry>
+  <StreamGeometry x:Key="AceIconDownloadArrow">M 11,3 H 13 V 12.2 L 16.2,9 L 17.6,10.4 L 12,16 L 6.4,10.4 L 7.8,9 L 11,12.2 Z</StreamGeometry>
+  <StreamGeometry x:Key="AceIconTerminalFrame">M 3,4 H 21 A 1.5,1.5 0 0 1 22.5,5.5 V 18.5 A 1.5,1.5 0 0 1 21,20 H 3 A 1.5,1.5 0 0 1 1.5,18.5 V 5.5 A 1.5,1.5 0 0 1 3,4 Z M 3.5,6 V 18 H 20.5 V 6 H 3.5 Z M 6.5,9.2 L 8,7.8 L 12.2,12 L 8,16.2 L 6.5,14.8 L 9.3,12 Z</StreamGeometry>
+  <StreamGeometry x:Key="AceIconTerminalCursor">M 13,14.5 H 18 V 16.3 H 13 Z</StreamGeometry>
 </ResourceDictionary>

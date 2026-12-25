@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:Ace.Desktop.Views.Controls"
              x:Class="Ace.Desktop.Views.HeaderView"
              Height="54">
   <Border Background="{DynamicResource AceBgSurface}"
@@ -8,11 +9,11 @@
           Padding="14,8">
     <DockPanel LastChildFill="True">
       <StackPanel DockPanel.Dock="Left" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-        <Image Source="avares://ACE/Assets/ace.png"
-               Width="24"
-               Height="24"
-               RenderOptions.BitmapInterpolationMode="HighQuality"
-               VerticalAlignment="Center" />
+        <controls:AceLogoControl Name="LogoAceHeader"
+                                 Width="30"
+                                 Height="30"
+                                 VerticalAlignment="Center"
+                                 AutomationProperties.Name="Ícone do ACE" />
         <TextBlock Text="ACE" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" VerticalAlignment="Center" />
         <TextBlock Name="TxtVersaoTag" Text="v2.0.0-rc.1" FontFamily="{DynamicResource AceFontMono}" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" VerticalAlignment="Center" />
         <Border Name="BadgeMockHeader"
@@ -26,7 +27,7 @@
       </StackPanel>
 
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-        <Grid Width="280">
+        <Grid Width="312">
           <TextBox Name="TxtBuscaGlobalHeader"
                    PlaceholderText="Buscar anime no AniList... (Ctrl+K)"
                    Padding="8,5,28,5"
@@ -44,6 +45,7 @@
                   Click="OnLimparBuscaHeaderClick" />
         </Grid>
         <Button Name="BtnBuscarHeader"
+                Classes="ace-anim-search"
                 AutomationProperties.Name="Buscar"
                 Background="{DynamicResource AceAccentPrimary}"
                 Foreground="{DynamicResource AceTextOnAccent}"
@@ -51,29 +53,30 @@
                 Padding="12,5"
                 Click="OnBuscarHeaderClick">
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconSearch}" Width="14" Height="14" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconSearch}" Width="14" Height="14" />
             <TextBlock Text="Buscar" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnTema" AutomationProperties.Name="Tema" Padding="12,5" Click="OnTemaClick">
+        <Button Name="BtnTema" Classes="ace-anim-palette" AutomationProperties.Name="Tema" Padding="12,5" Click="OnTemaClick">
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconPalette}" Width="14" Height="14" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconPalette}" Width="14" Height="14" />
             <TextBlock Text="Tema" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
-        <Button Name="BtnConfig" AutomationProperties.Name="Config" Padding="12,5" Click="OnConfigClick">
+        <Button Name="BtnConfig" Classes="ace-anim-settings" AutomationProperties.Name="Config" Padding="12,5" Click="OnConfigClick">
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconSettings}" Width="14" Height="14" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconSettings}" Width="14" Height="14" />
             <TextBlock Text="Config" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
         <Button Name="BtnFerramentasDevHeader"
+                Classes="ace-anim-wrench"
                 AutomationProperties.Name="Ferramentas Dev"
                 IsVisible="False"
                 Padding="12,5"
                 Click="OnFerramentasDevClick">
           <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <PathIcon Data="{StaticResource AceIconWrench}" Width="14" Height="14" />
+            <PathIcon Classes="icon-anim" Data="{StaticResource AceIconWrench}" Width="14" Height="14" />
             <TextBlock Text="Ferramentas Dev" VerticalAlignment="Center" />
           </StackPanel>
         </Button>
