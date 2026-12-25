@@ -39,7 +39,7 @@ Antes de substituir a instalação de produção (`v1.9.0`), execute os testes a
 ## 3. Procedimento de Cutover e Promoção (`v2.0.0`)
 
 1. [x] Remover o código, testes, empacotamento e workflows Python/PySide6 legados na branch `feat/ace`, mantendo `.github/workflows/tests.yml` exclusivo para `.NET 10` e `.github/workflows/release-dotnet.yml` como pipeline oficial de release.
-2. [ ] Renomear o repositório GitHub de `CaioRosa96/Omnime` para `CaioRosa96/ACE` (quando aplicável).
-3. [ ] Atualizar as URLs de repositório (`AppPublisherURL`, `AppSupportURL`, `AppUpdatesURL` em [packaging/ace_setup.iss](../../packaging/ace_setup.iss) e constantes em [src/Ace.Domain/InfoVersao.cs](../../src/Ace.Domain/InfoVersao.cs) / [README.md](../../README.md)) caso o repositório seja renomeado.
-4. [ ] Atualizar `<Version>` e `<InformationalVersion>` em [Directory.Build.props](../../Directory.Build.props) para `2.0.0`.
-5. [ ] Realizar o merge de `feat/ace` para `master` e publicar a tag `v2.0.0`.
+2. [x] Renomear o repositório GitHub de `CaioRosa96/Omnime` para `CaioRosa96/ACE`.
+3. [x] Atualizar as URLs de repositório (`AppPublisherURL`, `AppSupportURL`, `AppUpdatesURL` em [packaging/ace_setup.iss](../../packaging/ace_setup.iss) e constantes em [src/Ace.Domain/InfoVersao.cs](../../src/Ace.Domain/InfoVersao.cs) / [README.md](../../README.md)).
+4. [x] Atualizar `<Version>` e `<InformationalVersion>` em [Directory.Build.props](../../Directory.Build.props) para `2.0.0`.
+5. [x] Realizar o merge de `feat/ace` para `master` e publicar a tag `v2.0.0`.

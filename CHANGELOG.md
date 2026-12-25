@@ -4,31 +4,29 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
-## [Não lançado]
-
-### Adicionado
-- **Segredo Interativo Opcional (Mera Agregação Sidecar):**
-  - Adicionado um easter egg retrô oculto acessível pelas barras de pesquisa, com provisionamento 100% sob demanda e verificação criptográfica `SHA-256` em `bin/doom/` (isolado por processo sidecar com `Chocolate Doom 3.1.1` sob `GPLv2` e conteúdo livre `Freedoom: Phase 1` sob `BSD-3-Clause`, mantendo 0 MB extras no instalador e 0% de uso em repouso).
-  - Créditos e avisos de licenciamento documentados em `LICENSES/THIRD_PARTY_NOTICES.txt`, com cobertura automatizada em `Ace.Presentation.Tests` e `Ace.Adapters.Tests`.
-
----
-
-## [2.0.0-rc.1] - 2026-12-16
+## [2.0.0] - 2026-12-25
 
 ### Adicionado
 - **Plataforma Nativa em C# / .NET 10 + Avalonia 12.2.1 (`ACE.sln`):**
   - Reescrita completa da aplicação em **Arquitetura Hexagonal** e **Presentation Zero-GUI** distribuída nos projetos `Ace.Domain`, `Ace.Ports`, `Ace.Services`, `Ace.Presentation`, `Ace.Adapters.Persistence`, `Ace.Adapters.Integrations`, `Ace.Adapters.System` e `Ace.Desktop`.
   - Paridade funcional completa com o Omnime `v1.9.0`: Grade Semanal AniList com cache LRU de capas (`CoverBitmapCache`), sinopses traduzidas em PT-BR com seletor de temporada/ano e Busca Global; Watchlist com perfis (`Padrão`, `Sob Demanda`, `Faixa`), batches e substituição automática PT-BR; qBittorrent Zero-Config (`PBKDF2-HMAC-SHA512`) + MPC-HC WebUI/Registro + TradutorLegendas26 CLI Headless + MKVToolNix; Assistente Inicial bloqueante `4/4`; Gestão de Armazenamento (deduplicação, limpeza segura de órfãos e migração da Biblioteca); Atalhos personalizáveis; 4 temas visuais; System Tray; Modo Desenvolvedor e Auto-Atualizador com validação **SHA-256**.
+  - Nova identidade visual com logotipo animado (`AceLogoControl`) e micro-animações de ícones na interface desktop.
+  - **Segredo Interativo Opcional (Mera Agregação Sidecar):** easter egg retrô oculto acessível pelas barras de pesquisa, com provisionamento 100% sob demanda e verificação criptográfica `SHA-256` em `bin/doom/` (isolado por processo sidecar com `Chocolate Doom 3.1.1` sob `GPLv2` e conteúdo livre `Freedoom: Phase 1` sob `BSD-3-Clause`, mantendo 0 MB extras no instalador e 0% de uso em repouso), documentado em `LICENSES/THIRD_PARTY_NOTICES.txt`.
   - Suíte automatizada **xUnit** completa cobrindo `Ace.Domain.Tests`, `Ace.Services.Tests`, `Ace.Adapters.Tests` (incluindo regressão de esquema com `tests/Fixtures/ace_v1_9_fixture.db`), `Ace.Presentation.Tests`, `Ace.Desktop.Tests`, `Ace.E2E.Tests` e `Ace.Architecture.Tests` (fronteiras hexagonais, teto de 250 linhas em `Presentation`/`Desktop`, `TreatWarningsAsErrors`, `PublishSingleFile=false` e guarda contra código Python legado).
 - **Pipeline de Publicação e CI/CD .NET 10:**
-  - Script `packaging/publish_dotnet.ps1` e script `packaging/ace_setup.iss` (Inno Setup 6) gerando distribuição self-contained `win-x64` `--onedir`, `ACE-v2.0.0-rc.1-win64.zip`, `ACE-v2.0.0-rc.1-Setup.exe`, `SHA256SUMS.txt` e validação smoke `--mock-check` / `--check`.
+  - Script `packaging/publish_dotnet.ps1` e script `packaging/ace_setup.iss` (Inno Setup 6) gerando distribuição self-contained `win-x64` `--onedir`, `ACE-v2.0.0-win64.zip`, `ACE-v2.0.0-Setup.exe`, `SHA256SUMS.txt` e validação smoke `--mock-check` / `--check`.
   - Workflow oficial de release `.github/workflows/release-dotnet.yml` e pipeline de qualidade `.github/workflows/tests.yml` unificado em `.NET 10`.
 
 ### Alterado
-- **Renomeação Oficial para ACE (Acervo Central de Entretenimento):**
-  - Identidade visual, executável (`ACE.exe`), janela, atalhos, logs e variáveis `ACE_*` padronizados, mantendo compatibilidade retroativa automática na leitura de `omnime.db`, chaves `OMNIME_*` no `.env` e formato legado de `preferencias.json`.
+- **Renomeação Oficial para ACE (Acervo Central de Entretenimento) e Repositório `CaioRosa96/ACE`:**
+  - Identidade visual, executável (`ACE.exe`), janela, atalhos, logs, URLs oficiais de release e variáveis `ACE_*` padronizados, mantendo compatibilidade retroativa automática na leitura de `omnime.db`, chaves `OMNIME_*` no `.env` e formato legado de `preferencias.json`.
 - **Integração Sidecar do Tradutor:** `TdlCliSidecarAdapter` preserva suporte opcional para apontar manualmente para um script externo `TradutorLegendas26.py` via `TRADUTOR_PYTHON_PATH`.
 - Atualização completa de `README.md`, `AGENTS.md`, `docs/README.md`, `docs/arquitetura/CONTEXTO.md` e `docs/arquitetura/CUTOVER_RC_ACE_V2.md`.
+
+### Corrigido
+- Adiamento da inicialização automática do qBittorrent em instalações virgens até a conclusão do Assistente Inicial (`GarantirGerenciadoNoBootAsync`).
+- Ordenação correta do argumento `/start <ms>` antes de `/play` ao abrir episódios no MPC-HC.
+- Correção do link oficial de releases do `TradutorDeLegendas` na aba de Integrações.
 
 ### Removido
 - **Cutover Limpo do Legado Python / PySide6:**

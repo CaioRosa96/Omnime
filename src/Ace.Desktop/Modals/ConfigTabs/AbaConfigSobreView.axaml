@@ -13,7 +13,7 @@
                                  VerticalAlignment="Center"
                                  AutomationProperties.Name="Ícone do ACE" />
         <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
-          <TextBlock Name="TxtVersaoApp" Text="ACE v2.0.0-rc.1" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Name="TxtVersaoApp" Text="ACE v2.0.0" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" />
           <TextBlock Text="ACE — Acervo Central de Entretenimento. Stack .NET 10 + Avalonia UI com arquitetura Hexagonal Zero-GUI e sidecars isolados."
                      FontSize="12"
                      TextWrapping="Wrap"

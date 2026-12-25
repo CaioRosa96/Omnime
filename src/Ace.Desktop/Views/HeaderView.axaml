@@ -15,7 +15,7 @@
                                  VerticalAlignment="Center"
                                  AutomationProperties.Name="Ícone do ACE" />
         <TextBlock Text="ACE" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" VerticalAlignment="Center" />
-        <TextBlock Name="TxtVersaoTag" Text="v2.0.0-rc.1" FontFamily="{DynamicResource AceFontMono}" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" VerticalAlignment="Center" />
+        <TextBlock Name="TxtVersaoTag" Text="v2.0.0" FontFamily="{DynamicResource AceFontMono}" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" VerticalAlignment="Center" />
         <Border Name="BadgeMockHeader"
                 IsVisible="False"
                 Background="{DynamicResource AceAccentAmber}"

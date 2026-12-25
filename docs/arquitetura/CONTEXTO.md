@@ -2,7 +2,7 @@
 
 Documento de memoria tecnica do projeto **ACE (Acervo Central de Entretenimento)**. Consolida o escopo, as decisoes arquiteturais fechadas, os contratos de integracao e os riscos mapeados. Este arquivo e a fonte de verdade para desenvolvedores e agentes de IA.
 
-Status: **v2.0.0-rc.1 — Arquitetura C# / .NET 10 + Avalonia 12 (Cutover Limpo Concluido)**.
+Status: **v2.0.0 — Arquitetura C# / .NET 10 + Avalonia 12 (Release Estável)**.
 
 ---
 
@@ -131,7 +131,7 @@ Portas de infraestrutura complementares (`IRepositoryPort`, `IConfigStorePort`, 
 
 ---
 
-## 7. Decisoes Fechadas e Estado Atual (`v2.0.0-rc.1`)
+## 7. Decisoes Fechadas e Estado Atual (`v2.0.0`)
 
 1. **Stack e Empacotamento:**
    - **C# / .NET 10 (`net10.0`)** com `TreatWarningsAsErrors=true` e **Avalonia 12.2.1** (`Ace.Desktop`).

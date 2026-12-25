@@ -7,8 +7,8 @@ Este diretório centraliza os documentos técnicos vivos de arquitetura e contra
 ## Estrutura de Documentos
 
 ### Arquitetura
-- [Contexto Técnico e Arquitetural (CONTEXTO.md)](arquitetura/CONTEXTO.md): visão completa dos requisitos funcionais, decisões do MVP, máquina de estados, regras de domínio, contratos hexagonais em `.NET 10 + Avalonia 12` e estado atual da versão **v2.0.0-rc.1**.
-- [Guia Operacional de RC e Cutover (CUTOVER_RC_ACE_V2.md)](arquitetura/CUTOVER_RC_ACE_V2.md): protocolo de homologação em Release Candidate (`v2.0.0-rc.1`), registro do cutover concluído na branch `feat/ace` e checklist final de promoção para `v2.0.0`.
+- [Contexto Técnico e Arquitetural (CONTEXTO.md)](arquitetura/CONTEXTO.md): visão completa dos requisitos funcionais, decisões do MVP, máquina de estados, regras de domínio, contratos hexagonais em `.NET 10 + Avalonia 12` e estado atual da versão **v2.0.0**.
+- [Guia Operacional de RC e Cutover (CUTOVER_RC_ACE_V2.md)](arquitetura/CUTOVER_RC_ACE_V2.md): registro concluído da homologação em Release Candidate, cutover limpo e promoção oficial para `v2.0.0`.
 
 ### Especificações de Integração
 - [Contrato CLI Headless com TradutorLegendas26](especificacoes/contrato_cli_tradutorlegendas26.md): protocolo de flags, variáveis de ambiente UTF-8, códigos de retorno (`0` a `5`) e payload JSON trocado por processo filho com o sidecar `TdlCliSidecarAdapter`.

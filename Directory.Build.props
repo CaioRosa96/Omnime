@@ -6,8 +6,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <LangVersion>latest</LangVersion>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <Version>2.0.0-rc.1</Version>
-    <InformationalVersion>2.0.0-rc.1</InformationalVersion>
+    <Version>2.0.0</Version>
+    <InformationalVersion>2.0.0</InformationalVersion>
     <Company>CaioRosa96</Company>
     <Product>ACE — Acervo Central de Entretenimento</Product>
   </PropertyGroup>

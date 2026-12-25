@@ -45,13 +45,13 @@ O projeto combina **MVVM/Presentation Zero-GUI** na camada de apresentação com
 ### Uso via Release Pronta (Windows `.exe`)
 
 **Opção 1 — Instalador Windows 1-Clique (Recomendado):**
-1. Baixe `ACE-v2.0.0-rc.1-Setup.exe` (e opcionalmente `SHA256SUMS.txt`).
+1. Baixe `ACE-v2.0.0-Setup.exe` (e opcionalmente `SHA256SUMS.txt`).
 2. Execute o instalador (instala por usuário em `%LocalAppData%\Programs\ACE`, sem exigir administrador e compatível com auto-atualizações futuras).
 3. Na primeira abertura, siga o **Assistente Inicial** para escolher sua pasta da Biblioteca e configurar as 4 ferramentas necessárias em 1 clique (**Instalar e Preparar Tudo**) ou individualmente.
 
 **Opção 2 — Versão Portátil (`.zip`):**
-1. Baixe `ACE-v2.0.0-rc.1-win64.zip` e `SHA256SUMS.txt` e extraia em uma pasta com permissão de escrita do usuário (ex.: `C:\Programas\ACE`).
-2. (Opcional recomendado) Confira a integridade em PowerShell antes de extrair: `Get-FileHash .\ACE-v2.0.0-rc.1-win64.zip -Algorithm SHA256`.
+1. Baixe `ACE-v2.0.0-win64.zip` e `SHA256SUMS.txt` e extraia em uma pasta com permissão de escrita do usuário (ex.: `C:\Programas\ACE`).
+2. (Opcional recomendado) Confira a integridade em PowerShell antes de extrair: `Get-FileHash .\ACE-v2.0.0-win64.zip -Algorithm SHA256`.
 3. Execute `ACE.exe` e conclua o **Assistente Inicial** (`4/4` ferramentas prontas).
 
 ### Configuração do Ambiente Local (Código-Fonte)
