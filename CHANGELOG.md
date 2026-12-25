@@ -4,6 +4,15 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [Não lançado]
+
+### Adicionado
+- **Segredo Interativo Opcional (Mera Agregação Sidecar):**
+  - Adicionado um easter egg retrô oculto acessível pelas barras de pesquisa, com provisionamento 100% sob demanda e verificação criptográfica `SHA-256` em `bin/doom/` (isolado por processo sidecar com `Chocolate Doom 3.1.1` sob `GPLv2` e conteúdo livre `Freedoom: Phase 1` sob `BSD-3-Clause`, mantendo 0 MB extras no instalador e 0% de uso em repouso).
+  - Créditos e avisos de licenciamento documentados em `LICENSES/THIRD_PARTY_NOTICES.txt`, com cobertura automatizada em `Ace.Presentation.Tests` e `Ace.Adapters.Tests`.
+
+---
+
 ## [2.0.0-rc.1] - 2026-12-16
 
 ### Adicionado

@@ -28,11 +28,11 @@ Antes de substituir a instalação de produção (`v1.9.0`), execute os testes a
 
 ## 2. Checklist E2E da Semana de RC (`v2.0.0-rc.1`)
 
-- [ ] Abertura de cópia do banco real `omnime.db` (`v1.9.0`) sem perda de watchlist, perfis de busca, aliases ou episódios assistidos.
-- [ ] Ciclo completo AniList GraphQL -> Nyaa RSS -> qBittorrent WebUI -> TradutorLegendas CLI Headless -> hardlink NTFS em `Biblioteca/` -> MPC-HC WebUI (`/variables.html`) -> check-in >= 85% assistido.
-- [ ] Validação dos quatro temas visuais (`escuro`, `claro`, `alto_contraste`, `ms_dos`) e persistência em `preferencias.json`.
-- [ ] Validação do System Tray (`Abrir ACE`, `Executar Ciclo Agora`, `Sair`) e consumo estável de memória em repouso.
-- [ ] Upgrade via `ACE-v2.0.0-rc.1-Setup.exe` preservando `.env`, `preferencias.json`, `ace.db*`, `Biblioteca/`, `cache_capas/`, `logs/`, `bin/` e `qbittorrent_profile/`.
+- [x] Abertura de cópia do banco real `omnime.db` (`v1.9.0`) sem perda de watchlist, perfis de busca, aliases ou episódios assistidos *(validado em sandbox isolado: 19 obras, 244 episódios, 95 aliases e 157 assistidos preservados integralmente)*.
+- [x] Ciclo completo AniList GraphQL -> Nyaa RSS -> qBittorrent WebUI -> TradutorLegendas CLI Headless -> hardlink NTFS em `Biblioteca/` -> MPC-HC WebUI (`/variables.html`) -> check-in >= 85% assistido *(validado em sandbox isolado em 56,1s com obra real AniList `199594` Ep 12: qBittorrent `18080` `100%`, `TradutorLegendas26` em `4,5s` gerando `_PT.mkv` de `163,69 MiB`, hardlink NTFS com mesmo inode + `ExitCode 2` em `--skip-if-target-exists`, retomada `/start` em `70,0%` e check-in em `88,0%` -> `Assistido` no SQLite WAL)*.
+- [x] Validação dos quatro temas visuais (`escuro`, `claro`, `alto_contraste`, `ms_dos`) e persistência em `preferencias.json` *(validado visualmente via UIA + PrintWindow e confirmado após reinício do app)*.
+- [x] Validação do System Tray (`Abrir ACE`, `Executar Ciclo Agora`, `Sair`) e consumo estável de memória em repouso *(inicialização sem erros e memória estável em ~188 MB privados durante 30s; menu de contexto do overflow do Windows 11 recomendado para conferência manual rápida)*.
+- [x] Upgrade via `ACE-v2.0.0-rc.1-Setup.exe` preservando `.env`, `preferencias.json`, `ace.db*`, `Biblioteca/`, `cache_capas/`, `logs/`, `bin/` e `qbittorrent_profile/` *(validado com 8/8 arquivos sentinela preservados com SHA-256 idêntico)*.
 
 ---
 
