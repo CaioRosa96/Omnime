@@ -22,7 +22,8 @@
         <TextBox Name="TxtBuscaWatchlist"
                  PlaceholderText="Filtrar animes na Watchlist..."
                  Padding="8,5,28,5"
-                 TextChanged="OnBuscaWatchlistTextChanged" />
+                 TextChanged="OnBuscaWatchlistTextChanged"
+                 KeyDown="OnBuscaWatchlistKeyDown" />
         <Button Name="BtnLimparBuscaWatchlist"
                 Content="✕"
                 IsVisible="False"

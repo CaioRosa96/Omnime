@@ -1,8 +1,10 @@
+using Ace.Desktop.Infra;
 using Ace.Desktop.Modals;
 using Ace.Domain;
 using Ace.Presentation;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -17,6 +19,7 @@ public sealed partial class GradeSemanalView : UserControl
     private readonly DispatcherTimer _debounceBusca;
     private MainWindowViewModel? _vm;
     private bool _atualizando;
+    private bool _restaurandoBusca;
 
     public GradeSemanalView()
     {
@@ -25,7 +28,13 @@ public sealed partial class GradeSemanalView : UserControl
         _debounceBusca.Tick += (_, _) =>
         {
             _debounceBusca.Stop();
-            if (_vm is not null) { _vm.TextoBuscaGrade = TxtBuscaGrade.Text ?? string.Empty; }
+            var texto = TxtBuscaGrade.Text ?? string.Empty;
+            if (EasterEggSearchDetector.EhGatilhoDoom(texto))
+            {
+                _ = AbrirEasterEggAsync(texto);
+                return;
+            }
+            if (_vm is not null) { _vm.TextoBuscaGrade = texto; }
         };
     }
 
@@ -121,9 +130,36 @@ public sealed partial class GradeSemanalView : UserControl
 
     private void OnBuscaGradeTextChanged(object? sender, TextChangedEventArgs e)
     {
-        BtnLimparBuscaGrade.IsVisible = !string.IsNullOrEmpty(TxtBuscaGrade.Text);
+        if (_restaurandoBusca) { return; }
+        var texto = TxtBuscaGrade.Text ?? string.Empty;
+        BtnLimparBuscaGrade.IsVisible = !string.IsNullOrEmpty(texto);
         _debounceBusca.Stop();
+        _debounceBusca.Interval = TimeSpan.FromMilliseconds(
+            EasterEggSearchDetector.EhGatilhoDoom(texto) ? EasterEggSearchDetector.AtrasoConfirmacaoDebounceMs : 200);
         _debounceBusca.Start();
+    }
+
+    private void OnBuscaGradeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || !EasterEggSearchDetector.EhGatilhoDoom(TxtBuscaGrade.Text)) { return; }
+        e.Handled = true;
+        _debounceBusca.Stop();
+        _ = AbrirEasterEggAsync(TxtBuscaGrade.Text);
+    }
+
+    private Task AbrirEasterEggAsync(string? texto)
+        => DoomEasterEggNavigator.TentarAbrirSeGatilhoAsync(texto, _vm, this, TxtBuscaGrade, RestaurarFiltroAnterior);
+
+    private void RestaurarFiltroAnterior()
+    {
+        _restaurandoBusca = true;
+        try
+        {
+            var anterior = _vm?.TextoBuscaGrade ?? string.Empty;
+            TxtBuscaGrade.Text = anterior;
+            BtnLimparBuscaGrade.IsVisible = !string.IsNullOrEmpty(anterior);
+        }
+        finally { _restaurandoBusca = false; }
     }
 
     private void OnLimparBuscaGradeClick(object? sender, RoutedEventArgs e) => LimparBusca();

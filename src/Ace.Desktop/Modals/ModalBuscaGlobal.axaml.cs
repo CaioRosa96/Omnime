@@ -1,3 +1,4 @@
+using Ace.Desktop.Infra;
 using Ace.Presentation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -12,6 +13,8 @@ public sealed partial class ModalBuscaGlobal : Window
     private readonly List<AnimeSeasonCardDto> _resultados = [];
     private CancellationTokenSource? _debounceCts;
     private int _paginaAtual = 1;
+    private string _ultimoTermoValido = string.Empty;
+    private bool _restaurandoTexto;
 
     public ModalBuscaGlobal() : this(new MainWindowViewModel(new MockAppController(), new AvaloniaUiDispatcher(null), true))
     {
@@ -40,6 +43,7 @@ public sealed partial class ModalBuscaGlobal : Window
 
     private void OnBuscaTextChanged(object? sender, TextChangedEventArgs e)
     {
+        if (_restaurandoTexto) { return; }
         _paginaAtual = 1;
         AgendarBuscaComDebounce();
     }
@@ -135,12 +139,15 @@ public sealed partial class ModalBuscaGlobal : Window
         _debounceCts?.Dispose();
         _debounceCts = new CancellationTokenSource();
         var token = _debounceCts.Token;
+        var atrasoMs = EasterEggSearchDetector.EhGatilhoDoom(TxtBusca.Text)
+            ? EasterEggSearchDetector.AtrasoConfirmacaoDebounceMs
+            : 350;
 
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(350, token).ConfigureAwait(false);
+                await Task.Delay(atrasoMs, token).ConfigureAwait(false);
                 if (!token.IsCancellationRequested)
                 {
                     await global::Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ExecutarBuscaAsync());
@@ -156,8 +163,15 @@ public sealed partial class ModalBuscaGlobal : Window
     private async Task ExecutarBuscaAsync()
     {
         var termo = (TxtBusca.Text ?? string.Empty).Trim();
+        if (EasterEggSearchDetector.EhGatilhoDoom(termo))
+        {
+            _debounceCts?.Cancel();
+            await DoomEasterEggNavigator.TentarAbrirSeGatilhoAsync(termo, _vm, this, TxtBusca, RestaurarTextoBuscaAnterior).ConfigureAwait(true);
+            return;
+        }
         if (termo.Length < 2)
         {
+            _ultimoTermoValido = string.Empty;
             _resultados.Clear();
             ListaResultados.ItemsSource = Array.Empty<AnimeSeasonCardDto>();
             TxtStatus.Text = "Digite ao menos 2 caracteres para buscar no AniList.";
@@ -165,6 +179,7 @@ public sealed partial class ModalBuscaGlobal : Window
             return;
         }
 
+        _ultimoTermoValido = termo;
         TxtStatus.Text = $"Buscando \"{termo}\" (página {_paginaAtual})...";
         try
         {
@@ -205,5 +220,12 @@ public sealed partial class ModalBuscaGlobal : Window
         TxtPagina.Text = $"Página {_paginaAtual}";
         BtnPaginaAnterior.IsEnabled = _paginaAtual > 1;
         BtnProximaPagina.IsEnabled = _resultados.Count >= 10;
+    }
+
+    private void RestaurarTextoBuscaAnterior()
+    {
+        _restaurandoTexto = true;
+        try { TxtBusca.Text = _ultimoTermoValido; }
+        finally { _restaurandoTexto = false; }
     }
 }

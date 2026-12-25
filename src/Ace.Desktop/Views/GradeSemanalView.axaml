@@ -32,7 +32,8 @@
           <TextBox Name="TxtBuscaGrade"
                    PlaceholderText="Filtrar nesta temporada..."
                    Padding="8,5,28,5"
-                   TextChanged="OnBuscaGradeTextChanged" />
+                   TextChanged="OnBuscaGradeTextChanged"
+                   KeyDown="OnBuscaGradeKeyDown" />
           <Button Name="BtnLimparBuscaGrade"
                   Content="✕"
                   IsVisible="False"
@@ -88,10 +89,10 @@
     </Border>
 
     <ScrollViewer Name="ScrollGrade">
-      <ItemsControl Name="ListaGrade">
+      <ItemsControl Name="ListaGrade" VerticalAlignment="Top">
         <ItemsControl.ItemsPanel>
           <ItemsPanelTemplate>
-            <UniformGrid Columns="2" />
+            <UniformGrid Columns="2" VerticalAlignment="Top" />
           </ItemsPanelTemplate>
         </ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>

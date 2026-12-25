@@ -1,0 +1,116 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ace.Desktop.Modals.ModalDoomEasterEgg"
+        Title="Freedoom — Chocolate Doom 3.1.1"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="540"
+        Height="430"
+        MinWidth="480"
+        MinHeight="390"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}"
+        KeyDown="OnWindowKeyDown">
+
+  <DockPanel Margin="20">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
+      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <TextBlock Text="FREEDOOM: PHASE 1"
+                   FontSize="20"
+                   FontWeight="Bold"
+                   Foreground="{DynamicResource AceTextPrimary}"
+                   VerticalAlignment="Center" />
+        <Border Background="{DynamicResource AceAccentPrimary}"
+                CornerRadius="{DynamicResource AceCornerBadge}"
+                Padding="7,2"
+                VerticalAlignment="Center">
+          <TextBlock Text="EASTER EGG"
+                     FontSize="10"
+                     FontWeight="Bold"
+                     Foreground="{DynamicResource AceTextOnAccent}" />
+        </Border>
+      </StackPanel>
+      <TextBlock Text="Engine sidecar Chocolate Doom 3.1.1 (MS-DOS 1993) + conteúdo 100% livre Freedoom."
+                 FontSize="12"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource AceTextSecondary}" />
+    </StackPanel>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+        <Button Name="BtnCancelarOperacao"
+                Content="Cancelar"
+                IsVisible="False"
+                MinWidth="92"
+                HorizontalContentAlignment="Center"
+                Click="OnCancelarOperacaoClick" />
+        <Button Name="BtnAcaoPrincipal"
+                Content="Jogar Freedoom"
+                Background="{DynamicResource AceAccentPrimary}"
+                Foreground="{DynamicResource AceTextOnAccent}"
+                FontWeight="SemiBold"
+                MinWidth="168"
+                HorizontalContentAlignment="Center"
+                Click="OnAcaoPrincipalClick" />
+        <Button Name="BtnFechar"
+                Content="Fechar"
+                MinWidth="88"
+                HorizontalContentAlignment="Center"
+                Click="OnFecharClick" />
+      </StackPanel>
+      <Border />
+    </DockPanel>
+
+    <StackPanel Spacing="12">
+      <Border Background="{DynamicResource AceBgCard}"
+              BorderBrush="{DynamicResource AceBorderSubtle}"
+              BorderThickness="{DynamicResource AceBorderThickness}"
+              CornerRadius="{DynamicResource AceCornerCard}"
+              Padding="14">
+        <StackPanel Spacing="6">
+          <TextBlock Text="Status do Pacote Sidecar (bin/doom)"
+                     FontSize="13"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Name="TxtStatus"
+                     Text="Verificando instalação local..."
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <ProgressBar Name="BarraProgresso"
+                       IsVisible="False"
+                       Minimum="0"
+                       Maximum="100"
+                       Height="8"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+
+      <Border Background="{DynamicResource AceBgCard}"
+              BorderBrush="{DynamicResource AceBorderSubtle}"
+              BorderThickness="{DynamicResource AceBorderThickness}"
+              CornerRadius="{DynamicResource AceCornerCard}"
+              Padding="14">
+        <StackPanel Spacing="5">
+          <TextBlock Text="Controles Clássicos e Conformidade de Licenças"
+                     FontSize="13"
+                     FontWeight="SemiBold"
+                     Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Text="Controles padrão: Setas/Mouse para mover, Ctrl para atirar, Espaço para abrir portas, Esc para menu."
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBlock Text="Motor: Chocolate Doom 3.1.1 (GPLv2, processo externo isolado por Mera Agregação)."
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBlock Text="Conteúdo: Freedoom: Phase 1 v0.13.0 (freedoom1.wad, BSD-3-Clause — nenhum WAD comercial é usado)."
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </DockPanel>
+</Window>

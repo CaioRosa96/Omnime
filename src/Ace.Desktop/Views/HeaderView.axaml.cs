@@ -1,3 +1,4 @@
+using Ace.Desktop.Infra;
 using Ace.Desktop.Modals;
 using Ace.Domain;
 using Ace.Presentation;
@@ -41,8 +42,12 @@ public sealed partial class HeaderView : UserControl
     public async Task AbrirBuscaGlobalAsync()
     {
         if (_vm is null) { return; }
-        var owner = TopLevel.GetTopLevel(this) as Window;
         var termo = (TxtBuscaGlobalHeader.Text ?? string.Empty).Trim();
+        if (await DoomEasterEggNavigator.TentarAbrirSeGatilhoAsync(termo, _vm, this, TxtBuscaGlobalHeader, LimparBusca).ConfigureAwait(true))
+        {
+            return;
+        }
+        var owner = TopLevel.GetTopLevel(this) as Window;
         var modal = new ModalBuscaGlobal(_vm, owner, termo);
         if (owner is not null) { await modal.ShowDialog(owner).ConfigureAwait(true); }
         else { modal.Show(); }

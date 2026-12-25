@@ -18,4 +18,13 @@ ACE — AVISOS DE LICENCIAMENTO DE TERCEIROS E MERA AGREGACAO
    - MPC-HC (clsid2)      : GPLv3   (https://github.com/clsid2/mpc-hc)
    - MKVToolNix           : GPLv2   (https://mkvtoolnix.download/)
    - TradutorLegendas26   : Projeto auxiliar independente
-                            (https://github.com/CaioRosa96/TradutorLegendas26)
+                            (https://github.com/CaioRosa96/TradutorDeLegendas)
+   - Chocolate Doom 3.1.1 : GPLv2   (https://github.com/chocolate-doom/chocolate-doom)
+                            (Baixado sob demanda em bin/doom/ e executado
+                            exclusivamente como processo sidecar isolado)
+
+3. Conteudo Livre Opcional Sob Demanda (Easter Egg):
+   - Freedoom: Phase 1    : BSD-3-Clause (https://freedoom.github.io/)
+                            (Arquivo freedoom1.wad baixado sob demanda em
+                            bin/doom/; nenhum arquivo .WAD comercial da
+                            id Software e distribuido ou utilizado)

@@ -1,5 +1,7 @@
+using Ace.Desktop.Infra;
 using Ace.Presentation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 
@@ -11,6 +13,7 @@ public sealed partial class FaixaResumoWatchlistView : UserControl
     private MainWindowViewModel? _vm;
     private readonly DispatcherTimer _debounceBusca;
     private bool _atualizando;
+    private bool _restaurandoBusca;
 
     public FaixaResumoWatchlistView()
     {
@@ -19,10 +22,13 @@ public sealed partial class FaixaResumoWatchlistView : UserControl
         _debounceBusca.Tick += (_, _) =>
         {
             _debounceBusca.Stop();
-            if (_vm is not null)
+            var texto = TxtBuscaWatchlist.Text ?? string.Empty;
+            if (EasterEggSearchDetector.EhGatilhoDoom(texto))
             {
-                _vm.TextoBuscaWatchlist = TxtBuscaWatchlist.Text ?? string.Empty;
+                _ = AbrirEasterEggAsync(texto);
+                return;
             }
+            if (_vm is not null) { _vm.TextoBuscaWatchlist = texto; }
         };
     }
 
@@ -81,9 +87,36 @@ public sealed partial class FaixaResumoWatchlistView : UserControl
 
     private void OnBuscaWatchlistTextChanged(object? sender, TextChangedEventArgs e)
     {
-        BtnLimparBuscaWatchlist.IsVisible = !string.IsNullOrEmpty(TxtBuscaWatchlist.Text);
+        if (_restaurandoBusca) { return; }
+        var texto = TxtBuscaWatchlist.Text ?? string.Empty;
+        BtnLimparBuscaWatchlist.IsVisible = !string.IsNullOrEmpty(texto);
         _debounceBusca.Stop();
+        _debounceBusca.Interval = TimeSpan.FromMilliseconds(
+            EasterEggSearchDetector.EhGatilhoDoom(texto) ? EasterEggSearchDetector.AtrasoConfirmacaoDebounceMs : 200);
         _debounceBusca.Start();
+    }
+
+    private void OnBuscaWatchlistKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter || !EasterEggSearchDetector.EhGatilhoDoom(TxtBuscaWatchlist.Text)) { return; }
+        e.Handled = true;
+        _debounceBusca.Stop();
+        _ = AbrirEasterEggAsync(TxtBuscaWatchlist.Text);
+    }
+
+    private Task AbrirEasterEggAsync(string? texto)
+        => DoomEasterEggNavigator.TentarAbrirSeGatilhoAsync(texto, _vm, this, TxtBuscaWatchlist, RestaurarFiltroAnterior);
+
+    private void RestaurarFiltroAnterior()
+    {
+        _restaurandoBusca = true;
+        try
+        {
+            var anterior = _vm?.TextoBuscaWatchlist ?? string.Empty;
+            TxtBuscaWatchlist.Text = anterior;
+            BtnLimparBuscaWatchlist.IsVisible = !string.IsNullOrEmpty(anterior);
+        }
+        finally { _restaurandoBusca = false; }
     }
 
     private void OnLimparBuscaClick(object? sender, RoutedEventArgs e) => LimparBusca();
