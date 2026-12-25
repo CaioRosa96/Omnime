@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.ConfirmacaoInlineBar"
+             IsVisible="False">
+  <Border Background="{DynamicResource AceBgCard}"
+          BorderBrush="{DynamicResource AceAccentAmber}"
+          BorderThickness="{DynamicResource AceBorderThickness}"
+          CornerRadius="{DynamicResource AceCornerCard}"
+          Padding="12,8"
+          Margin="0,0,0,10">
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0">
+        <Button Name="BtnConfirmar" Content="Confirmar" Click="OnConfirmarClick" />
+        <Button Name="BtnCancelar" Content="Cancelar" Click="OnCancelarClick" />
+      </StackPanel>
+      <TextBlock Name="TxtMensagem"
+                 Text="Confirmar ação?"
+                 VerticalAlignment="Center"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource AceTextPrimary}" />
+    </DockPanel>
+  </Border>
+</UserControl>

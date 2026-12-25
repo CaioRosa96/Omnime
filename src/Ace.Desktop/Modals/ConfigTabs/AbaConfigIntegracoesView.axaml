@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Modals.ConfigTabs.AbaConfigIntegracoesView">
+  <ScrollViewer>
+    <StackPanel Spacing="11" Margin="4">
+      <TextBlock Text="Cliente Torrent (qBittorrent)" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Modo de Instância do qBittorrent" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+        <ComboBox Name="ComboModoQb" HorizontalAlignment="Stretch" SelectionChanged="OnModoQbChanged" />
+      </StackPanel>
+
+      <Border Name="CardModoDuasInstancias" Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerButton}" Padding="10">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Modo 2 instâncias (dedicada do ACE): o ACE mantém uma instância isolada na porta 18080, sem alterar torrents, filas ou configurações do seu qBittorrent pessoal."
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <Button Name="BtnTrocarParaUnica"
+                  Content="Trocar para 1 instância única"
+                  HorizontalAlignment="Left"
+                  Click="OnTrocarParaInstanciaUnicaClick" />
+        </StackPanel>
+      </Border>
+
+      <Border Name="CardModoInstanciaUnica" IsVisible="False" Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerButton}" Padding="10">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Modo 1 instância única: o ACE conecta direto no seu qBittorrent atual (sem abrir outra instância). Ao salvar, qualquer instância dedicada do ACE em execução será encerrada automaticamente sem fechar o seu cliente pessoal."
+                     FontSize="12"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+          <Button Name="BtnTrocarParaDuas"
+                  Content="Trocar para 2 instâncias (dedicada)"
+                  HorizontalAlignment="Left"
+                  Click="OnTrocarParaDuasInstanciasClick" />
+        </StackPanel>
+      </Border>
+
+      <StackPanel Name="PainelQbManual" IsVisible="False" Spacing="8">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="URL WebUI" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtQbUrl" PlaceholderText="http://127.0.0.1:8080" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Pasta Perfil Isolado (opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+              <TextBox Grid.Column="0" Name="TxtQbPerfil" PlaceholderText="Padrão qbittorrent_profile" />
+              <Button Grid.Column="1" Content="..." Padding="8,5" Click="OnProcurarQbPerfilClick" />
+            </Grid>
+          </StackPanel>
+        </Grid>
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+          <StackPanel Grid.Column="0" Spacing="4">
+            <TextBlock Text="Usuário WebUI" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtQbUsuario" PlaceholderText="admin" />
+          </StackPanel>
+          <StackPanel Grid.Column="1" Spacing="4">
+            <TextBlock Text="Senha WebUI" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+            <TextBox Name="TxtQbSenha" PasswordChar="•" PlaceholderText="Senha da WebUI" />
+          </StackPanel>
+        </Grid>
+      </StackPanel>
+
+      <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+        <StackPanel Grid.Column="0" Spacing="4">
+          <TextBlock Text="Categoria no qBittorrent" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          <TextBox Name="TxtQbCategoria" PlaceholderText="ace" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="4">
+          <TextBlock Text="Executável qBittorrent (opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBox Grid.Column="0" Name="TxtQbExe" PlaceholderText="Auto-detectar" />
+            <Button Grid.Column="1" Content="..." Padding="8,5" Click="OnProcurarQbExeClick" />
+          </Grid>
+        </StackPanel>
+      </Grid>
+
+      <CheckBox Name="ChkQbEncerrar" Content="Encerrar processo gerenciado do qBittorrent ao sair do ACE" />
+
+      <WrapPanel Orientation="Horizontal">
+        <Button Content="Testar Conexão" Margin="0,0,8,6" Click="OnTestarQbClick" />
+        <Button Name="BtnIniciarZeroConfig" Content="Iniciar Instância Dedicada (ACE)" Margin="0,0,8,6" Click="OnIniciarQbClick" />
+        <Button Content="Instalar qBittorrent (Winget)" Margin="0,0,8,6" Click="OnWingetQbClick" />
+      </WrapPanel>
+
+      <Border BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+        <StackPanel Spacing="8">
+          <TextBlock Text="Ferramentas Externas Sidecar &amp; Chaves" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+          <Border Background="{DynamicResource AceBgCard}" BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="{DynamicResource AceBorderThickness}" CornerRadius="{DynamicResource AceCornerButton}" Padding="10">
+            <StackPanel Spacing="3">
+              <TextBlock Name="TxtDiagQb" FontSize="12" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+              <TextBlock Name="TxtDiagMpc" FontSize="12" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+              <TextBlock Name="TxtDiagTdl" FontSize="12" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+              <TextBlock Name="TxtDiagMkv" FontSize="12" Foreground="{DynamicResource AceTextPrimary}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0" Spacing="4">
+              <TextBlock Text="Caminho MPC-HC (opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0" Name="TxtMpchcExe" PlaceholderText="Auto-detectar" />
+                <Button Grid.Column="1" Content="..." Padding="8,5" Click="OnProcurarMpchcClick" />
+              </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="Caminho TradutorLegendas (opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0" Name="TxtTradutorExe" PlaceholderText="Auto-detectar" />
+                <Button Grid.Column="1" Content="..." Padding="8,5" Click="OnProcurarTradutorClick" />
+              </Grid>
+            </StackPanel>
+          </Grid>
+
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+            <StackPanel Grid.Column="0" Spacing="4">
+              <TextBlock Text="Python do Tradutor (se modo script, opc.)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBox Grid.Column="0" Name="TxtTradutorPython" PlaceholderText="Opcional (python.exe)" />
+                <Button Grid.Column="1" Content="..." Padding="8,5" Click="OnProcurarPythonClick" />
+              </Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="Chave API AnimeSchedule (opcional)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+              <TextBox Name="TxtAnimeScheduleKey" PasswordChar="•" PlaceholderText="Opcional" />
+            </StackPanel>
+          </Grid>
+
+          <WrapPanel Orientation="Horizontal">
+            <Button Content="Detectar Tudo" Margin="0,0,8,6" Click="OnDetectarTudoClick" />
+            <Button Content="Baixar MPC-HC Portátil" Margin="0,0,8,6" Click="OnBaixarMpchcClick" />
+            <Button Content="MPC-HC (Winget)" Margin="0,0,8,6" Click="OnWingetMpchcClick" />
+            <Button Content="Baixar Tradutor Portátil" Margin="0,0,8,6" Click="OnBaixarTradutorClick" />
+            <Button Content="MKVToolNix (Winget)" Margin="0,0,8,6" Click="OnWingetMkvClick" />
+          </WrapPanel>
+
+          <ProgressBar Name="BarProgressoIntegracoes" Minimum="0" Maximum="100" Value="0" Height="6" IsVisible="False" />
+
+          <WrapPanel Orientation="Horizontal">
+            <Button Content="Site qBittorrent" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://www.qbittorrent.org/" Click="OnAbrirLinkClick" />
+            <Button Content="MPC-HC (GitHub)" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://github.com/clsid2/mpc-hc/releases" Click="OnAbrirLinkClick" />
+            <Button Content="MKVToolNix" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://mkvtoolnix.download/" Click="OnAbrirLinkClick" />
+            <Button Content="TradutorLegendas" Background="Transparent" BorderThickness="0" Padding="4,2" FontSize="11" Foreground="{DynamicResource AceAccentPrimary}" Tag="https://github.com/CaioRosa96/TradutorDeLegendas/releases" Click="OnAbrirLinkClick" />
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <TextBlock Name="TxtStatusIntegracoes" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

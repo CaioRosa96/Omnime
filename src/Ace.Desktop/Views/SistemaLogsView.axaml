@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.SistemaLogsView">
+  <DockPanel>
+    <StackPanel DockPanel.Dock="Top" Spacing="12" Margin="0,0,0,14">
+      <TextBlock Text="Diagnóstico do Sistema &amp; Logs" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource AceTextPrimary}" />
+      <WrapPanel Orientation="Horizontal">
+        <Button Content="Executar Ciclo Agora" Margin="0,0,8,4" Click="OnExecutarCicloClick" />
+        <Button Content="Otimizar Hardlinks NTFS" Margin="0,0,8,4" Click="OnOtimizarHardlinksClick" />
+        <Button Content="Abrir Pasta da Biblioteca" Margin="0,0,8,4" Click="OnAbrirPastaBibliotecaClick" />
+        <Button Name="BtnPastaLogs" Content="Abrir Pasta de Logs" IsVisible="False" Margin="0,0,8,4" Click="OnAbrirPastaLogsClick" />
+        <Button Name="BtnFerramentasDev" Content="Ferramentas Dev..." IsVisible="False" Margin="0,0,8,4" Click="OnAbrirFerramentasDevClick" />
+        <Button Content="Sincronizar Temporada" Margin="0,0,8,4" Click="OnSincronizarTemporadaClick" />
+      </WrapPanel>
+      <TextBlock Name="TxtResumoSistema" Text="" FontSize="13" Foreground="{DynamicResource AceTextSecondary}" />
+    </StackPanel>
+
+    <ListBox Name="ListaLogs"
+             Background="{DynamicResource AceBgSurface}"
+             BorderBrush="{DynamicResource AceBorderSubtle}"
+             BorderThickness="1"
+             FontFamily="Consolas"
+             FontSize="12" />
+  </DockPanel>
+</UserControl>

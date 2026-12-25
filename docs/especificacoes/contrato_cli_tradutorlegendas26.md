@@ -1,6 +1,6 @@
-# Especificacao Tecnica: Contrato CLI Headless (`TradutorLegendas26` <-> `Omnime`)
+# Especificacao Tecnica: Contrato CLI Headless (`TradutorLegendas26` <-> `ACE`)
 
-Este documento define o contrato formal de comunicacao entre o **Omnime** (chamador via `TradutorLegendasCliAdapter`) e o **TradutorLegendas26** (executado em modo `--headless` sem inicializar o CustomTkinter).
+Este documento define o contrato formal de comunicacao entre o **ACE** (chamador via `TradutorLegendasCliAdapter`) e o **TradutorLegendas26** (executado em modo `--headless` sem inicializar o CustomTkinter).
 
 ---
 
@@ -16,7 +16,7 @@ Portanto, a adicao do modo CLI **nao altera nenhuma regra de negocio existente**
 
 ## 2. Argumentos de Linha de Comando (`argparse`)
 
-Exemplo de chamada disparada pelo Omnime:
+Exemplo de chamada disparada pelo ACE:
 
 ```powershell
 TradutorLegendas26.exe --headless ^
@@ -40,7 +40,7 @@ TradutorLegendas26.exe --headless ^
 | `--output-dir`, `-o` | `str` (Path) | Nao | Pasta do `--input` | Diretorio onde o arquivo final (`<nome>_PT.mkv`) sera gravado. Essencial para nao conflitar com o seeding do qBittorrent. |
 | `--src`, `-s` | `str` | Nao | `auto` | Idioma de origem (ex.: `auto`, `en`, `eng`, `ja`, `jpn`, `es`). |
 | `--dest`, `-d` | `str` | Nao | `pt` | Idioma de destino aceito pelo `googletrans` (ex.: `pt`, `en`, `es`). O `TradutorLegendasCliAdapter` normaliza `pt-br`, `pt_br` e `por` para `pt`. |
-| `--anime-title` | `str` | Nao | `None` | Titulo canonico do anime fornecido pelo Omnime. Quando informado, substitui a heuristica `limpar_nome_anime()` na resolucao e auto-alimentacao do glossario. |
+| `--anime-title` | `str` | Nao | `None` | Titulo canonico do anime fornecido pelo ACE. Quando informado, substitui a heuristica `limpar_nome_anime()` na resolucao e auto-alimentacao do glossario. |
 | `--anilist-id` | `int` | Nao | `None` | ID exato do anime no AniList. Permite ao `tradutor/anilist.py` buscar os personagens diretamente pelo ID sem ambiguidade de busca textual. |
 | `--skip-if-target-exists` | Flag | Nao | `False` | Se o contêiner de video ja possuir uma trilha de legenda no idioma `--dest`, encerra imediatamente com `exit code 2` sem retraduzir. |
 | `--keep-external-sub` | Flag | Nao | `False` | Mantem o arquivo `.srt`/`.ass` traduzido salvo ao lado do video final. |
@@ -52,9 +52,9 @@ TradutorLegendas26.exe --headless ^
 
 ## 3. Codigos de Saida Padronizados (`Exit Codes`)
 
-Para que o scheduler do **Omnime** saiba exatamente se deve marcar o episodio como concluido, agendar uma nova tentativa (retry) ou alertar o usuario, o `tradutor/cli.py` deve utilizar os seguintes codigos de retorno (`sys.exit(code)`):
+Para que o scheduler do **ACE** saiba exatamente se deve marcar o episodio como concluido, agendar uma nova tentativa (retry) ou alertar o usuario, o `tradutor/cli.py` deve utilizar os seguintes codigos de retorno (`sys.exit(code)`):
 
-| Exit Code | Constante (`IntEnum`) | Significado | Acao do Omnime (`TradutorLegendasCliAdapter`) |
+| Exit Code | Constante (`IntEnum`) | Significado | Acao do ACE (`TradutorLegendasCliAdapter`) |
 |---|---|---|---|
 | `0` | `SUCESSO` | Legenda traduzida e arquivo `.mkv` final gerado com sucesso. | Marca episodio como `Concluido` e registra `processed_file_path`. |
 | `2` | `IGNORADO_IDIOMA_EXISTENTE` | O arquivo `.mkv` ja possui trilha de legenda no idioma de destino (`--skip-if-target-exists`). | Marca episodio como `Concluido` usando o proprio arquivo ou copiando-o para a biblioteca. |
@@ -157,12 +157,12 @@ def construir_parser() -> argparse.ArgumentParser:
 
 ---
 
-## 6. Esqueleto do Adaptador no `Omnime` (`TradutorLegendasCliAdapter`)
+## 6. Esqueleto do Adaptador no `ACE` (`TradutorLegendasCliAdapter`)
 
-No lado do **Omnime**, a implementacao da porta `PostProcessorPort` encapsula a chamada `subprocess.run` com protecao de janela no Windows (`CREATE_NO_WINDOW`):
+No lado do **ACE**, a implementacao da porta `PostProcessorPort` encapsula a chamada `subprocess.run` com protecao de janela no Windows (`CREATE_NO_WINDOW`):
 
 ```python
-# omnime/adapters/tradutor_cli_adapter.py
+# ace/adapters/tradutor_cli_adapter.py
 from __future__ import annotations
 
 import json

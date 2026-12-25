@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="Ace.Desktop.Modals.ModalConfirmacaoConclusao"
+        Title="Concluir Episódio — ACE"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="480"
+        Height="250"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+      <CheckBox Name="ChkLembrarEscolha"
+                Content="Lembrar escolha (sempre excluir vídeo ao concluir)"
+                FontSize="12" />
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <Button Content="Cancelar" Click="OnCancelarClick" />
+        <Button Name="BtnApenasAssistido"
+                Content="Apenas marcar assistido"
+                Click="OnApenasAssistidoClick" />
+        <Button Name="BtnConcluirExcluir"
+                Content="Concluir e excluir vídeo"
+                Background="{DynamicResource AceAccentAmber}"
+                Foreground="{DynamicResource AceTextInverted}"
+                FontWeight="SemiBold"
+                Click="OnConcluirExcluirClick" />
+      </StackPanel>
+    </StackPanel>
+
+    <StackPanel Spacing="8">
+      <TextBlock Name="TxtTituloModal"
+                 Text="Concluir Episódio"
+                 FontSize="17"
+                 FontWeight="Bold"
+                 Foreground="{DynamicResource AceTextPrimary}" />
+      <TextBlock Name="TxtMensagemModal"
+                 Text="Deseja marcar este episódio como assistido e remover o arquivo de vídeo da Biblioteca?"
+                 FontSize="13"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource AceTextPrimary}" />
+      <TextBlock Text="Torrents em seeding na pasta do qBittorrent nunca serão apagados por esta ação."
+                 FontSize="11"
+                 TextWrapping="Wrap"
+                 Foreground="{DynamicResource AceTextSecondary}" />
+    </StackPanel>
+  </DockPanel>
+</Window>

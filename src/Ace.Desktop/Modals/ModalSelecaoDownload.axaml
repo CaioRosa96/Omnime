@@ -1,0 +1,54 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:pres="clr-namespace:Ace.Presentation;assembly=Ace.Presentation"
+        x:Class="Ace.Desktop.Modals.ModalSelecaoDownload"
+        Title="Selecionar Release Manualmente"
+        Icon="avares://ACE/Assets/ace.ico"
+        Width="740"
+        Height="560"
+        MinWidth="600"
+        MinHeight="440"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AceBgWindow}"
+        Foreground="{DynamicResource AceTextPrimary}">
+
+  <DockPanel Margin="18">
+    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,12">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Name="BtnRecarregar" Content="Atualizar Busca" Click="OnRecarregarClick" />
+        <TextBlock Name="TxtTituloEpisodio" Text="Episódio" FontSize="17" FontWeight="Bold" TextWrapping="Wrap" />
+      </DockPanel>
+      <TextBlock Name="TxtStatusBusca" Text="Consultando indexador..." FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Fechar" Click="OnFecharClick" />
+    </StackPanel>
+
+    <ListBox Name="ListaCandidatos" Background="Transparent" BorderThickness="0">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="pres:ReleaseCandidateItemDto">
+          <Border Background="{DynamicResource AceBgCard}"
+                  BorderBrush="{DynamicResource AceBorderSubtle}"
+                  BorderThickness="{DynamicResource AceBorderThickness}"
+                  CornerRadius="{DynamicResource AceCornerCard}"
+                  Padding="12"
+                  Margin="0,0,0,8">
+            <DockPanel>
+              <Button DockPanel.Dock="Right"
+                      Content="Baixar Este"
+                      VerticalAlignment="Center"
+                      Margin="12,0,0,0"
+                      Click="OnBaixarCandidatoClick" />
+              <StackPanel Spacing="4">
+                <TextBlock Text="{Binding Candidato.RawTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding BadgesTexto}" FontSize="12" Foreground="{DynamicResource AceAccentPrimary}" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding TamanhoTexto}" FontSize="11" Foreground="{DynamicResource AceTextSecondary}" />
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

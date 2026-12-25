@@ -1,0 +1,28 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Modals.ConfigTabs.AbaConfigGeralView">
+  <ScrollViewer>
+    <StackPanel Spacing="14" Margin="4">
+      <TextBlock Text="Comportamento e Aparência" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource AceTextPrimary}" />
+
+      <StackPanel Spacing="4">
+        <TextBlock Text="Tema da Interface" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />
+        <ComboBox Name="ComboTema" HorizontalAlignment="Stretch" />
+      </StackPanel>
+
+      <CheckBox Name="ChkAutoTraduzir" Content="Traduzir sinopses automaticamente para Português (PT-BR)" />
+      <CheckBox Name="ChkAutoExcluir" Content="Excluir vídeo da Biblioteca automaticamente ao marcar episódio como assistido" />
+      <CheckBox Name="ChkVerificarUpdates" Content="Verificar atualizações do ACE automaticamente ao iniciar" />
+
+      <Border BorderBrush="{DynamicResource AceBorderSubtle}" BorderThickness="0,1,0,0" Padding="0,12,0,0">
+        <StackPanel Spacing="6">
+          <CheckBox Name="ChkDevMode" Content="Modo Desenvolvedor (OMNIME/ACE Dev Mode)" />
+          <TextBlock Text="Exibe Console de Logs, abertura da pasta de logs, metadados técnicos e ações de depuração na Watchlist."
+                     FontSize="11"
+                     TextWrapping="Wrap"
+                     Foreground="{DynamicResource AceTextSecondary}" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Ace.Desktop.Views.BannerOnboardingView"
+             IsVisible="False">
+  <Border Background="{DynamicResource AceBgCard}"
+          BorderBrush="{DynamicResource AceAccentAmber}"
+          BorderThickness="{DynamicResource AceBorderThickness}"
+          CornerRadius="{DynamicResource AceCornerCard}"
+          Padding="14,10"
+          Margin="20,14,20,0">
+    <StackPanel Spacing="8">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <Button Name="BtnPrepararTudo" Content="Preparar tudo automaticamente" Click="OnPrepararTudoClick" />
+          <Button Name="BtnInstalarMpchcBanner" Content="Instalar MPC-HC agora" IsVisible="False" Click="OnInstalarMpchcBannerClick" />
+          <Button Content="Configurar manualmente" Click="OnConfigurarManualClick" />
+          <Button Content="Abrir Assistente" Click="OnAbrirAssistenteClick" />
+          <Button Content="Dispensar" Click="OnDispensarClick" />
+        </StackPanel>
+        <StackPanel Spacing="2">
+          <TextBlock Name="TxtTituloBanner" Text="Prepare o ACE para começar" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource AceTextPrimary}" />
+          <TextBlock Name="TxtSubtituloBanner" Text="" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" TextWrapping="Wrap" />
+        </StackPanel>
+      </DockPanel>
+      <WrapPanel Name="PainelChipsBanner" Orientation="Horizontal" />
+      <ProgressBar Name="BarProgressoBanner" Minimum="0" Maximum="100" Value="0" Height="6" IsVisible="False" />
+    </StackPanel>
+  </Border>
+</UserControl>
