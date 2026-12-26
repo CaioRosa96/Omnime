@@ -114,6 +114,10 @@ public sealed class NyaaRssAdapter : IIndexerPort, IDisposable
         double? episodioNumero = null)
     {
         var xmlTexto = await BaixarXmlAsync(ConstruirUrlBusca(_rssUrl, $"[Dublado] PT-BR {termo}"), ct).ConfigureAwait(false);
+        if (xmlTexto is null)
+        {
+            throw new HttpRequestException($"Nyaa RSS indisponível para busca dublado: {termo}");
+        }
         return ParsearFeed(xmlTexto, limit)
             .Where(c => ReleaseSanitizacao.EhDubladoPt(c.RawTitle))
             .ToList();
@@ -186,7 +190,7 @@ public sealed class NyaaRssAdapter : IIndexerPort, IDisposable
             ct).ConfigureAwait(false);
         if (resp is null)
         {
-            throw new HttpRequestException($"Nyaa RSS indisponível após {_maxRetries} tentativa(s): {url}");
+            return null;
         }
         return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
     }

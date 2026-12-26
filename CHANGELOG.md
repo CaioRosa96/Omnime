@@ -4,6 +4,11 @@ Todas as mudanças relevantes deste projeto são documentadas neste arquivo, seg
 
 ---
 
+## [Não lançado]
+
+### Corrigido
+- **Dublados PT-BR:** AnimeFire via API real `https://api.animefire.one` (`/animes/pesquisar?audio=dublado`, `/anime/{id}`, `/episode/{id}`), com fixtures capturadas ao vivo; stream é HLS (.m3u8), não MP4. LegendasBR removida (`legendasbr.com` NXDOMAIN em 1.1.1.1 e 8.8.8.8). Falhas de fonte expostas em `IndexerDubladoComposto.UltimosErros`.
+
 ## [2.0.0] - 2026-12-25
 
 ### Adicionado
