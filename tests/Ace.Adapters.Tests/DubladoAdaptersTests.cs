@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 using Ace.Adapters.Integrations;
 using Ace.Domain;
 using Ace.Ports;
@@ -8,27 +9,68 @@ namespace Ace.Adapters.Tests;
 
 public sealed class DubladoAdaptersTests
 {
+    // Fixtures capturadas ao vivo de https://api.animefire.one (busca Naruto, audio=dublado).
+    private static string Fixture(string nome) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "animefire", nome));
+
     private static HttpClient Cliente(Func<HttpRequestMessage, int, HttpResponseMessage> responder) =>
         new(new StubHttpMessageHandler(responder));
 
     private static HttpResponseMessage Ok(string corpo) =>
         new(HttpStatusCode.OK) { Content = new StringContent(corpo) };
 
-    [Fact]
-    public async Task AnimeFire_BuscarDubladoAsync_ExtraiMp4DoEpisodio()
-    {
-        var handler = new StubHttpMessageHandler((req, _) => req.RequestUri!.AbsolutePath.Contains("/pesquisar/")
-            ? Ok("<a href=\"https://www.animefire.plus/animes/anime-x\">Anime X</a>")
-            : Ok("<a href=\"https://cdn.exemplo/ep1.mp4\">Ep. 1 1080p Dublado</a>"));
-        var adapter = new AnimeFireAdapter(httpClient: new HttpClient(handler));
+    private static HttpClient ClienteAnimeFireReal() =>
+        Cliente((req, _) => req.RequestUri!.AbsolutePath switch
+        {
+            var p when p.Contains("/animes/pesquisar") => Ok(Fixture("search-naruto.json")),
+            var p when p.Contains("/anime/") => Ok(Fixture("anime-naruto.json")),
+            var p when p.Contains("/episode/") => Ok(Fixture("episodio-1.json")),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
 
-        var achados = await adapter.BuscarDubladoAsync("Anime X", episodioNumero: 1);
+    [Fact]
+    public async Task AnimeFire_BuscarDubladoAsync_ExtraiStreamDubladoDaApiReal()
+    {
+        var adapter = new AnimeFireAdapter(httpClient: ClienteAnimeFireReal());
+
+        var achados = await adapter.BuscarDubladoAsync("Naruto", episodioNumero: 1);
 
         var unico = Assert.Single(achados);
         Assert.Equal(FonteRelease.AnimeFire, unico.Fonte);
         Assert.True(unico.IsDubladoPt);
-        Assert.Equal("https://cdn.exemplo/ep1.mp4", unico.MagnetUrl);
         Assert.Equal(1, unico.EpisodeNumber);
+        // Stream dublado real: HLS em URL .jpg do akumast.net, não MP4.
+        Assert.Equal("https://akumast.net/i/mqkkYJoeiFt51sJd_EHf7WKer_cMMgvzRNKbIyr1hxdQSNMgqB5i0jmpqSw94JvgiD7-G_7cxCk/h.jpg",
+            unico.MagnetUrl);
+        Assert.Equal("480p", unico.Resolution);
+    }
+
+    [Fact]
+    public async Task AnimeFire_BuscarDubladoAsync_ConsultaPesquisarComAudioDublado()
+    {
+        var handler = new StubHttpMessageHandler((req, _) => req.RequestUri!.AbsolutePath switch
+        {
+            var p when p.Contains("/animes/pesquisar") => Ok(Fixture("search-naruto.json")),
+            var p when p.Contains("/anime/") => Ok(Fixture("anime-naruto.json")),
+            var p when p.Contains("/episode/") => Ok(Fixture("episodio-1.json")),
+            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
+        });
+        var adapter = new AnimeFireAdapter(httpClient: new HttpClient(handler));
+
+        await adapter.BuscarDubladoAsync("Naruto", episodioNumero: 1);
+
+        Assert.Contains("/animes/pesquisar?q=Naruto&audio=dublado", handler.Requests[0].Url);
+    }
+
+    [Fact]
+    public async Task AnimeFire_BuscarDubladoAsync_SemEpisodioNumeroRetornaPrimeiroEpisodio()
+    {
+        var adapter = new AnimeFireAdapter(httpClient: ClienteAnimeFireReal());
+
+        var achados = await adapter.BuscarDubladoAsync("Naruto");
+
+        Assert.Single(achados);
+        Assert.Equal(1, achados[0].EpisodeNumber);
     }
 
     [Fact]

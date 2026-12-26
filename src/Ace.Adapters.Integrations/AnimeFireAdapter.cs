@@ -1,40 +1,38 @@
 using System.Net;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Ace.Domain;
 using Ace.Ports;
 
 namespace Ace.Adapters.Integrations;
 
-/// <summary>AnimeFire: catálogo PT-BR dublado com botão de download MP4 direto (720p/1080p).</summary>
+/// <summary>
+/// AnimeFire via API JSON real (site é SPA Angular; HTML não tem dados).
+/// Busca: GET {api}/animes/pesquisar?q=...&amp;audio=dublado; detalhe: GET {api}/anime/{id}
+/// (lista episódios) e GET {api}/episode/{id} (streams). O stream dublado é HLS
+/// (playlist .m3u8 servida em URL *.jpg do CDN akumast.net), não MP4.
+/// </summary>
 public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
 {
-    private static readonly Regex ReAnchor = new(
-        "<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>",
-        RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ReResolucao = new(
-        @"\b(1080p|720p|480p)\b", RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
-    private static readonly Regex ReEpisodio = new(
-        @"(?:ep\.?|epis[óo]dio)\s*(\d+(?:\.\d+)?)",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    public const string ApiPadrao = "https://api.animefire.one";
 
     private readonly HttpClient _httpClient;
     private readonly bool _ownsHttpClient;
-    private readonly string _baseUrl;
+    private readonly string _apiUrl;
 
     public AnimeFireAdapter(
-        string baseUrl = "https://www.animefire.plus",
+        string apiUrl = ApiPadrao,
         HttpClient? httpClient = null,
         TimeSpan? timeout = null)
     {
-        _baseUrl = string.IsNullOrWhiteSpace(baseUrl) ? "https://www.animefire.plus" : baseUrl.Trim().TrimEnd('/');
+        _apiUrl = string.IsNullOrWhiteSpace(apiUrl) ? ApiPadrao : apiUrl.Trim().TrimEnd('/');
         _ownsHttpClient = httpClient is null;
         _httpClient = httpClient ?? new HttpClient { Timeout = timeout ?? TimeSpan.FromSeconds(12) };
     }
 
     public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(
         int limit = 75, CancellationToken ct = default) =>
+        // /animes/lancamentos só traz catálogo (sem episódio/stream): sem release acionável.
         Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
 
     public Task<IReadOnlyList<ReleaseCandidate>> BuscarPorTermoAsync(
@@ -49,42 +47,34 @@ public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
             return [];
         }
 
-        var paginaBusca = await BaixarTextoAsync(
-            $"{_baseUrl}/pesquisar/?s={Uri.EscapeDataString(termo.Trim())}", ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(paginaBusca))
+        var busca = await BaixarJsonAsync(
+            $"{_apiUrl}/animes/pesquisar?q={Uri.EscapeDataString(termo.Trim())}&audio=dublado", ct)
+            .ConfigureAwait(false);
+        var animeId = ExtrairPrimeiroAnimeDublado(busca);
+        if (animeId is null)
         {
             return [];
         }
 
-        var detalhe = ExtrairLinks(paginaBusca)
-            .FirstOrDefault(l => l.Href.Contains("/animes/", StringComparison.OrdinalIgnoreCase)
-                || l.Href.Contains("/anime/", StringComparison.OrdinalIgnoreCase));
-        if (detalhe.Href.Length == 0)
-        {
-            return [];
-        }
-
-        var paginaEp = await BaixarTextoAsync(ResolverUrl(detalhe.Href), ct).ConfigureAwait(false);
-        if (string.IsNullOrWhiteSpace(paginaEp))
+        var detalhe = await BaixarJsonAsync($"{_apiUrl}/anime/{animeId}", ct).ConfigureAwait(false);
+        var episodios = ExtrairEpisodios(detalhe, episodioNumero);
+        if (episodios.Count == 0)
         {
             return [];
         }
 
         var candidatos = new List<ReleaseCandidate>();
-        foreach (var link in ExtrairLinks(paginaEp).Where(l => l.Href.Contains(".mp4", StringComparison.OrdinalIgnoreCase)))
+        foreach (var ep in episodios.Take(episodioNumero.HasValue ? int.MaxValue : 1))
         {
-            var ep = ExtrairEpisodio(link.Texto) ?? episodioNumero;
-            if (!ep.HasValue)
+            var episodio = await BaixarJsonAsync($"{_apiUrl}/episode/{ep.Id}", ct).ConfigureAwait(false);
+            var stream = EscolherStreamDublado(episodio);
+            if (stream is null)
             {
                 continue;
             }
-            var res = ReResolucao.Match(link.Texto).Value;
-            var titulo = string.IsNullOrWhiteSpace(detalhe.Texto) ? termo.Trim() : detalhe.Texto;
-            var raw = $"[AnimeFire] {titulo} - {ep.Value:0.##} [Dublado] PT-BR{(string.IsNullOrEmpty(res) ? string.Empty : $" {res}")}";
-            var cand = ReleaseParser.ParseRelease(
-                rawTitle: raw,
-                magnetUrl: ResolverUrl(link.Href),
-                fonte: FonteRelease.AnimeFire);
+            var titulo = ExtrairTituloBr(episodio) ?? termo.Trim();
+            var raw = $"[AnimeFire] {titulo} - {ep.Numero:0.##} [Dublado] PT-BR {stream!.Value.Qualidade}";
+            var cand = ReleaseParser.ParseRelease(raw, magnetUrl: stream.Value.Url, fonte: FonteRelease.AnimeFire);
             if (cand is not null)
             {
                 candidatos.Add(cand with { Group = "AnimeFire" });
@@ -97,6 +87,89 @@ public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
         return candidatos;
     }
 
+    private static string? ExtrairPrimeiroAnimeDublado(JsonDocument busca)
+    {
+        if (!busca.RootElement.TryGetProperty("data", out var lista) || lista.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+        foreach (var item in lista.EnumerateArray())
+        {
+            if (item.TryGetProperty("audio", out var audio)
+                && audio.GetString()?.Contains("dublado", StringComparison.OrdinalIgnoreCase) == true
+                && item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.String)
+            {
+                return id.GetString();
+            }
+        }
+        return null;
+    }
+
+    private static List<(string Id, double Numero)> ExtrairEpisodios(JsonDocument detalhe, double? episodioNumero)
+    {
+        var lista = new List<(string, double)>();
+        if (!detalhe.RootElement.TryGetProperty("data", out var data)
+            || !data.TryGetProperty("episodes", out var episodios)
+            || episodios.ValueKind != JsonValueKind.Array)
+        {
+            return lista;
+        }
+        foreach (var ep in episodios.EnumerateArray())
+        {
+            if (!ep.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String
+                || !ep.TryGetProperty("number", out var numero) || numero.ValueKind != JsonValueKind.Number)
+            {
+                continue;
+            }
+            if (!numero.TryGetDouble(out var n)
+                || (episodioNumero.HasValue && n != episodioNumero.Value))
+            {
+                continue;
+            }
+            lista.Add((id.GetString()!, n));
+        }
+        return lista;
+    }
+
+    private static (string Url, string Qualidade)? EscolherStreamDublado(JsonDocument episodio)
+    {
+        if (!episodio.RootElement.TryGetProperty("data", out var data)
+            || !data.TryGetProperty("streams", out var streams) || streams.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+        (string Url, string Qualidade)? melhor = null;
+        foreach (var stream in streams.EnumerateArray())
+        {
+            if (!string.Equals(stream.GetProperty("audio").GetString(), "dublado", StringComparison.OrdinalIgnoreCase)
+                || stream.TryGetProperty("is_offline", out var offline) && offline.GetBoolean()
+                || !stream.TryGetProperty("url", out var url) || url.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(url.GetString()))
+            {
+                continue;
+            }
+            var qualidade = stream.TryGetProperty("qualities", out var quals) && quals.ValueKind == JsonValueKind.Array
+                ? quals.EnumerateArray().Select(q => q.GetString() ?? string.Empty)
+                    .OrderByDescending(ExtrairPixels).FirstOrDefault() ?? string.Empty
+                : string.Empty;
+            if (melhor is null || ExtrairPixels(qualidade) > ExtrairPixels(melhor.Value.Qualidade))
+            {
+                melhor = (url.GetString()!, qualidade);
+            }
+        }
+        return melhor;
+    }
+
+    private static string? ExtrairTituloBr(JsonDocument episodio) =>
+        episodio.RootElement.TryGetProperty("data", out var data)
+        && data.TryGetProperty("anime", out var anime)
+        && anime.TryGetProperty("titles", out var titulos)
+        && titulos.TryGetProperty("BR", out var br) ? br.GetString() : null;
+
+    private static int ExtrairPixels(string qualidade) =>
+        int.TryParse(new string(qualidade.TakeWhile(char.IsDigit).ToArray()), out var px) ? px : 0;
+
+    /// <summary>Legado: extrai âncoras de HTML (usado apenas por LegendasBrAdapter).</summary>
     public static IReadOnlyList<(string Href, string Texto)> ExtrairLinks(string html)
     {
         var lista = new List<(string, string)>();
@@ -104,7 +177,8 @@ public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
         {
             return lista;
         }
-        foreach (Match m in ReAnchor.Matches(html))
+        foreach (Match m in new Regex("<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>",
+                     RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled).Matches(html))
         {
             var texto = WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", string.Empty)).Trim();
             lista.Add((m.Groups[1].Value.Trim(), texto));
@@ -112,27 +186,12 @@ public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
         return lista;
     }
 
-    private static double? ExtrairEpisodio(string texto)
+    private async Task<JsonDocument> BaixarJsonAsync(string url, CancellationToken ct)
     {
-        var m = ReEpisodio.Match(texto ?? string.Empty);
-        return m.Success && double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float,
-            System.Globalization.CultureInfo.InvariantCulture, out var ep) ? ep : null;
-    }
-
-    private string ResolverUrl(string href) =>
-        Uri.IsWellFormedUriString(href, UriKind.Absolute) ? href : new Uri(new Uri(_baseUrl + "/"), href).ToString();
-
-    private async Task<string?> BaixarTextoAsync(string url, CancellationToken ct)
-    {
-        try
-        {
-            using var resp = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
-            return resp.IsSuccessStatusCode ? await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false) : null;
-        }
-        catch
-        {
-            return null;
-        }
+        using var resp = await _httpClient.GetAsync(url, ct).ConfigureAwait(false);
+        resp.EnsureSuccessStatusCode();
+        var texto = await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+        return JsonDocument.Parse(texto);
     }
 
     public void Dispose()
