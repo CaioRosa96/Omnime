@@ -13,6 +13,7 @@ public sealed class PipelineEpisodiosService
     private readonly RetradutorLegendasService _retradutor;
     private readonly AuditoriaBibliotecaService _auditoria;
     private readonly Func<CancellationToken, Task<bool>>? _assegurarDownloaderOnlineAsync;
+    private readonly IDownloaderDiretoPort? _downloaderDireto;
     private IDownloaderPort _downloader;
     private IPostProcessorPort _postProcessor;
     private string _libraryDir;
@@ -27,7 +28,8 @@ public sealed class PipelineEpisodiosService
         string libraryDir,
         int maxBuscaRetries = 10,
         string? tempDownloadsDir = null,
-        Func<CancellationToken, Task<bool>>? assegurarDownloaderOnlineAsync = null)
+        Func<CancellationToken, Task<bool>>? assegurarDownloaderOnlineAsync = null,
+        IDownloaderDiretoPort? downloaderDireto = null)
     {
         if (string.IsNullOrWhiteSpace(libraryDir))
         {
@@ -42,6 +44,7 @@ public sealed class PipelineEpisodiosService
         _libraryDir = libraryDir.Trim();
         _tempDownloadsDir = tempDownloadsDir;
         _assegurarDownloaderOnlineAsync = assegurarDownloaderOnlineAsync;
+        _downloaderDireto = downloaderDireto;
 
         _processadorLegendas = new ProcessadorLegendasService(
             _repo, _postProcessor, _fs, _libraryDir, maxBuscaRetries);
@@ -252,6 +255,11 @@ public sealed class PipelineEpisodiosService
         var buscarTermoAsync = CriarBuscadorCacheado(cacheBuscaCiclo);
 
         var acumulados = new List<ReleaseCandidate>(lancamentosCache ?? []);
+        if (profile.PreferirDublado)
+        {
+            var dublados = await _indexer.BuscarDubladoAsync(canonical, 50, ct, ep.EpisodeNumber).ConfigureAwait(false);
+            acumulados = SeletorReleasesService.AcumularCandidatosUnicos(acumulados, dublados);
+        }
         var (candidato, _) = SeletorReleasesService.RanquearMelhorRelease(
             acumulados, canonical, aliases, ep.EpisodeNumber, profile);
 
@@ -276,6 +284,29 @@ public sealed class PipelineEpisodiosService
         {
             return _processadorLegendas.RegistrarTentativaOuErro(
                 ep, EpisodeStatus.NaJanelaDeBusca, "Nenhum release compatível encontrado até o momento.");
+        }
+
+        if (candidato.Fonte is FonteRelease.AnimeFire && _downloaderDireto is not null
+            && candidato.MagnetUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        {
+            var pastaDireta = CaminhosPipeline.ObterPastaTempDownloads(_libraryDir, canonical, _tempDownloadsDir);
+            _fs.GarantirDiretorio(pastaDireta);
+            var destino = Path.Combine(pastaDireta, $"{CaminhosPipeline.SanitizarNomePasta(canonical)} - {ep.EpisodeNumber:0.##}.mp4");
+            if (await _downloaderDireto.BaixarAsync(candidato.MagnetUrl, destino, ct).ConfigureAwait(false))
+            {
+                var pronto = ep with
+                {
+                    Status = EpisodeStatus.ProntoParaAssistir,
+                    TorrentHash = null,
+                    RawFilePath = destino,
+                    RetryCount = 0,
+                    ErrorMessage = null,
+                };
+                _repo.SalvarEpisodio(pronto);
+                return pronto;
+            }
+            return _processadorLegendas.RegistrarTentativaOuErro(
+                ep, EpisodeStatus.NaJanelaDeBusca, "Falha ao baixar MP4 dublado do AnimeFire.");
         }
 
         if (!await DownloaderDisponivelAsync(ct).ConfigureAwait(false))

@@ -84,7 +84,8 @@ public sealed partial class RealAppController : IAppControllerPort, IDisposable
         var pipeline = new PipelineEpisodiosService(
             _repo, _nyaa, dlInicial, ppInicial, fs, cfg.LibraryDir,
             tempDownloadsDir: cfg.TempDownloadsDir,
-            assegurarDownloaderOnlineAsync: ct => _qbService.AssegurarDownloaderParaPipelineAsync(_configCtrl!.DownloaderAtivo, _configCtrl.ConfigAtual, ct));
+            assegurarDownloaderOnlineAsync: ct => _qbService.AssegurarDownloaderParaPipelineAsync(_configCtrl!.DownloaderAtivo, _configCtrl.ConfigAtual, ct),
+            downloaderDireto: _factory.CriarDownloaderDireto());
         var playerMgr = new GerenciadorPlayerService(_repo, plInicial, fs, cfg.LibraryDir, ProcessarEvento, () => _configCtrl!.ConfigAtual.AutoDeleteWatchedVideo, dlInicial, cfg.TempDownloadsDir);
         var substituicaoPt = new SubstituicaoPtService(_repo, _nyaa, dlInicial, fs, cfg.LibraryDir, cfg.TempDownloadsDir);
         var reconciliador = new ReconciliadorBatchLocalService(_repo, dlInicial, ppInicial, fs, cfg.LibraryDir, cfg.TempDownloadsDir);
