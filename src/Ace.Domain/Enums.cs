@@ -57,6 +57,13 @@ public enum CodigoSaidaCli
     DependenciaAusente = 5,
 }
 
+/// <summary>Origem do release, em ordem de prioridade para dublados PT-BR.</summary>
+public enum FonteRelease
+{
+    Nyaa,
+    AnimeFire,
+}
+
 /// <summary>Modo de operação da integração com o cliente qBittorrent.</summary>
 public enum ModoQBittorrent
 {

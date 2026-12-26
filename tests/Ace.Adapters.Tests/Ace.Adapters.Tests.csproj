@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <None Include="..\Fixtures\ace_v1_9_fixture.db" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\animefire\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

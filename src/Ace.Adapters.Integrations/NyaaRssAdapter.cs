@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Ace.Domain;
@@ -104,6 +105,22 @@ public sealed class NyaaRssAdapter : IIndexerPort, IDisposable
         var urlBusca = ConstruirUrlBusca(_rssUrl, termo);
         var xmlTexto = await BaixarXmlAsync(urlBusca, ct).ConfigureAwait(false);
         return ParsearFeed(xmlTexto, limit);
+    }
+
+    public async Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(
+        string termo,
+        int limit = 50,
+        CancellationToken ct = default,
+        double? episodioNumero = null)
+    {
+        var xmlTexto = await BaixarXmlAsync(ConstruirUrlBusca(_rssUrl, $"[Dublado] PT-BR {termo}"), ct).ConfigureAwait(false);
+        if (xmlTexto is null)
+        {
+            throw new HttpRequestException($"Nyaa RSS indisponível para busca dublado: {termo}");
+        }
+        return ParsearFeed(xmlTexto, limit)
+            .Where(c => ReleaseSanitizacao.EhDubladoPt(c.RawTitle))
+            .ToList();
     }
 
     public IReadOnlyList<ReleaseCandidate> ParsearFeed(string? xmlTexto, int limit)

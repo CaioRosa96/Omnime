@@ -146,7 +146,7 @@ public static class SeletorReleasesService
                 return false;
             }
         }
-        if (profile.PreferredGroups.Count > 0)
+        if (profile.PreferredGroups.Count > 0 && cand.Fonte is FonteRelease.Nyaa)
         {
             var grupos = profile.PreferredGroups
                 .Where(g => !string.IsNullOrWhiteSpace(g))

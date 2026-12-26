@@ -71,6 +71,9 @@ internal sealed class SearchProfileWireDto
 
     [JsonPropertyName("preferir_batch")]
     public bool? PreferirBatch { get; set; }
+
+    [JsonPropertyName("preferir_dublado")]
+    public bool PreferirDublado { get; set; }
 }
 
 /// <summary>Perfil imutável de busca e filtragem de releases para uma obra acompanhada.</summary>
@@ -89,6 +92,7 @@ public sealed record SearchProfile
     public int FaixaInicio { get; init; }
     public int? FaixaFim { get; init; }
     public bool? PreferirBatch { get; init; }
+    public bool PreferirDublado { get; init; }
 
     public SearchProfile(
         IReadOnlyList<string>? preferredGroups = null,
@@ -103,7 +107,8 @@ public sealed record SearchProfile
         int onDemandJanela = 3,
         int faixaInicio = 1,
         int? faixaFim = null,
-        bool? preferirBatch = null)
+        bool? preferirBatch = null,
+        bool preferirDublado = false)
     {
         PreferredGroups = preferredGroups is null ? ["SubsPlease", "Erai-raws"] : [.. preferredGroups];
         Resolution = string.IsNullOrWhiteSpace(resolution) ? "1080p" : resolution;
@@ -118,6 +123,7 @@ public sealed record SearchProfile
         FaixaInicio = Math.Max(1, faixaInicio);
         FaixaFim = faixaFim;
         PreferirBatch = preferirBatch;
+        PreferirDublado = preferirDublado;
     }
 
     /// <summary>Resolve a preferência efetiva por batch aplicando default coerente por modo quando null.</summary>
@@ -148,6 +154,7 @@ public sealed record SearchProfile
             FaixaInicio = FaixaInicio,
             FaixaFim = FaixaFim,
             PreferirBatch = PreferirBatch,
+            PreferirDublado = PreferirDublado,
         };
         return JsonSerializer.Serialize(dto);
     }
@@ -177,7 +184,8 @@ public sealed record SearchProfile
             onDemandJanela: dto.OnDemandJanela <= 0 ? 3 : dto.OnDemandJanela,
             faixaInicio: dto.FaixaInicio <= 0 ? 1 : dto.FaixaInicio,
             faixaFim: dto.FaixaFim,
-            preferirBatch: dto.PreferirBatch);
+            preferirBatch: dto.PreferirBatch,
+            preferirDublado: dto.PreferirDublado);
     }
 }
 
@@ -200,7 +208,9 @@ public sealed record ReleaseCandidate(
     int? SeasonNumber = null,
     bool HasMultiSub = false,
     bool HasPtSub = false,
-    bool IsEnglishDubOnly = false);
+    bool IsEnglishDubOnly = false,
+    FonteRelease Fonte = FonteRelease.Nyaa,
+    bool IsDubladoPt = false);
 
 /// <summary>Entidade imutável de acompanhamento do ciclo de vida de um episódio.</summary>
 public sealed record TrackedEpisode(

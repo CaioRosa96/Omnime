@@ -13,4 +13,11 @@ public interface IIndexerPort
         string termo,
         int limit = 50,
         CancellationToken ct = default);
+
+    /// <summary>Busca dublados PT-BR na fonte (Nyaa filtrada ou AnimeFire).</summary>
+    Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(
+        string termo,
+        int limit = 50,
+        CancellationToken ct = default,
+        double? episodioNumero = null);
 }

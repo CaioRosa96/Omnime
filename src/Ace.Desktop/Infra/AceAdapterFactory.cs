@@ -10,10 +10,12 @@ public sealed class AceAdapterFactory : IAdapterFactoryPort
 {
     private readonly DetectorFerramentas _detector;
     private readonly string _diretorioProjeto;
+    private readonly Action<string>? _log;
 
-    public AceAdapterFactory(DetectorFerramentas detector, string diretorioProjeto)
+    public AceAdapterFactory(DetectorFerramentas detector, string diretorioProjeto, Action<string>? log = null)
     {
         _detector = detector ?? throw new ArgumentNullException(nameof(detector));
+        _log = log;
         _diretorioProjeto = string.IsNullOrWhiteSpace(diretorioProjeto)
             ? AppContext.BaseDirectory
             : Path.GetFullPath(diretorioProjeto);
@@ -26,7 +28,12 @@ public sealed class AceAdapterFactory : IAdapterFactoryPort
         => new AniListGraphQlAdapter(coverCache, cfg.AnilistApiUrl);
 
     public IIndexerPort CriarIndexer(ConfiguracaoSistema cfg)
-        => new NyaaRssAdapter(cfg.NyaaRssUrl);
+        => new IndexerDubladoComposto(
+            new NyaaRssAdapter(cfg.NyaaRssUrl),
+            new AnimeFireAdapter(cfg.AnimeFireUrl),
+            _log);
+
+    public IDownloaderDiretoPort CriarDownloaderDireto() => new DownloadDiretoAdapter();
 
     public IDownloaderPort CriarDownloader(ConfiguracaoSistema cfg)
         => new QBittorrentWebUiAdapter(cfg.QbUrl, cfg.QbUsername, cfg.QbPassword, cfg.QbCategory);

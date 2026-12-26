@@ -86,6 +86,29 @@ public static partial class ReleaseSanitizacao
         @"(?i)\b(?:dual[-\s_]*audio|multi[-\s_]*audio|dual)\b",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+    public static readonly Regex ReDubladoPt = new(
+        @"(?i)(?:\b(?:dublado|dub)\b.*\b(?:pt[-_\s]?br|portugu[eê]s)\b|\b(?:pt[-_\s]?br|portugu[eê]s)\b.*\b(?:dublado|dub)\b|\[\s*(?:dublado|dub)\s*(?:pt[-_\s]?br)?\s*\]|\(\s*(?:dublado|dub)\s*(?:pt[-_\s]?br)?\s*\))",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    /// <summary>Grupos de fansub PT-BR que publicam dublados (ordem de importância na Nyaa).</summary>
+    public static readonly IReadOnlyList<string> GruposDublagemPt =
+        ["SoulBR", "LegendasBR", "AniDub", "JudasBR", "AnimePlanetBR"];
+
+    /// <summary>Detecta dublagem PT-BR: marca [Dublado]/PT-BR Dub ou grupo de dublagem conhecido.</summary>
+    public static bool EhDubladoPt(string rawTitle)
+    {
+        if (string.IsNullOrWhiteSpace(rawTitle))
+        {
+            return false;
+        }
+        if (ReDubladoPt.IsMatch(rawTitle))
+        {
+            return true;
+        }
+        var grupo = ExtrairGrupoInicial(rawTitle);
+        return grupo is not null && GruposDublagemPt.Contains(grupo, StringComparer.OrdinalIgnoreCase);
+    }
+
     public static readonly Regex ReEnglishDub = new(
         @"(?i)(?:\b(?:english\s+dub|eng\s+dub|en\s+dub|dubbed)\b|\[\s*(?:english\s+)?dub\s*\]|\(\s*(?:english\s+)?dub\s*\))",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);

@@ -1,0 +1,177 @@
+{
+  "data": {
+    "format": "tv",
+    "hero": {
+      "id": "eU7t5IvcNKU",
+      "titles": {
+        "BR": "Naruto"
+      },
+      "synopsis": "Momentos antes do nascimento de Naruto Uzumaki, um enorme demônio conhecido como o Kyuubi, a Raposa de Nove Caudas, atacou o vilarejo da folha oculta Konoha, causando destruição. Para pôr fim à devastação de Kyuubi, o líder da aldeia, o quarto Hokage, sacrificou sua vida e selou o monstruoso animal dentro do recém-nascido Naruto. Agora, Naruto é um ninja hiperativo e cabeça dura que ainda vivem em Konoha. Evitado pelos demais habitantes por causa da Kyuubi dentro dele, Naruto se esforça para encontrar seu lugar na aldeia, enquanto o seu ardente desejo de se tornar o Hokage de Konoha o leva a conhecer alguns grandes novos amigos, e também alguns inimigos mortais.",
+      "trailer": "https://www.youtube-nocookie.com/embed/-G9BqkgZXRA?autoplay=1&playsinline=1",
+      "poster_src": "https://image.tmdb.org/t/p/original/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg",
+      "backdrop_src": "https://image.tmdb.org/t/p/original/mpsYIytXhDXjI9yYC1Fp1S3PxsS.jpg",
+      "backdrop_srcset": "https://image.tmdb.org/t/p/w780/mpsYIytXhDXjI9yYC1Fp1S3PxsS.jpg 780w, https://image.tmdb.org/t/p/w1280/mpsYIytXhDXjI9yYC1Fp1S3PxsS.jpg 1280w, https://image.tmdb.org/t/p/original/mpsYIytXhDXjI9yYC1Fp1S3PxsS.jpg 3840w",
+      "status": "completed",
+      "published_at": "2002-10-03",
+      "most_liked": false,
+      "first_episode": {
+        "id": "WCrJufyJmQn",
+        "season": 1,
+        "number": 1
+      },
+      "age_rating": "10",
+      "audio": "Dublado & Legendado",
+      "runtime": null,
+      "genres": [
+        "Ação",
+        "Aventura",
+        "Comédia",
+        "Drama",
+        "Fantasia",
+        "Ficção científica",
+        "Shounen",
+        "Sobrenatural"
+      ],
+      "score": 8,
+      "next_air": null,
+      "premieres_at": null,
+      "is_new_season": false
+    },
+    "seasons": [
+      {
+        "title": "Prólogo – Terra das Ondas",
+        "number": 1,
+        "first_episode_number": 1
+      },
+      {
+        "title": "Exames Chūnin",
+        "number": 2,
+        "first_episode_number": 20
+      },
+      {
+        "title": "Esmagamento de Konoha",
+        "number": 3,
+        "first_episode_number": 68
+      },
+      {
+        "title": "Procure por Tsunade",
+        "number": 4,
+        "first_episode_number": 81
+      },
+      {
+        "title": "Missão de Escolta Terra do Chá",
+        "number": 5,
+        "first_episode_number": 101
+      },
+      {
+        "title": "Missão de Recuperação de Sasuke",
+        "number": 6,
+        "first_episode_number": 107
+      },
+      {
+        "title": "Missão de Investigação da Terra dos Campos de Arroz",
+        "number": 7,
+        "first_episode_number": 136
+      },
+      {
+        "title": "Missão de Rastreamento Mizuki",
+        "number": 8,
+        "first_episode_number": 142
+      },
+      {
+        "title": "Missão de busca Bikōchū",
+        "number": 9,
+        "first_episode_number": 148
+      },
+      {
+        "title": "Missão de Remoção da Família Kurosuki",
+        "number": 10,
+        "first_episode_number": 152
+      },
+      {
+        "title": "Missão de captura de Gosunkugi",
+        "number": 11,
+        "first_episode_number": 158
+      },
+      {
+        "title": "Missão de Extermínio do Guerreiro Amaldiçoado",
+        "number": 12,
+        "first_episode_number": 161
+      },
+      {
+        "title": "Missão de Captura Kaima",
+        "number": 13,
+        "first_episode_number": 168
+      },
+      {
+        "title": "Missão de escavação de ouro enterrado",
+        "number": 14,
+        "first_episode_number": 174
+      },
+      {
+        "title": "Missão da Guarda Estelar",
+        "number": 15,
+        "first_episode_number": 177
+      },
+      {
+        "title": "Missão de Escolta de Mascates",
+        "number": 16,
+        "first_episode_number": 184
+      },
+      {
+        "title": "Terceiro Arco da Grande Besta",
+        "number": 17,
+        "first_episode_number": 192
+      },
+      {
+        "title": "Konoha planeja missão de recaptura",
+        "number": 18,
+        "first_episode_number": 197
+      },
+      {
+        "title": "Missão de resgate de Yakumo Kurama",
+        "number": 19,
+        "first_episode_number": 202
+      },
+      {
+        "title": "Missão de Escolta Gantetsu",
+        "number": 20,
+        "first_episode_number": 208
+      },
+      {
+        "title": "Missão de busca de memória Menma",
+        "number": 21,
+        "first_episode_number": 213
+      },
+      {
+        "title": "Missão de Apoio Sunagakure",
+        "number": 22,
+        "first_episode_number": 216
+      }
+    ],
+    "episodes": [
+      {
+        "id": "WCrJufyJmQn",
+        "created_at": "2026-08-27T04:28:19.000000Z",
+        "title": "Naruto Uzumaki Chegando!",
+        "audio": "Dublado & Legendado",
+        "season": 1,
+        "number": 1,
+        "still_src": "https://image.tmdb.org/t/p/original/8sJecAyt0dMR6a2Ay5IyviJ1nvi.jpg",
+        "synopsis": "Bem-vindo à Vila Secreta da Folha, onde ninjas mortíferos vagam pela terra e o endiabrado Naruto Uzumaki causa problemas aonde quer que vá."
+      },
+      {
+        "id": "5y0jBDHTS7V",
+        "created_at": "2026-08-27T04:28:20.000000Z",
+        "title": "Meu Nome é Konohamaru!",
+        "audio": "Dublado & Legendado",
+        "season": 1,
+        "number": 2,
+        "still_src": "https://image.tmdb.org/t/p/original/yhV06qj1fxwMQetUz7TeUCxHz8Q.jpg",
+        "synopsis": "Naruto finalmente se forma na Academia Ninja e já acha que sabe tudo."
+      }
+    ],
+    "relations": [],
+    "recommendations": []
+  }
+}

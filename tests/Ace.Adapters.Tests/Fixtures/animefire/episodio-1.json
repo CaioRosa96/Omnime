@@ -1,0 +1,51 @@
+{
+  "data": {
+    "id": "WCrJufyJmQn",
+    "anime": {
+      "id": "eU7t5IvcNKU",
+      "titles": {
+        "BR": "Naruto"
+      },
+      "poster_src": "https://image.tmdb.org/t/p/original/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg",
+      "poster_srcset": "https://image.tmdb.org/t/p/w185/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg 185w, https://image.tmdb.org/t/p/w342/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg 342w, https://image.tmdb.org/t/p/w500/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg 500w, https://image.tmdb.org/t/p/original/ijxaQzjjX643N1gHiERaFAlwvJ5.jpg 2000w"
+    },
+    "title": "Naruto Uzumaki Chegando!",
+    "audio": "Dublado & Legendado",
+    "season": 1,
+    "number": 1,
+    "streams": [
+      {
+        "audio": "dublado",
+        "is_mtl": false,
+        "is_offline": false,
+        "url": "https://akumast.net/i/mqkkYJoeiFt51sJd_EHf7WKer_cMMgvzRNKbIyr1hxdQSNMgqB5i0jmpqSw94JvgiD7-G_7cxCk/h.jpg",
+        "qualities": [
+          "480p"
+        ],
+        "chapters": [],
+        "thumbnails": null
+      },
+      {
+        "audio": "legendado",
+        "is_mtl": false,
+        "is_offline": false,
+        "url": "https://akumast.net/i/_SRtYx4WTF_gG-FD7ViW8EIoS1Y8IiqqQpJUvT46e5ixgA6PFTXHM040D3y4zJGB/h.jpg",
+        "qualities": [
+          "480p"
+        ],
+        "chapters": [],
+        "thumbnails": null
+      }
+    ],
+    "nextEpisode": {
+      "id": "5y0jBDHTS7V",
+      "created_at": "2026-08-27T04:28:20.000000Z",
+      "title": "Meu Nome é Konohamaru!",
+      "audio": "Dublado & Legendado",
+      "season": 1,
+      "number": 2,
+      "still_src": "https://image.tmdb.org/t/p/original/yhV06qj1fxwMQetUz7TeUCxHz8Q.jpg",
+      "synopsis": "Naruto finalmente se forma na Academia Ninja e já acha que sabe tudo."
+    }
+  }
+}
