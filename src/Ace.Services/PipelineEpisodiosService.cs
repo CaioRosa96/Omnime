@@ -291,7 +291,7 @@ public sealed class PipelineEpisodiosService
         {
             var pastaDireta = CaminhosPipeline.ObterPastaTempDownloads(_libraryDir, canonical, _tempDownloadsDir);
             _fs.GarantirDiretorio(pastaDireta);
-            var destino = Path.Combine(pastaDireta, $"{CaminhosPipeline.SanitizarNomePasta(canonical)} - {ep.EpisodeNumber:0.##}.mp4");
+            var destino = Path.Combine(pastaDireta, $"{CaminhosPipeline.SanitizarNomePasta(canonical)} - {ep.EpisodeNumber:0.##}.m3u8");
             if (await _downloaderDireto.BaixarAsync(candidato.MagnetUrl, destino, ct).ConfigureAwait(false))
             {
                 var pronto = ep with
@@ -306,7 +306,7 @@ public sealed class PipelineEpisodiosService
                 return pronto;
             }
             return _processadorLegendas.RegistrarTentativaOuErro(
-                ep, EpisodeStatus.NaJanelaDeBusca, "Falha ao baixar MP4 dublado do AnimeFire.");
+                ep, EpisodeStatus.NaJanelaDeBusca, "Falha ao baixar playlist HLS dublado do AnimeFire.");
         }
 
         if (!await DownloaderDisponivelAsync(ct).ConfigureAwait(false))

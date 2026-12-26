@@ -1,6 +1,6 @@
 namespace Ace.Ports;
 
-/// <summary>Download HTTP direto de arquivo (MP4 do AnimeFire), sem torrent.</summary>
+/// <summary>Download HTTP direto de playlist HLS (AnimeFire, URL *.jpg), sem torrent.</summary>
 public interface IDownloaderDiretoPort
 {
     /// <summary>Baixa <paramref name="url"/> para <paramref name="destino"/>. Retorna false em erro.</summary>

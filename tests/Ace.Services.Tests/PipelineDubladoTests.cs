@@ -8,7 +8,7 @@ namespace Ace.Services.Tests;
 public sealed class PipelineDubladoTests
 {
     [Fact]
-    public async Task PreferirDublado_AnimeFireMp4_VaiDiretoProntoParaAssistir()
+    public async Task PreferirDublado_AnimeFireHls_VaiDiretoProntoParaAssistir()
     {
         var repo = new InMemoryRepositoryFake();
         var fs = new InMemoryFileSystemFake();
@@ -18,20 +18,20 @@ public sealed class PipelineDubladoTests
         var direto = new FakeDownloaderDireto();
 
         var agora = new DateTimeOffset(2025, 4, 15, 15, 0, 0, TimeSpan.Zero);
-        repo.SalvarObra(102, "Anime X", new SearchProfile(preferirDublado: true));
+        repo.SalvarObra(102, "Anime X", new SearchProfile(resolution: "480p", preferirDublado: true));
         var ep = new TrackedEpisode(
             "102:ep01", 102, 1.0, agora.AddHours(-2).ToString("O"), EpisodeStatus.AguardandoExibicao);
         repo.SalvarEpisodio(ep);
         indexer.Dublados.Add(ReleaseParser.ParseRelease(
-            "[AnimeFire] Anime X - 01 [Dublado] PT-BR 1080p",
-            magnetUrl: "https://cdn.exemplo/ep1.mp4", fonte: FonteRelease.AnimeFire)!);
+            "[AnimeFire] Anime X - 01 [Dublado] PT-BR 480p",
+            magnetUrl: "https://akumast.net/i/mqkkYJoeiFt51sJd_EHf7WKer_cMMgvzRNKbIyr1hxdQSNMgqB5i0jmpqSw94JvgiD7-G_7cxCk/h.jpg", fonte: FonteRelease.AnimeFire)!);
 
         var pipeline = new PipelineEpisodiosService(repo, indexer, dl, post, fs, @"D:\Biblioteca",
             downloaderDireto: direto);
         var resultado = await pipeline.BuscarEEnfileirarEpisodioAsync(ep, agoraUtc: agora);
 
         Assert.Equal(EpisodeStatus.ProntoParaAssistir, resultado.Status);
-        Assert.Equal("https://cdn.exemplo/ep1.mp4", direto.UrlBaixada);
+        Assert.Equal("https://akumast.net/i/mqkkYJoeiFt51sJd_EHf7WKer_cMMgvzRNKbIyr1hxdQSNMgqB5i0jmpqSw94JvgiD7-G_7cxCk/h.jpg", direto.UrlBaixada);
         Assert.Empty(dl.Torrents);
     }
 

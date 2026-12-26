@@ -2,7 +2,7 @@ using Ace.Ports;
 
 namespace Ace.Adapters.Integrations;
 
-/// <summary>Baixa MP4 direto (AnimeFire) em streaming para o caminho de destino.</summary>
+/// <summary>Baixa playlist HLS direto (AnimeFire, URL *.jpg) em streaming para o caminho de destino.</summary>
 public sealed class DownloadDiretoAdapter : IDownloaderDiretoPort, IDisposable
 {
     private readonly HttpClient _httpClient;
