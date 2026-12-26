@@ -77,6 +77,7 @@
         </Grid>
 
         <CheckBox Name="ChkWhisper" Content="Habilitar transcrição Whisper como contingência (TDL)" Margin="0,4" />
+        <CheckBox Name="ChkDublado" Content="Preferir dublagem PT-BR (Nyaa → AnimeFire → LegendasBR)" Margin="0,4" />
 
         <StackPanel Spacing="4">
           <TextBlock Text="Fansubs / Grupos Preferidos (separados por vírgula)" FontSize="12" Foreground="{DynamicResource AceTextSecondary}" />

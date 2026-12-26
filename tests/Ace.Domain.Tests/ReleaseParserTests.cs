@@ -71,6 +71,29 @@ public sealed class ReleaseParserTests
         Assert.True(sEngSub > sEngDub);
     }
 
+    [Theory]
+    [InlineData("[SoulBR] Anime X - 01 [Dublado] PT-BR 1080p")]
+    [InlineData("[AniDub] Anime X - 01 PT-BR Dub 720p")]
+    [InlineData("[LegendasBR] Anime X - 01 (Dublado) 1080p")]
+    [InlineData("[JudasBR] Anime X - 01 1080p")]
+    public void ParseRelease_DetectaDubladoPt(string raw)
+    {
+        var cand = ReleaseParser.ParseRelease(raw)!;
+        Assert.True(cand.IsDubladoPt);
+        Assert.True(cand.HasPtSub);
+        Assert.False(cand.IsEnglishDubOnly);
+    }
+
+    [Fact]
+    public void CalcularPontuacaoPerfil_PreferirDubladoElevaDubladoAcimaDeFansub()
+    {
+        var profile = new SearchProfile(preferredGroups: ["SubsPlease"], resolution: "1080p", preferirDublado: true);
+        var dublado = ReleaseParser.ParseRelease("[SoulBR] Anime X - 01 [Dublado] PT-BR 1080p")!;
+        var fansub = ReleaseParser.ParseRelease("[SubsPlease] Anime X - 01 (1080p) [PT-BR]")!;
+        Assert.True(ReleaseParser.CalcularPontuacaoPerfil(dublado, profile)
+            > ReleaseParser.CalcularPontuacaoPerfil(fansub, profile));
+    }
+
     [Fact]
     public void AtendePerfil_IgnoraRecapQuandoRecapPolicyIgnorar()
     {
