@@ -8,14 +8,17 @@ public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
 {
     private readonly IReadOnlyList<IIndexerPort> _fontes;
     private readonly IIndexerPort _nyaa;
+    private readonly Action<string>? _log;
 
     /// <summary>Erros da última busca (fonte: mensagem), para a UI não esconder falhas.</summary>
     public IReadOnlyList<string> UltimosErros { get; private set; } = [];
 
-    public IndexerDubladoComposto(IIndexerPort nyaa, IIndexerPort animeFire)
+    /// <param name="log">Log do app: recebe um aviso a cada fonte que falha, antes de tentar a próxima.</param>
+    public IndexerDubladoComposto(IIndexerPort nyaa, IIndexerPort animeFire, Action<string>? log = null)
     {
         _nyaa = nyaa ?? throw new ArgumentNullException(nameof(nyaa));
         _fontes = [nyaa, animeFire ?? throw new ArgumentNullException(nameof(animeFire))];
+        _log = log;
     }
 
     public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(
@@ -44,7 +47,9 @@ public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
             }
             catch (Exception ex)
             {
-                erros.Add($"{fonte.GetType().Name}: {ex.Message}");
+                var erro = $"{fonte.GetType().Name}: {ex.Message}";
+                erros.Add(erro);
+                _log?.Invoke($"[AVISO] Fonte de dublados falhou na busca por \"{termo}\" ({erro}). Tentando a próxima fonte.");
             }
         }
         UltimosErros = erros;

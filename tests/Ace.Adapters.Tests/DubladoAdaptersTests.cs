@@ -138,6 +138,37 @@ public sealed class DubladoAdaptersTests
         Assert.Contains("DNS falhou", composto.UltimosErros[0], StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Composto_AvisaNoLogQuandoFonteFalhaESegueParaAProxima()
+    {
+        var avisos = new List<string>();
+        var falho = new FakeFonteDubladoQueFalha("DNS falhou");
+        var animeFire = new FakeFonteDublado([ReleaseParser.ParseRelease(
+            "[AnimeFire] Anime X - 01 [Dublado] PT-BR 480p", magnetUrl: "https://akumast.net/i/x/h.jpg",
+            fonte: FonteRelease.AnimeFire)!]);
+        var composto = new IndexerDubladoComposto(falho, animeFire, avisos.Add);
+
+        var achados = await composto.BuscarDubladoAsync("Anime X");
+
+        Assert.Single(achados);
+        var aviso = Assert.Single(avisos);
+        Assert.StartsWith("[AVISO]", aviso, StringComparison.Ordinal);
+        Assert.Contains("Anime X", aviso, StringComparison.Ordinal);
+        Assert.Contains("DNS falhou", aviso, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Composto_NaoAvisaNoLogQuandoNenhumaFonteFalha()
+    {
+        var avisos = new List<string>();
+        var composto = new IndexerDubladoComposto(new FakeFonteDublado([]), new FakeFonteDublado([]), avisos.Add);
+
+        var achados = await composto.BuscarDubladoAsync("Anime X");
+
+        Assert.Empty(achados);
+        Assert.Empty(avisos);
+    }
+
     private sealed class FakeFonteDubladoQueFalha(string mensagem) : IIndexerPort
     {
         public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(int limit = 75, CancellationToken ct = default) =>

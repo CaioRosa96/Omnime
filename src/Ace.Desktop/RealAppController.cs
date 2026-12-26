@@ -58,7 +58,7 @@ public sealed partial class RealAppController : IAppControllerPort, IDisposable
         _fileLogger.InstalarHooksExcecao();
         var projetoDir = _configStore.ObterDiretorioProjeto();
         _detector = new DetectorFerramentas(projetoDir);
-        _factory = new AceAdapterFactory(_detector, projetoDir);
+        _factory = new AceAdapterFactory(_detector, projetoDir, RegistrarLog);
 
         Directory.CreateDirectory(cfg.LibraryDir);
         if (!string.IsNullOrWhiteSpace(cfg.TempDownloadsDir)) { Directory.CreateDirectory(cfg.TempDownloadsDir); }
