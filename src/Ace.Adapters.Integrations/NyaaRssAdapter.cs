@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Ace.Domain;
@@ -185,7 +186,7 @@ public sealed class NyaaRssAdapter : IIndexerPort, IDisposable
             ct).ConfigureAwait(false);
         if (resp is null)
         {
-            return null;
+            throw new HttpRequestException($"Nyaa RSS indisponível após {_maxRetries} tentativa(s): {url}");
         }
         return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
     }

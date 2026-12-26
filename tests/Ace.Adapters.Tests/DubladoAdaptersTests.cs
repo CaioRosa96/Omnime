@@ -118,6 +118,50 @@ public sealed class DubladoAdaptersTests
         Assert.Equal(FonteRelease.AnimeFire, achados[0].Fonte);
     }
 
+    [Fact]
+    public async Task AnimeFire_Http404_LancaHttpRequestException()
+    {
+        var adapter = new AnimeFireAdapter(httpClient: Cliente((_, _) =>
+            new HttpResponseMessage(HttpStatusCode.NotFound)));
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => adapter.BuscarDubladoAsync("Naruto"));
+    }
+
+    [Fact]
+    public async Task AnimeFire_JsonInvalido_LancaJsonException()
+    {
+        var adapter = new AnimeFireAdapter(httpClient: Cliente((_, _) => Ok("<html>ops</html>")));
+
+        await Assert.ThrowsAnyAsync<JsonException>(() => adapter.BuscarDubladoAsync("Naruto"));
+    }
+
+    [Fact]
+    public async Task Composto_RegistraUltimosErrosQuandoFonteFalha()
+    {
+        var falho = new FakeFonteDubladoQueFalha("DNS falhou");
+        var animeFire = new FakeFonteDublado([ReleaseParser.ParseRelease(
+            "[AnimeFire] Anime X - 01 [Dublado] PT-BR 480p", magnetUrl: "https://akumast.net/i/x/h.jpg",
+            fonte: FonteRelease.AnimeFire)!]);
+        var composto = new IndexerDubladoComposto(falho, animeFire, new FakeFonteDublado([]));
+
+        var achados = await composto.BuscarDubladoAsync("Anime X");
+
+        Assert.Single(achados);
+        Assert.Single(composto.UltimosErros);
+        Assert.Contains("DNS falhou", composto.UltimosErros[0], StringComparison.Ordinal);
+    }
+
+    private sealed class FakeFonteDubladoQueFalha(string mensagem) : IIndexerPort
+    {
+        public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(int limit = 75, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
+        public Task<IReadOnlyList<ReleaseCandidate>> BuscarPorTermoAsync(string termo, int limit = 50, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
+        public Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(
+            string termo, int limit = 50, CancellationToken ct = default, double? episodioNumero = null) =>
+            throw new InvalidOperationException(mensagem);
+    }
+
     private sealed class FakeFonteDublado(IReadOnlyList<ReleaseCandidate> dublados) : IIndexerPort
     {
         public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(int limit = 75, CancellationToken ct = default) =>

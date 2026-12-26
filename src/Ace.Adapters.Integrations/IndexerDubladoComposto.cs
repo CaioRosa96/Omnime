@@ -3,11 +3,14 @@ using Ace.Ports;
 
 namespace Ace.Adapters.Integrations;
 
-/// <summary>Fallback em ordem: Nyaa filtrada (packs) → AnimeFire (MP4) → LegendasBR (torrents).</summary>
+/// <summary>Fallback em ordem: Nyaa filtrada (packs) → AnimeFire (HLS).</summary>
 public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
 {
     private readonly IReadOnlyList<IIndexerPort> _fontes;
     private readonly IIndexerPort _nyaa;
+
+    /// <summary>Erros da última busca (fonte: mensagem), para a UI não esconder falhas.</summary>
+    public IReadOnlyList<string> UltimosErros { get; private set; } = [];
 
     public IndexerDubladoComposto(IIndexerPort nyaa, IIndexerPort animeFire, IIndexerPort legendasBr)
     {
@@ -27,6 +30,7 @@ public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
     public async Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(
         string termo, int limit = 50, CancellationToken ct = default, double? episodioNumero = null)
     {
+        var erros = new List<string>();
         foreach (var fonte in _fontes)
         {
             try
@@ -35,14 +39,16 @@ public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
                 var dublados = achados.Where(c => c.IsDubladoPt).ToList();
                 if (dublados.Count > 0)
                 {
+                    UltimosErros = erros;
                     return dublados;
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                // Fonte indisponível: tenta a próxima.
+                erros.Add($"{fonte.GetType().Name}: {ex.Message}");
             }
         }
+        UltimosErros = erros;
         return [];
     }
 
