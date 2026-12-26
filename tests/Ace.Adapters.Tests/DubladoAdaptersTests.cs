@@ -74,19 +74,6 @@ public sealed class DubladoAdaptersTests
     }
 
     [Fact]
-    public async Task LegendasBr_BuscarDubladoAsync_ExtraiMagnet()
-    {
-        var adapter = new LegendasBrAdapter(httpClient: Cliente((_, _) =>
-            Ok("<a href=\"magnet:?xt=urn:btih:abc\">[LegendasBR] Anime X - 01 [Dublado] PT-BR 1080p</a>")));
-
-        var achados = await adapter.BuscarDubladoAsync("Anime X");
-
-        var unico = Assert.Single(achados);
-        Assert.Equal(FonteRelease.LegendasBr, unico.Fonte);
-        Assert.True(unico.IsDubladoPt);
-    }
-
-    [Fact]
     public async Task Nyaa_BuscarDubladoAsync_ConsultaComDubladoEFiltraNaoDublados()
     {
         var handler = new StubHttpMessageHandler((_, _) => Ok(
@@ -110,7 +97,7 @@ public sealed class DubladoAdaptersTests
         var animeFire = new FakeFonteDublado([ReleaseParser.ParseRelease(
             "[AnimeFire] Anime X - 01 [Dublado] PT-BR 1080p", magnetUrl: "https://cdn.exemplo/ep1.mp4",
             fonte: FonteRelease.AnimeFire)!]);
-        var composto = new IndexerDubladoComposto(vazio, animeFire, new FakeFonteDublado([]));
+        var composto = new IndexerDubladoComposto(vazio, animeFire);
 
         var achados = await composto.BuscarDubladoAsync("Anime X");
 
@@ -142,7 +129,7 @@ public sealed class DubladoAdaptersTests
         var animeFire = new FakeFonteDublado([ReleaseParser.ParseRelease(
             "[AnimeFire] Anime X - 01 [Dublado] PT-BR 480p", magnetUrl: "https://akumast.net/i/x/h.jpg",
             fonte: FonteRelease.AnimeFire)!]);
-        var composto = new IndexerDubladoComposto(falho, animeFire, new FakeFonteDublado([]));
+        var composto = new IndexerDubladoComposto(falho, animeFire);
 
         var achados = await composto.BuscarDubladoAsync("Anime X");
 

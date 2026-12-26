@@ -62,7 +62,6 @@ public enum FonteRelease
 {
     Nyaa,
     AnimeFire,
-    LegendasBr,
 }
 
 /// <summary>Modo de operação da integração com o cliente qBittorrent.</summary>

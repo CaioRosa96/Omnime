@@ -12,11 +12,10 @@ public sealed class IndexerDubladoComposto : IIndexerPort, IDisposable
     /// <summary>Erros da última busca (fonte: mensagem), para a UI não esconder falhas.</summary>
     public IReadOnlyList<string> UltimosErros { get; private set; } = [];
 
-    public IndexerDubladoComposto(IIndexerPort nyaa, IIndexerPort animeFire, IIndexerPort legendasBr)
+    public IndexerDubladoComposto(IIndexerPort nyaa, IIndexerPort animeFire)
     {
         _nyaa = nyaa ?? throw new ArgumentNullException(nameof(nyaa));
-        _fontes = [nyaa, animeFire ?? throw new ArgumentNullException(nameof(animeFire)),
-            legendasBr ?? throw new ArgumentNullException(nameof(legendasBr))];
+        _fontes = [nyaa, animeFire ?? throw new ArgumentNullException(nameof(animeFire))];
     }
 
     public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(

@@ -223,7 +223,6 @@ public sealed class EnvJsonConfigStore : IConfigStorePort
             AnilistApiUrl = NullSeVazio(ObterValor(mapa, "ANILIST_API_URL")) ?? "https://graphql.anilist.co",
             NyaaRssUrl = NullSeVazio(ObterValor(mapa, "NYAA_RSS_URL")) ?? "https://nyaa.si/?page=rss&c=1_2&f=0",
             AnimeFireUrl = NullSeVazio(ObterValor(mapa, "ANIMEFIRE_URL")) ?? "https://api.animefire.one",
-            LegendasBrUrl = NullSeVazio(ObterValor(mapa, "LEGENDASBR_URL")) ?? "https://legendasbr.com",
             AnimescheduleApiKey = NullSeVazio(ObterValor(mapa, "ANIMESCHEDULE_API_KEY")),
             AutoDeleteWatchedVideo = ParseBool(ObterValor(mapa, "ACE_AUTO_DELETE_WATCHED", "false")),
             DevMode = ParseBool(ObterValor(mapa, "ACE_DEV_MODE", "false")),

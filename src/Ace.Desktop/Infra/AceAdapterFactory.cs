@@ -28,8 +28,7 @@ public sealed class AceAdapterFactory : IAdapterFactoryPort
     public IIndexerPort CriarIndexer(ConfiguracaoSistema cfg)
         => new IndexerDubladoComposto(
             new NyaaRssAdapter(cfg.NyaaRssUrl),
-            new AnimeFireAdapter(cfg.AnimeFireUrl),
-            new LegendasBrAdapter(cfg.LegendasBrUrl));
+            new AnimeFireAdapter(cfg.AnimeFireUrl));
 
     public IDownloaderDiretoPort CriarDownloaderDireto() => new DownloadDiretoAdapter();
 

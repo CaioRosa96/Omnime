@@ -1,6 +1,4 @@
-using System.Net;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Ace.Domain;
 using Ace.Ports;
 
@@ -168,23 +166,6 @@ public sealed class AnimeFireAdapter : IIndexerPort, IDisposable
 
     private static int ExtrairPixels(string qualidade) =>
         int.TryParse(new string(qualidade.TakeWhile(char.IsDigit).ToArray()), out var px) ? px : 0;
-
-    /// <summary>Legado: extrai âncoras de HTML (usado apenas por LegendasBrAdapter).</summary>
-    public static IReadOnlyList<(string Href, string Texto)> ExtrairLinks(string html)
-    {
-        var lista = new List<(string, string)>();
-        if (string.IsNullOrWhiteSpace(html))
-        {
-            return lista;
-        }
-        foreach (Match m in new Regex("<a\\s[^>]*href=\"([^\"]+)\"[^>]*>(.*?)</a>",
-                     RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.Compiled).Matches(html))
-        {
-            var texto = WebUtility.HtmlDecode(Regex.Replace(m.Groups[2].Value, "<[^>]+>", string.Empty)).Trim();
-            lista.Add((m.Groups[1].Value.Trim(), texto));
-        }
-        return lista;
-    }
 
     private async Task<JsonDocument> BaixarJsonAsync(string url, CancellationToken ct)
     {
