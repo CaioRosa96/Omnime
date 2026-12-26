@@ -265,6 +265,13 @@ public sealed class FakeIndexer : IIndexerPort
         }
         return Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
     }
+
+    public List<ReleaseCandidate> Dublados { get; } = [];
+
+    public Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(
+        string termo, int limit = 50, CancellationToken ct = default, double? episodioNumero = null)
+        => Task.FromResult<IReadOnlyList<ReleaseCandidate>>(
+            Dublados.Where(c => episodioNumero is null || c.EpisodeNumber == episodioNumero.Value).Take(limit).ToList());
 }
 
 public sealed class FakeDownloader : IDownloaderPort

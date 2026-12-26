@@ -26,7 +26,12 @@ public sealed class AceAdapterFactory : IAdapterFactoryPort
         => new AniListGraphQlAdapter(coverCache, cfg.AnilistApiUrl);
 
     public IIndexerPort CriarIndexer(ConfiguracaoSistema cfg)
-        => new NyaaRssAdapter(cfg.NyaaRssUrl);
+        => new IndexerDubladoComposto(
+            new NyaaRssAdapter(cfg.NyaaRssUrl),
+            new AnimeFireAdapter(cfg.AnimeFireUrl),
+            new LegendasBrAdapter(cfg.LegendasBrUrl));
+
+    public IDownloaderDiretoPort CriarDownloaderDireto() => new DownloadDiretoAdapter();
 
     public IDownloaderPort CriarDownloader(ConfiguracaoSistema cfg)
         => new QBittorrentWebUiAdapter(cfg.QbUrl, cfg.QbUsername, cfg.QbPassword, cfg.QbCategory);

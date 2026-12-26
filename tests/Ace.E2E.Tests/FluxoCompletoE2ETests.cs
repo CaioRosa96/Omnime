@@ -162,6 +162,8 @@ public sealed class FluxoCompletoE2ETests : IDisposable
             => Task.FromResult<IReadOnlyList<ReleaseCandidate>>(Lancamentos.Take(limit).ToList());
         public Task<IReadOnlyList<ReleaseCandidate>> BuscarPorTermoAsync(string termo, int limit = 50, CancellationToken ct = default)
             => Task.FromResult<IReadOnlyList<ReleaseCandidate>>(Lancamentos);
+        public Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(string termo, int limit = 50, CancellationToken ct = default, double? episodioNumero = null)
+            => Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
     }
 
     private sealed class FakeDownloaderE2E : IDownloaderPort

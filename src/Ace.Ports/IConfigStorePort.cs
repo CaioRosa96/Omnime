@@ -18,6 +18,8 @@ public sealed record ConfiguracaoSistema
     public string QbCategory { get; init; } = "ace";
     public string AnilistApiUrl { get; init; } = "https://graphql.anilist.co";
     public string NyaaRssUrl { get; init; } = "https://nyaa.si/?page=rss&c=1_2&f=0";
+    public string AnimeFireUrl { get; init; } = "https://www.animefire.plus";
+    public string LegendasBrUrl { get; init; } = "https://legendasbr.com";
     public string? AnimescheduleApiKey { get; init; }
     public bool AutoDeleteWatchedVideo { get; init; }
     public bool DevMode { get; init; }

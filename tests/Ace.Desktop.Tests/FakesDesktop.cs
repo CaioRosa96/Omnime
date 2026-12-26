@@ -79,6 +79,7 @@ internal sealed class FakeIndexerDesktop : IIndexerPort
 {
     public Task<IReadOnlyList<ReleaseCandidate>> ObterUltimosLancamentosAsync(int limit = 75, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
     public Task<IReadOnlyList<ReleaseCandidate>> BuscarPorTermoAsync(string termo, int limit = 50, CancellationToken ct = default) => Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
+    public Task<IReadOnlyList<ReleaseCandidate>> BuscarDubladoAsync(string termo, int limit = 50, CancellationToken ct = default, double? episodioNumero = null) => Task.FromResult<IReadOnlyList<ReleaseCandidate>>([]);
 }
 
 internal sealed class FakePostProcessorDesktop : IPostProcessorPort
